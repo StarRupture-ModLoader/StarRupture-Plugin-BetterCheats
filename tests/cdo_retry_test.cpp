@@ -54,13 +54,29 @@ int main()
 		CHECK(Step(retry, gate, 1.0f));
 		CHECK(Step(retry, gate, 5.0f));
 		CHECK(!Step(retry, gate, 1.0f));
-		++gate.world;
+		gate.NewWorld();
 		CHECK(Step(retry, gate, 1.0f));
 		CHECK(retry.interval == kCdoRetryInterval);
 
 		retry.Reset();
 		CHECK(Step(retry, gate, 1.0f));
 		CHECK(retry.interval == kCdoRetryInterval);
+	}
+
+	// Something equipped for the first time starts the backoff over, once a world.
+	{
+		CdoLookupGate gate;
+		CdoRetry retry;
+		CHECK(Step(retry, gate, 1.0f));
+		CHECK(!Step(retry, gate, 1.0f));
+		gate.Equipped(7);
+		CHECK(Step(retry, gate, 1.0f));
+		gate.Equipped(7);
+		CHECK(!Step(retry, gate, 1.0f));
+		gate.NewWorld();
+		CHECK(Step(retry, gate, 1.0f));
+		gate.Equipped(7);
+		CHECK(Step(retry, gate, 1.0f));
 	}
 
 	if (g_failed)

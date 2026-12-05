@@ -333,7 +333,7 @@ static void OnAfterWorldEndPlay(SDK::UWorld* /*world*/, const char* name)
 static void OnWorldBeginPlay(SDK::UWorld* /*world*/)
 {
 	BetterCheats::GameContext::SetBetweenWorlds(false);
-	++BetterCheats::g_cdoLookupGate.world;
+	BetterCheats::g_cdoLookupGate.NewWorld();
 	// With no session loaded yet, a choice made here would not be held, so a
 	// later re-apply would lose it. A save that loads afterwards replaces this.
 	if (!BetterCheats::SessionConfig::IsLoaded())

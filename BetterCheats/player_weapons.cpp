@@ -2140,6 +2140,7 @@ namespace BetterCheats::Panels::Weapons
 		SDK::UCrGrenadeWeaponItemDataBase* slotGrenade = GetEquippedGrenadeItemData(BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponSystem, character));
 		if (slotGrenade)
 		{
+			BetterCheats::g_cdoLookupGate.Equipped(slotGrenade->Index);
 			std::lock_guard<std::mutex> lock(g_profilesMutex);
 			ProfileIndexFor(g_slotGrenadeLookup, slotGrenade, false);
 		}
@@ -2147,6 +2148,7 @@ namespace BetterCheats::Panels::Weapons
 		if (SDK::UCrWeaponItemDataBase* data = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrWeaponComponent_LastEquippedWeaponData, BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponSystem, character)))
 		{
 			// Holding a tool leaves no active weapon profile, so nothing is applied.
+			BetterCheats::g_cdoLookupGate.Equipped(data->Index);
 			std::lock_guard<std::mutex> lock(g_profilesMutex);
 			g_activeProfile.store(ProfileIndexFor(g_equippedLookup, data, true));
 		}
