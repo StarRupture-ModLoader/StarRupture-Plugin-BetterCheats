@@ -22,6 +22,7 @@
 #include "world_corporations.h"
 #include "machine_power.h"
 #include "enemies.h"
+#include "player_lookup.h"
 #include "dev_menus.h"
 
 #define WIN32_LEAN_AND_MEAN
@@ -375,6 +376,9 @@ static void OnEngineTick(float deltaSeconds)
 	// Shutdown asks for the game thread even when no feature tick has run.
 	BetterCheats::RecordGameThread();
 	++BetterCheats::g_cdoLookupGate.frame;
+
+	// Every feature below shares one character lookup.
+	BetterCheats::LocalCharacterScope localCharacter;
 
 	// Applies a pending Escape/Q close request. Must run here, on the game
 	// tick, never from inside the panel's own render callback -- see
