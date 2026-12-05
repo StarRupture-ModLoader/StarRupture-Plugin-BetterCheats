@@ -1,4 +1,5 @@
 #include "player_weapons.h"
+#include "cheat_menu.h"
 #include "map_fields.h"
 #include "plugin_helpers.h"
 #include "session_config.h"
@@ -2442,25 +2443,33 @@ namespace BetterCheats::Panels::Weapons
 			// tick if written directly; the unreplicated Cr multiplier is what sticks.
 			// Holding the magazine at full is what survives: it never empties, so it never
 			// reloads, so the reserve is never drawn from.
-			SDK::UCrWeaponComponent* ws = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponSystem, character);
-
-			const float maxMag = ws->GetEquippedWeaponMaxMagazineAmmo();
-			const float curMag = ws->GetEquippedWeaponCurrentAmmo();
-			g_dbgMag.store(curMag);
-			g_dbgMagMax.store(maxMag);
-			g_dbgReserve.store(ws->GetEquippedWeaponAmmoInInventory());
-			g_dbgReserveMax.store(ws->GetEquippedWeaponMaxAmmo());
-
-			if (g_allInfiniteMagazine.load() || profile.infiniteMagazine)
+			// These reads are ProcessEvent calls, made only for the open menu's readout
+			// and the two ammo options.
+			const bool menuOpen         = CheatMenu::IsOpen();
+			const bool infiniteMagazine = g_allInfiniteMagazine.load() || profile.infiniteMagazine;
+			const bool autoRestock      = g_autoRestock.load();
+			if (menuOpen || infiniteMagazine || autoRestock)
 			{
-				if (maxMag > 0.0f && curMag < maxMag)
-					ws->SetEquippedWeaponCurrentAmmo(maxMag);
-			}
+				SDK::UCrWeaponComponent* ws = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponSystem, character);
 
-			// Auto-restock. Called every frame, but it only WRITES on the edge where
-			// the ammo count has actually dropped -- see the note above.
-			if (g_autoRestock.load() && maxMag > 0.0f)
-				RestockEquippedAmmo(character, ws, maxMag);
+				const float maxMag = ws->GetEquippedWeaponMaxMagazineAmmo();
+				const float curMag = ws->GetEquippedWeaponCurrentAmmo();
+				if (menuOpen)
+				{
+					g_dbgMag.store(curMag);
+					g_dbgMagMax.store(maxMag);
+					g_dbgReserve.store(ws->GetEquippedWeaponAmmoInInventory());
+					g_dbgReserveMax.store(ws->GetEquippedWeaponMaxAmmo());
+				}
+
+				if (infiniteMagazine && maxMag > 0.0f && curMag < maxMag)
+					ws->SetEquippedWeaponCurrentAmmo(maxMag);
+
+				// Auto-restock. Called every frame, but it only WRITES on the edge where
+				// the ammo count has actually dropped -- see the note above.
+				if (autoRestock && maxMag > 0.0f)
+					RestockEquippedAmmo(character, ws, maxMag);
+			}
 
 		}
 		catch (...) {}

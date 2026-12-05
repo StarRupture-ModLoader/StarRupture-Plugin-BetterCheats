@@ -1,4 +1,5 @@
 #include "world_wave.h"
+#include "cheat_menu.h"
 #include "plugin_helpers.h"
 #include "session_config.h"
 #include "aob_patterns.h"
@@ -164,6 +165,11 @@ namespace BetterCheats::Panels::Wave
 
 		std::mutex   g_snapshotMutex;
 		WaveSnapshot g_snapshot;
+
+		// Only the open menu shows the snapshot. Closed, it is still read now and
+		// then, because the read is what learns g_calmLength.
+		constexpr float kClosedSnapshotSeconds = 0.5f;
+		float           g_snapshotTimer        = 0.0f;
 
 		void RefreshSnapshot()
 		{
@@ -518,7 +524,13 @@ namespace BetterCheats::Panels::Wave
 
 		ApplyPendingAction();
 		EnforceWavePause();
-		RefreshSnapshot();
+
+		g_snapshotTimer -= deltaSeconds;
+		if (CheatMenu::IsOpen() || g_snapshotTimer <= 0.0f)
+		{
+			g_snapshotTimer = kClosedSnapshotSeconds;
+			RefreshSnapshot();
+		}
 	}
 
 	void ApplySavedConfig()
