@@ -43,6 +43,8 @@ namespace BetterCheats::Panels::Enemies
 			ObjectRef<SDK::UMassAgentComponent>     agent;
 			// The brain Disable AI has stopped since this entry was scanned.
 			ObjectRef<SDK::UBrainComponent>         stoppedBrain;
+			// Disable AI has called Disable() on the agent. Carried across rescans.
+			bool                                    agentDisabled = false;
 		};
 
 		// Enemies are Mass Entity actors that pool in/out of existence constantly —
@@ -56,9 +58,7 @@ namespace BetterCheats::Panels::Enemies
 		// on Shutdown. Only ever used as a lookup key, never dereferenced.
 		std::unordered_set<SDK::AMassEnemyCharacterBase*> g_killedEnemies;
 
-		// Edge-detected so Disable()/Enable() (which likely does real work — removing
-		// or re-adding the entity from Mass simulation/replication) only fires once
-		// per state change, not every engine tick.
+		// Disable AI as of the last tick, so switching it off restores once.
 		bool g_lastDisableAI = false;
 
 		// -------------------------------------------------------------------------
@@ -185,6 +185,13 @@ namespace BetterCheats::Panels::Enemies
 		// Only ever called from Tick() (the game thread) — never from RenderImGui().
 		void RescanEnemies()
 		{
+			std::unordered_set<SDK::UMassAgentComponent*> disabledAgents;
+			for (const TrackedEnemy& enemy : g_enemies)
+			{
+				SDK::UMassAgentComponent* agent = enemy.agent.Get();
+				if (agent && enemy.agentDisabled)
+					disabledAgents.insert(agent);
+			}
 			g_enemies.clear();
 
 			SDK::TUObjectArray* arr = SDK::UObject::GObjects.GetTypedPtr();
@@ -196,8 +203,6 @@ namespace BetterCheats::Panels::Enemies
 			if (!enemyClass)
 				return;
 
-			const bool disableAI = g_disableAI.load();
-
 			for (int i = 0; i < arr->Num(); ++i)
 			{
 				SDK::UObject* obj = arr->GetByIndex(i);
@@ -205,6 +210,11 @@ namespace BetterCheats::Panels::Enemies
 					continue;
 
 				if (obj->Flags & SDK::EObjectFlags::ClassDefaultObject)
+					continue;
+
+				// A destroyed or garbage-marked actor stays in the array until it
+				// is collected, and a ProcessEvent on it crashes the game.
+				if (!ObjectRef<SDK::UObject>(obj).Get())
 					continue;
 
 				auto* enemy = static_cast<SDK::AMassEnemyCharacterBase*>(obj);
@@ -227,15 +237,7 @@ namespace BetterCheats::Panels::Enemies
 				TrackedEnemy entry;
 				entry.actor.Set(enemy);
 				entry.agent.Set(agent);
-
-				// Top-up: while Disable AI is already on, newly-discovered enemies
-				// (just spawned since the last scan) need disabling too — the edge
-				// detector in Tick() only fires on the on/off transition itself.
-				if (disableAI && agent)
-				{
-					try { agent->Disable(); }
-					catch (...) { LOG_WARN("Enemies: exception disabling a newly-found enemy's Mass agent."); }
-				}
+				entry.agentDisabled = disabledAgents.count(agent) != 0;
 
 				g_enemies.push_back(entry);
 			}
@@ -294,6 +296,13 @@ namespace BetterCheats::Panels::Enemies
 				cache.buildingDistance = BetterCheats::Fields::ValueOr(BetterCheats::Fields::MassEnemyCharacterBase_AllowedBuildingAttackDistance, actor);
 			}
 			cache.agent.Set(agent);
+
+			// Marked first, so a call that throws is not repeated every tick.
+			if (agent && !enemy.agentDisabled)
+			{
+				enemy.agentDisabled = true;
+				agent->Disable();
+			}
 
 			// A brain can arrive after the enemy: capture on first sight of it.
 			if (brain && !cache.brainSeen)
@@ -355,9 +364,12 @@ namespace BetterCheats::Panels::Enemies
 			}
 
 			g_attackRangeCache.clear();
-			// Switched on again before the next rescan, every brain is stopped anew.
+			// Switched on again before the next rescan, every enemy is disabled anew.
 			for (TrackedEnemy& enemy : g_enemies)
+			{
 				enemy.stoppedBrain.Reset();
+				enemy.agentDisabled = false;
+			}
 		}
 
 		// Gives back the health of every lowered enemy that is still alive, still
@@ -507,36 +519,13 @@ namespace BetterCheats::Panels::Enemies
 		ForgetWorld();
 	}
 
-	// Disable()/Enable() likely does real work (un/re-registering the entity
-	// from Mass simulation and replication) — only call it on the on/off
-	// transition, not every tick. New spawns are caught by RescanEnemies()'s
-	// top-up in Tick.
-	static void SwitchDisableAI(bool disableAI)
-	{
-		if (disableAI)
-		{
-			for (const TrackedEnemy& enemy : g_enemies)
-			{
-				SDK::UMassAgentComponent* agent = enemy.agent.Get();
-				if (!agent)
-					continue;
-
-				try { agent->Disable(); }
-				catch (...) { LOG_WARN("Enemies: exception disabling a Mass agent."); }
-			}
-		}
-		else
-		{
-			RestoreDisableAI();
-		}
-
-		g_lastDisableAI = disableAI;
-	}
-
 	void ReleaseValues()
 	{
 		if (g_lastDisableAI)
-			SwitchDisableAI(false);
+		{
+			RestoreDisableAI();
+			g_lastDisableAI = false;
+		}
 		RestoreLoweredHealth();
 	}
 
@@ -567,8 +556,9 @@ namespace BetterCheats::Panels::Enemies
 			catch (...) { LOG_WARN("Enemies: exception scanning GObjects."); }
 		}
 
-		if (disableAI != g_lastDisableAI)
-			SwitchDisableAI(disableAI);
+		if (!disableAI && g_lastDisableAI)
+			RestoreDisableAI();
+		g_lastDisableAI = disableAI;
 		if (!oneHitKill && !g_loweredHealth.empty())
 			RestoreLoweredHealth();
 
