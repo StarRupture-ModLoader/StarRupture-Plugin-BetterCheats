@@ -1031,14 +1031,27 @@ namespace BetterCheats::Panels::Weapons
 		// Profiles are DISCOVERED, not hardcoded. Weapon data assets live in the paks
 		// (no I_*DataItem_C classes exist in the SDK dump), so the only truthful source
 		// of the roster is what the player actually equips.
-		struct Profile
+		// What Tick applies. Apart from Profile so that copying it every frame
+		// copies no strings.
+		struct ProfileSettings
+		{
+			float values[kAttrCount];
+			bool  oneHitKill       = false;
+			bool  infiniteMagazine = false;
+
+			// Grenade-only fields, meaningful only when isGrenade is true --
+			// discovered the same way as every other weapon, just tagged so
+			// RenderImGui can swap in the grenade-specific layout.
+			bool  isGrenade        = false;
+			float grenadeValues[kGrenadeRowCount];
+			bool  infiniteCharges  = false;
+		};
+
+		struct Profile : ProfileSettings
 		{
 			std::string key;        // sanitized, used as the config path segment
 			std::string display;    // prettified for the tab label
 			std::string raw;        // exact asset name, shown for diagnosis
-			float       values[kAttrCount];
-			bool        oneHitKill       = false;
-			bool        infiniteMagazine = false;
 
 			// Base stats resolved once from this weapon TYPE's own CDO --
 			// `raw` already IS the CDO's object name (see kBuiltInWeapons/
@@ -1073,13 +1086,6 @@ namespace BetterCheats::Panels::Weapons
 			// Absolute count) -- see Tick()'s write-back next to g_composed[a].
 			float       cachedModsMult[kAttrCount] = {};
 
-			// Grenade-only fields, meaningful only when isGrenade is true --
-			// discovered the same way as every other weapon, just tagged so
-			// RenderImGui can swap in the grenade-specific layout.
-			bool        isGrenade        = false;
-			float       grenadeValues[kGrenadeRowCount];
-			bool        infiniteCharges  = false;
-
 			// Saved-presets UI state -- selected/renaming/error, one
 			// instance per weapon type so switching tabs doesn't leak one
 			// weapon's in-progress rename into another's.
@@ -1094,6 +1100,8 @@ namespace BetterCheats::Panels::Weapons
 		// PersistKnownWeapons below must already hold it.
 		std::mutex            g_profilesMutex;
 		std::vector<Profile>  g_profiles;
+		// Bumped when a config load rebuilds g_profiles; otherwise it only grows.
+		uint32_t              g_profileListGeneration = 1;
 		std::atomic<bool>     g_allInfiniteMagazine{ false };
 
 		// Live readout, refreshed from Tick so the panel can show what the game actually
@@ -1340,7 +1348,26 @@ namespace BetterCheats::Panels::Weapons
 		BetterCheats::ComposedAttribute g_composedGrenadeBaseDamage;
 		ObjectRef<SDK::UCrGrenadeWeaponItemDataBase> g_grenadeBaseDamageOwner;
 		constexpr float kGrenadeBaseDamageFinalMax = 1000000.0f;
-		constexpr const char* kGrenadeBaseDamageKey = "playerWeapons.compose.grenadeBaseDamage";
+		// Built once: Tick asks for the compose keys every frame.
+		const std::string kGrenadeBaseDamageKey = "playerWeapons.compose.grenadeBaseDamage";
+		const std::string kMagazineKey = "playerWeapons.compose.magazine";
+		const std::string kGrenadeCostKey = "playerWeapons.compose.grenadeCost";
+
+		const std::string& AttrComposeKey(int a)
+		{
+			static std::string keys[kAttrCount];
+			if (keys[a].empty())
+				keys[a] = std::string("playerWeapons.compose.") + kAttrs[a].key;
+			return keys[a];
+		}
+
+		const std::string& GlobalComposeKey(int g)
+		{
+			static std::string keys[kGrenadeGlobalCount];
+			if (keys[g].empty())
+				keys[g] = std::string("playerWeapons.compose.") + kGrenadeGlobals[g].key;
+			return keys[g];
+		}
 
 		// Earlier builds had Max Charges and Min Charge rows that wrote the
 		// player's grenade charge attributes. Those rows are gone; this undoes a
@@ -1377,7 +1404,7 @@ namespace BetterCheats::Panels::Weapons
 		// meantime, so it's an ObjectRef: gone means nothing to hand back.
 		template <class Owner, class ValueOf>
 		void ReleaseComposedIfOwnerChanged(BetterCheats::ComposedAttribute& composed, ObjectRef<Owner>& ownerRef,
-			Owner* current, ValueOf valueOf, const char* key)
+			Owner* current, ValueOf valueOf, const std::string& key)
 		{
 			Owner* previous = ownerRef.Get();
 			if (current == previous) return;
@@ -1397,7 +1424,7 @@ namespace BetterCheats::Panels::Weapons
 		{
 			ReleaseComposedIfOwnerChanged(g_composedMagazine, g_magazineOwner, current,
 				[](SDK::UCrWeaponItemDataBase* owner) -> float& { return BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, owner)); },
-				"playerWeapons.compose.magazine");
+				kMagazineKey);
 		}
 
 		// Same reasoning as ReleaseMagazineIfOwnerChanged: Charge Cost lives on the
@@ -1408,7 +1435,7 @@ namespace BetterCheats::Panels::Weapons
 		{
 			ReleaseComposedIfOwnerChanged(g_composedGrenadeCost, g_grenadeCostOwner, current,
 				[](SDK::UCrGrenadeWeaponItemDataBase* owner) -> float& { return BetterCheats::Fields::Ref(BetterCheats::Fields::CrGrenadeWeaponItemDataBase_GrenadeThrowCostOfGrenadeCharge.In(owner)); },
-				"playerWeapons.compose.grenadeCost");
+				kGrenadeCostKey);
 		}
 
 		// Same per-grenade-TYPE shape for the Damage row above.
@@ -1852,7 +1879,7 @@ namespace BetterCheats::Panels::Weapons
 			return std::string("playerWeapons.w.") + p.key + "." + attrKey + "." + leaf;
 		}
 
-		void ResetProfileValues(Profile& p)
+		void ResetProfileValues(ProfileSettings& p)
 		{
 			for (int a = 0; a < kAttrCount; ++a)
 				p.values[a] = kAttrs[a].defaultValue;
@@ -1919,6 +1946,33 @@ namespace BetterCheats::Panels::Weapons
 			LOG_INFO("Weapons: discovered weapon '%s' -> tab '%s'%s", rawName.c_str(), p.display.c_str(),
 				isGrenade ? " (grenade)" : "");
 			return static_cast<int>(g_profiles.size()) - 1;
+		}
+
+		// Which profile an asset belongs to, so Tick does not build its name
+		// every frame.
+		struct ProfileLookup
+		{
+			ObjectRef<SDK::UCrWeaponItemDataBase> asset;
+			uint32_t generation = 0;
+			int      index      = -1;
+		};
+		ProfileLookup g_slotGrenadeLookup;
+		ProfileLookup g_equippedLookup;
+		ProfileLookup g_grenadeRowsLookup;
+
+		// -1 for a tool when skipTools is set. Caller must hold g_profilesMutex.
+		int ProfileIndexFor(ProfileLookup& lookup, SDK::UCrWeaponItemDataBase* data, bool skipTools)
+		{
+			if (lookup.generation == g_profileListGeneration && lookup.asset.Get() == data)
+				return lookup.index;
+
+			const std::string raw = data->GetName();
+			lookup.index = skipTools && !IsWeaponAsset(raw)
+				? -1
+				: FindOrCreateProfile(raw, data->IsA(SDK::UCrGrenadeWeaponItemDataBase::StaticClass()));
+			lookup.asset.Set(data);
+			lookup.generation = g_profileListGeneration;
+			return lookup.index;
 		}
 
 		// Resolves this weapon TYPE's base stats from its own CDO, independent of
@@ -2086,27 +2140,17 @@ namespace BetterCheats::Panels::Weapons
 		if (slotGrenade)
 		{
 			std::lock_guard<std::mutex> lock(g_profilesMutex);
-			FindOrCreateProfile(slotGrenade->GetName(), true);
+			ProfileIndexFor(g_slotGrenadeLookup, slotGrenade, false);
 		}
 
 		if (SDK::UCrWeaponItemDataBase* data = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrWeaponComponent_LastEquippedWeaponData, BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponSystem, character)))
 		{
-			const std::string raw = data->GetName();
-
 			// Holding a tool leaves no active weapon profile, so nothing is applied.
-			if (IsWeaponAsset(raw))
-			{
-				const bool isGrenade = data->IsA(SDK::UCrGrenadeWeaponItemDataBase::StaticClass());
-				std::lock_guard<std::mutex> lock(g_profilesMutex);
-				g_activeProfile.store(FindOrCreateProfile(raw, isGrenade));
-			}
-			else
-			{
-				g_activeProfile.store(-1);
-			}
+			std::lock_guard<std::mutex> lock(g_profilesMutex);
+			g_activeProfile.store(ProfileIndexFor(g_equippedLookup, data, true));
 		}
 
-		// Copy the active profile out under the lock instead of keeping a reference
+		// Copy the active settings out under the lock instead of keeping a reference
 		// into g_profiles across the SDK calls below -- a newly discovered weapon can
 		// push_back and reallocate the vector from another Tick call. This also
 		// used to `return` here whenever no weapon profile was active (holding a
@@ -2116,7 +2160,7 @@ namespace BetterCheats::Panels::Weapons
 		// all-default profile instead: IsActive() reads false for every row, so
 		// the compose loop below Releases everything (correct -- nothing should be
 		// overridden with no weapon out) while still updating every debug atomic.
-		Profile profile;
+		ProfileSettings profile;
 		bool haveActiveProfile = false;
 		bool anyInfiniteCharges = false;
 		int  activeIndex = -1;
@@ -2161,7 +2205,7 @@ namespace BetterCheats::Panels::Weapons
 					if (!attrField)
 						continue;
 					SDK::FGameplayAttributeData& attr = *attrField;
-					const std::string key = std::string("playerWeapons.compose.") + kAttrs[a].key;
+					const std::string& key = AttrComposeKey(a);
 
 					// One Hit Kill: Absolute wins outright (ignores baseValue); Release()
 					// hands Damage back to the game's own aggregate once this turns off.
@@ -2194,7 +2238,12 @@ namespace BetterCheats::Panels::Weapons
 				}
 
 				if (!g_loggedTickFill.exchange(true))
-					LOG_INFO("Weapons: live values first filled by Tick (weapon '%s').", profile.display.c_str());
+				{
+					std::lock_guard<std::mutex> lock(g_profilesMutex);
+					const bool listed = activeIndex >= 0 && activeIndex < static_cast<int>(g_profiles.size());
+					LOG_INFO("Weapons: live values first filled by Tick (weapon '%s').",
+						listed ? g_profiles[activeIndex].display.c_str() : "");
+				}
 
 				// Write back this weapon's own mods snapshot now, while its index
 				// is still valid (g_profiles only ever grows, never shrinks or
@@ -2221,7 +2270,7 @@ namespace BetterCheats::Panels::Weapons
 			{
 				const bool active = IsActive(kAttrMagazine, profile.values[kAttrMagazine]);
 				const ComposeStep step = ApplyComposedRow(g_composedMagazine, equippedData,
-					BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, equippedData)), "playerWeapons.compose.magazine",
+					BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, equippedData)), kMagazineKey,
 					active, profile.values[kAttrMagazine], BetterCheats::ComposedAttribute::Mode::Add,
 					kMagazineFloor, kMagazineCeiling);
 
@@ -2254,7 +2303,7 @@ namespace BetterCheats::Panels::Weapons
 					: slotGrenade;
 			if (!grenadeData)
 				grenadeData = g_lastGrenadeData.Get();
-			Profile grenadeProfile;
+			ProfileSettings grenadeProfile;
 			ResetProfileValues(grenadeProfile);
 			if (grenadeData)
 			{
@@ -2263,10 +2312,8 @@ namespace BetterCheats::Panels::Weapons
 					grenadeProfile = profile;
 				else
 				{
-					// By name every tick: g_profiles is rebuilt on a config load, so a
-					// cached index could point at another weapon.
 					std::lock_guard<std::mutex> lock(g_profilesMutex);
-					const int index = FindOrCreateProfile(grenadeData->GetName(), true);
+					const int index = ProfileIndexFor(g_grenadeRowsLookup, grenadeData, false);
 					if (index >= 0 && index < static_cast<int>(g_profiles.size()))
 						grenadeProfile = g_profiles[index];
 				}
@@ -2307,7 +2354,7 @@ namespace BetterCheats::Panels::Weapons
 				const bool active = BetterCheats::DiffersFromDefault(
 					grenadeProfile.grenadeValues[kGrenadeCost], kGrenadeRows[kGrenadeCost].defaultValue);
 				const ComposeStep step = ApplyComposedRow(g_composedGrenadeCost, grenadeData,
-					BetterCheats::Fields::Ref(BetterCheats::Fields::CrGrenadeWeaponItemDataBase_GrenadeThrowCostOfGrenadeCharge.In(grenadeData)), "playerWeapons.compose.grenadeCost",
+					BetterCheats::Fields::Ref(BetterCheats::Fields::CrGrenadeWeaponItemDataBase_GrenadeThrowCostOfGrenadeCharge.In(grenadeData)), kGrenadeCostKey,
 					active, grenadeProfile.grenadeValues[kGrenadeCost], kGrenadeModes[kGrenadeCost],
 					kGrenadeRows[kGrenadeCost].minValue, kGrenadeRows[kGrenadeCost].maxValue);
 
@@ -2377,7 +2424,7 @@ namespace BetterCheats::Panels::Weapons
 					float valueF = static_cast<float>(raw);
 					const float sliderValue = g_grenadeGlobalValue[g].load();
 					const bool  active = BetterCheats::DiffersFromDefault(sliderValue, def.defaultValue);
-					const std::string key = std::string("playerWeapons.compose.") + def.key;
+					const std::string& key = GlobalComposeKey(g);
 
 					const ComposeStep step = ApplyComposedRow(g_composedGrenadeGlobal[g], object, valueF, key,
 						active, sliderValue, BetterCheats::ComposedAttribute::Mode::Multiply,
@@ -2469,7 +2516,7 @@ namespace BetterCheats::Panels::Weapons
 					if (a == kAttrMagazine) continue;
 					if (SDK::FGameplayAttributeData* attr = kAttrs[a].member->In(weapons))
 						g_composed[a].Release(weapons, attr->CurrentValue);
-					BetterCheats::ClearComposeState(std::string("playerWeapons.compose.") + kAttrs[a].key);
+					BetterCheats::ClearComposeState(AttrComposeKey(a));
 				}
 			}
 			else
@@ -2481,7 +2528,7 @@ namespace BetterCheats::Panels::Weapons
 			if (SDK::UCrWeaponItemDataBase* owner = g_magazineOwner.Get())
 			{
 				g_composedMagazine.Release(owner, BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, owner)));
-				BetterCheats::ClearComposeState("playerWeapons.compose.magazine");
+				BetterCheats::ClearComposeState(kMagazineKey);
 			}
 			else
 			{
@@ -2491,7 +2538,7 @@ namespace BetterCheats::Panels::Weapons
 			if (SDK::UCrGrenadeWeaponItemDataBase* owner = g_grenadeCostOwner.Get())
 			{
 				g_composedGrenadeCost.Release(owner, BetterCheats::Fields::Ref(BetterCheats::Fields::CrGrenadeWeaponItemDataBase_GrenadeThrowCostOfGrenadeCharge.In(owner)));
-				BetterCheats::ClearComposeState("playerWeapons.compose.grenadeCost");
+				BetterCheats::ClearComposeState(kGrenadeCostKey);
 			}
 			else
 			{
@@ -2520,7 +2567,7 @@ namespace BetterCheats::Panels::Weapons
 						if (raw != static_cast<double>(valueF))
 							props->SetFloatProperty(object, h.property, static_cast<double>(valueF));
 					}
-					BetterCheats::ClearComposeState(std::string("playerWeapons.compose.") + kGrenadeGlobals[g].key);
+					BetterCheats::ClearComposeState(GlobalComposeKey(g));
 				}
 				else
 				{
@@ -2543,6 +2590,7 @@ namespace BetterCheats::Panels::Weapons
 			// Restore previously discovered weapons so their tabs exist before the
 			// player re-equips them.
 			g_profiles.clear();
+			++g_profileListGeneration;
 			const nlohmann::json known = SessionConfig::Get("playerWeapons.known", nlohmann::json::array());
 			if (known.is_array())
 			{

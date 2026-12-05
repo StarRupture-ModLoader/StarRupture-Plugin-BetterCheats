@@ -501,6 +501,17 @@ namespace BetterCheats::Panels::Movement
 		std::atomic<float> g_dbgStaminaCurrent{ -1.0f };
 		std::atomic<float> g_dbgStaminaMax    { -1.0f };
 
+		// Built once: Tick asks for the compose keys every frame.
+		const std::string kMaxEnergyKey = "playerMovement.compose.maxEnergy";
+
+		const std::string& AttrComposeKey(int a)
+		{
+			static std::string keys[kAttrCount];
+			if (keys[a].empty())
+				keys[a] = std::string("playerMovement.compose.") + kAttrs[a].key;
+			return keys[a];
+		}
+
 		// Applies one row and records its expected/game live readout. Captures game
 		// (fresh CurrentValue) and, when the row was already active, the previous
 		// write BEFORE calling Apply -- comparing pre-write is what makes a lasting
@@ -510,7 +521,7 @@ namespace BetterCheats::Panels::Movement
 		{
 			const bool active = IsAttrActive(attrIndex);
 			const BetterCheats::ComposeStep step = BetterCheats::ApplyComposedRow(g_composedAttrs[attrIndex], set,
-				attr.CurrentValue, std::string("playerMovement.compose.") + kAttrs[attrIndex].key, active,
+				attr.CurrentValue, AttrComposeKey(attrIndex), active,
 				SafeAttrValue(attrIndex), kAttrModes[attrIndex], kAttrs[attrIndex].minValue,
 				kAttrs[attrIndex].maxValue, &attr.BaseValue);
 			const float gameBefore = step.game;
@@ -849,7 +860,7 @@ namespace BetterCheats::Panels::Movement
 			{
 				const bool active = IsRawActive(kRawMaxEnergy);
 				const BetterCheats::ComposeStep step = BetterCheats::ApplyComposedRow(g_composedMaxEnergy, energy,
-					maxEnergy->CurrentValue, "playerMovement.compose.maxEnergy", active,
+					maxEnergy->CurrentValue, kMaxEnergyKey, active,
 					SafeMultiplier(kRawMaxEnergy), BetterCheats::ComposedAttribute::Mode::Multiply,
 					kMaxEnergyFloor, kMaxEnergyCeiling, &maxEnergy->BaseValue);
 				const float gameBefore = step.game;
@@ -918,7 +929,7 @@ namespace BetterCheats::Panels::Movement
 				if (SDK::FGameplayAttributeData* maxEnergy = BetterCheats::Fields::CrEnergyAttributeSet_MaxEnergy.In(energy))
 				{
 					g_composedMaxEnergy.Release(energy, maxEnergy->CurrentValue);
-					BetterCheats::ClearComposeState("playerMovement.compose.maxEnergy");
+					BetterCheats::ClearComposeState(kMaxEnergyKey);
 				}
 			}
 			else if (raw == kRawRegenDelay)
@@ -1503,7 +1514,7 @@ namespace BetterCheats::Panels::Movement
 					{
 						if (SDK::FGameplayAttributeData* attr = b.member->In(set))
 							g_composedAttrs[b.attr].Release(set, attr->CurrentValue);
-						BetterCheats::ClearComposeState(std::string("playerMovement.compose.") + kAttrs[b.attr].key);
+						BetterCheats::ClearComposeState(AttrComposeKey(b.attr));
 					}
 
 				if (SDK::UCrMovementSpeedMultiplierAttributeSet* set = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_MovementSpeedMultiplierAttributes, character))
@@ -1511,7 +1522,7 @@ namespace BetterCheats::Panels::Movement
 					{
 						if (SDK::FGameplayAttributeData* attr = b.member->In(set))
 							g_composedAttrs[b.attr].Release(set, attr->CurrentValue);
-						BetterCheats::ClearComposeState(std::string("playerMovement.compose.") + kAttrs[b.attr].key);
+						BetterCheats::ClearComposeState(AttrComposeKey(b.attr));
 					}
 
 				if (SDK::UCrGemAttributeSet* set = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_GemAttributes, character))
@@ -1519,14 +1530,14 @@ namespace BetterCheats::Panels::Movement
 					{
 						if (SDK::FGameplayAttributeData* attr = b.member->In(set))
 							g_composedAttrs[b.attr].Release(set, attr->CurrentValue);
-						BetterCheats::ClearComposeState(std::string("playerMovement.compose.") + kAttrs[b.attr].key);
+						BetterCheats::ClearComposeState(AttrComposeKey(b.attr));
 					}
 
 				SDK::UCrEnergyAttributeSet* energy = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_EnergyAttributes, character);
 				if (SDK::FGameplayAttributeData* maxEnergy = BetterCheats::Fields::CrEnergyAttributeSet_MaxEnergy.In(energy))
 				{
 					g_composedMaxEnergy.Release(energy, maxEnergy->CurrentValue);
-					BetterCheats::ClearComposeState("playerMovement.compose.maxEnergy");
+					BetterCheats::ClearComposeState(kMaxEnergyKey);
 				}
 			}
 			else
