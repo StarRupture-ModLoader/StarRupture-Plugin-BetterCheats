@@ -7,6 +7,7 @@
 #include "server_link.h"
 #include "game_thread.h"
 #include "ui_widgets.h"
+#include "building_ids.h"
 
 #include "AuActorPlacement_classes.hpp"
 #include "Chimera_classes.hpp"
@@ -188,10 +189,60 @@ namespace BetterCheats::Panels::Building
 		std::mutex                  g_heatGateLock;
 		std::atomic<bool>           g_deconstructWindowsDuringWaves{ false };
 
+		// Read once from the running game, on the game thread.
+		BuildingIds::Group<4>  g_windowIds;
+		BuildingIds::Group<10> g_benchIds;
+		BuildingIds::Group<3>  g_habitatIds;
+		bool                   g_buildingIdsRead = false;
+
+		// Set when a name a row needs is not in this game build; the menu reads them.
+		std::atomic<bool> g_noDeconstructIds{ false };
+		std::atomic<bool> g_noWindowIds{ false };
+		std::atomic<bool> g_noBenchIds{ false };
+
+		void ReportMissingIds(std::atomic<bool>& off, const std::string& missing, const char* row)
+		{
+			off = !missing.empty();
+			if (off)
+				LOG_WARN("Building: no building named %s on this game build; %s is off", missing.c_str(), row);
+		}
+
+		void ReadBuildingIds()
+		{
+			if (g_buildingIdsRead)
+				return;
+			g_buildingIdsRead = true;
+
+			const auto lookup = [](const char* name, int64_t& value)
+			{
+				return PluginMap::EnumValue("ECrBuildingID", name, value) == PluginMap::EnumLookup::Found;
+			};
+
+			try
+			{
+				std::string windows, benches, habitats;
+				g_windowIds.Read(BuildingIds::kWindows, lookup, windows);
+				g_benchIds.Read(BuildingIds::kBenches, lookup, benches);
+				g_habitatIds.Read(BuildingIds::kHabitats, lookup, habitats);
+
+				const std::string separator = habitats.empty() ? "" : ", ";
+				ReportMissingIds(g_noDeconstructIds, windows, "Deconstruct Windows During Waves");
+				ReportMissingIds(g_noWindowIds, windows.empty() ? habitats : windows + separator + habitats,
+					"Build Windows Anywhere");
+				ReportMissingIds(g_noBenchIds, benches.empty() ? habitats : benches + separator + habitats,
+					"Build Benches Anywhere");
+			}
+			catch (...)
+			{
+				g_noDeconstructIds = g_noWindowIds = g_noBenchIds = true;
+				LOG_WARN("Building: the game's building names could not be read; windows and benches options are off");
+			}
+		}
+
 		bool IsWindowId(SDK::ECrBuildingID id)
 		{
-			return id == SDK::ECrBuildingID::ViewportLeft  || id == SDK::ECrBuildingID::ViewportMiddle
-			    || id == SDK::ECrBuildingID::ViewportRight || id == SDK::ECrBuildingID::ViewportSingle;
+			ReadBuildingIds();
+			return g_windowIds.Has(static_cast<int64_t>(id));
 		}
 
 		bool TryGetBuildingId(SDK::AActor* actor, SDK::ECrBuildingID& out)
@@ -327,35 +378,19 @@ namespace BetterCheats::Panels::Building
 			return on && !Defer::DeferredTo("build-anywhere");
 		}
 
-		// The habitat machines, placed into wall slots like windows but not
-		// custom buildings. Personal storage is a module too, but it is a
-		// custom building and registers on the slot, so it is left out.
 		bool IsBenchId(SDK::ECrBuildingID id)
 		{
-			switch (id)
-			{
-			case SDK::ECrBuildingID::Analyzer:
-			case SDK::ECrBuildingID::Armory:
-			case SDK::ECrBuildingID::CloningBed:
-			case SDK::ECrBuildingID::FoodProcessor:
-			case SDK::ECrBuildingID::ItemPrinter:
-			case SDK::ECrBuildingID::RecipeTable:
-			case SDK::ECrBuildingID::Recycler:
-			case SDK::ECrBuildingID::ResearchTerminal:
-			case SDK::ECrBuildingID::SuitWorkshop:
-			case SDK::ECrBuildingID::UpgradeStation:
-				return true;
-			default:
-				return false;
-			}
+			ReadBuildingIds();
+			return g_benchIds.Has(static_cast<int64_t>(id));
 		}
 
 		bool IsHabitat(SDK::AActor* actor)
 		{
 			SDK::ECrBuildingID id{};
-			return TryGetBuildingId(actor, id)
-			    && (id == SDK::ECrBuildingID::HabitatBig || id == SDK::ECrBuildingID::HabitatSmall
-			        || id == SDK::ECrBuildingID::Hub);
+			if (!TryGetBuildingId(actor, id))
+				return false;
+			ReadBuildingIds();
+			return g_habitatIds.Has(static_cast<int64_t>(id));
 		}
 
 		bool IsRelaxedPiece(SDK::ECrBuildingID id)
@@ -948,6 +983,7 @@ namespace BetterCheats::Panels::Building
 
 	void Tick(bool own)
 	{
+		ReadBuildingIds();
 		TickUnlock(own);
 	}
 
@@ -995,6 +1031,15 @@ namespace BetterCheats::Panels::Building
 				imgui->EndDisabled();
 				return false;
 			}
+		}
+
+		// RowOn for a row that also needs building names this game build may lack.
+		bool NamedRowOn(IModLoaderImGui* imgui, const PluginMap::Feature& feature, const char* id, bool noNames)
+		{
+			if (!noNames)
+				return RowOn(imgui, feature, id);
+			imgui->TextDisabled("Off");
+			return false;
 		}
 
 		// A live row held for the server: the reason or the server's last answer
@@ -1159,7 +1204,7 @@ namespace BetterCheats::Panels::Building
 			imgui->TableSetColumnIndex(1);
 			bool deconstructWindows = g_deconstructWindowsDuringWaves.load();
 			imgui->BeginDisabled(deconstructDeferred);
-			if (RowOn(imgui, Features::DeconstructWindows, "##deconstruct_windows_waves") && imgui->Checkbox("##deconstruct_windows_waves", &deconstructWindows))
+			if (NamedRowOn(imgui, Features::DeconstructWindows, "##deconstruct_windows_waves", g_noDeconstructIds.load()) && imgui->Checkbox("##deconstruct_windows_waves", &deconstructWindows))
 			{
 				g_deconstructWindowsDuringWaves = deconstructWindows;
 				SessionConfig::Set("playerBuilding.deconstructWindowsDuringWaves", deconstructWindows);
@@ -1180,7 +1225,7 @@ namespace BetterCheats::Panels::Building
 			imgui->TableSetColumnIndex(1);
 			bool buildWindowsAnywhere = g_buildWindowsAnywhere.load();
 			imgui->BeginDisabled(anywhereDeferred);
-			if (RowOn(imgui, Features::BuildAnywhere, "##build_windows_anywhere"))
+			if (NamedRowOn(imgui, Features::BuildAnywhere, "##build_windows_anywhere", g_noWindowIds.load()))
 			{
 				if (ServerLink::ServerOwns(ServerLink::Rows::Windows))
 				{
@@ -1209,7 +1254,7 @@ namespace BetterCheats::Panels::Building
 			imgui->TableSetColumnIndex(1);
 			bool buildBenchesAnywhere = g_buildBenchesAnywhere.load();
 			imgui->BeginDisabled(anywhereDeferred);
-			if (RowOn(imgui, Features::BuildAnywhere, "##build_benches_anywhere"))
+			if (NamedRowOn(imgui, Features::BuildAnywhere, "##build_benches_anywhere", g_noBenchIds.load()))
 			{
 				if (ServerLink::ServerOwns(ServerLink::Rows::Benches))
 				{
