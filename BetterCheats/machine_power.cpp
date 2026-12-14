@@ -238,7 +238,7 @@ namespace BetterCheats::Panels::Power
 			for (int i = 0; i < configAsset->Config.Traits.Num(); ++i)
 			{
 				SDK::UMassEntityTraitBase* trait = configAsset->Config.Traits[i];
-				if (trait && trait->Class && trait->Class->GetName() == "CrElectricityTrait")
+				if (trait && trait->Class && _stricmp(trait->Class->GetName().c_str(), "CrElectricityTrait") == 0)
 					return static_cast<SDK::UCrElectricityTrait*>(trait);
 			}
 

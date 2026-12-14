@@ -320,7 +320,7 @@ static void OnAfterWorldEndPlay(SDK::UWorld* /*world*/, const char* name)
 	g_worldBegun     = false;
 	g_loadWaiting    = false;
 
-	if (name && std::strcmp(name, "ChimeraMain") == 0)
+	if (name && _stricmp(name, "ChimeraMain") == 0)
 	{
 		// Only a gameplay world's BeginPlay clears this, so only its end sets it.
 		BetterCheats::GameContext::SetBetweenWorlds(true);

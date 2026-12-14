@@ -551,7 +551,7 @@ namespace BetterCheats::Panels::Tools
 
 		void OnBeforeWorldEndPlay(SDK::UWorld* /*world*/, const char* worldName)
 		{
-			if (!worldName || std::strcmp(worldName, kChimeraMainWorldName) != 0)
+			if (!worldName || _stricmp(worldName, kChimeraMainWorldName) != 0)
 				return;
 
 			ReleaseHeatTag();
