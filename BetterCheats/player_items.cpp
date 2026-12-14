@@ -256,8 +256,8 @@ namespace BetterCheats::Panels::Items
 							continue;
 						if (icon)
 						{
-							const std::string iconName = icon->GetName();
-							if (iconName.find("WhiteSquareTexture") != std::string::npos)
+							const std::string iconName = ToLowerAscii(icon->GetName());
+							if (iconName.find("whitesquaretexture") != std::string::npos)
 								continue;
 						}
 

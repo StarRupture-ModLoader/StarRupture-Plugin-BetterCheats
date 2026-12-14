@@ -69,7 +69,7 @@ namespace BetterCheats::Panels::Wind
 			const std::string name = sound->GetName();
 			for (const char* wind : kWindSounds)
 			{
-				if (name == wind)
+				if (_stricmp(name.c_str(), wind) == 0)
 					return true;
 			}
 			return false;
