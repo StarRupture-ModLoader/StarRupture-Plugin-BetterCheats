@@ -213,9 +213,12 @@ namespace BetterCheats::Panels::Building
 				return;
 			g_buildingIdsRead = true;
 
-			const auto lookup = [](const char* name, int64_t& value)
+			bool noEnum = false;
+			const auto lookup = [&noEnum](const char* name, int64_t& value)
 			{
-				return PluginMap::EnumValue("ECrBuildingID", name, value) == PluginMap::EnumLookup::Found;
+				const auto result = PluginMap::EnumValue("ECrBuildingID", name, value);
+				noEnum = noEnum || result == PluginMap::EnumLookup::EnumMissing;
+				return result == PluginMap::EnumLookup::Found;
 			};
 
 			try
@@ -224,6 +227,13 @@ namespace BetterCheats::Panels::Building
 				g_windowIds.Read(BuildingIds::kWindows, lookup, windows);
 				g_benchIds.Read(BuildingIds::kBenches, lookup, benches);
 				g_habitatIds.Read(BuildingIds::kHabitats, lookup, habitats);
+
+				if (noEnum)
+				{
+					g_noDeconstructIds = g_noWindowIds = g_noBenchIds = true;
+					LOG_WARN("Building: the game's building ID list (ECrBuildingID) was not found; windows and benches options are off");
+					return;
+				}
 
 				const std::string separator = habitats.empty() ? "" : ", ";
 				ReportMissingIds(g_noDeconstructIds, windows, "Deconstruct Windows During Waves");
