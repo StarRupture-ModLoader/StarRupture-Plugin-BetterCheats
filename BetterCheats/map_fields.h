@@ -9,6 +9,9 @@
 #include "WBP_InventorySlot_parameters.hpp"
 #include "plugin_map.h"
 #include "game_context.h"
+#include "map_field_macros.h"
+#include "player_fields.h"
+#include "../modules/best_movement/movement_fields.h"
 
 #include <algorithm>
 #include <atomic>
@@ -22,77 +25,12 @@
 // from the loader's map for the running game build (see plugin_map.h).
 // Resolved once in OnPluginLoadHooks; read on the game thread with
 // field.In(object), which is null when the object is null or the member did
-// not resolve. The key is the class that declares the member.
-
-#define BC_FIELD(Class, Member) SR_FIELD(decltype(SDK::Class::Member), Class, Member, 0)
-
-// A game struct held as a single member: the same typed In(object), but the member
-// may be any size the game reflects (SR_FIELD_ANY_SIZE). Only for a member whose
-// size nothing reads: the code takes the pointer and reads members through their own rows.
-#define BC_FIELD_ANY_SIZE(Class, Member)                                                                                                   \
-	PluginField<decltype(SDK::Class::Member)>                                                                                              \
-	{                                                                                                                                      \
-		SR_FIELD_ANY_SIZE(Class, Member, 0)                                                                                                \
-	}
-
-// A member the SDK dumps as padding, so it has no name or offset to compile in:
-// the loader's map holds it under this key. The plugin's own rows for it, one
-// per game build, are listed under the field and used where the map has none.
-#define BC_NATIVE(Type, Class, Member)                                                                                                     \
-	PluginField<Type>                                                                                                                      \
-	{ { #Class "::" #Member, #Class, #Member, PLUGIN_FIELD_NATIVE, sizeof(Type), -1 } }
-
-// One of those rows: the member's offset on one game build.
-#define BC_ROW(Type, Build, Offset) { (Build), (Offset), static_cast<uint32_t>(sizeof(Type)), 0, nullptr }
+// not resolve. The key is the class that declares the member. The macros that
+// declare a row are in map_field_macros.h; the rows only the movement feature
+// uses are in the movement module's movement_fields.h.
 
 namespace BetterCheats::Fields
 {
-	// ACrCharacterPlayerBase
-	inline auto CrCharacterPlayerBase_ADSMoveSpeed                   = BC_FIELD(ACrCharacterPlayerBase, ADSMoveSpeed);
-	inline auto CrCharacterPlayerBase_AccelerationAndDeceleration    = BC_FIELD(ACrCharacterPlayerBase, AccelerationAndDeceleration);
-	inline auto CrCharacterPlayerBase_CrouchedMoveSpeed              = BC_FIELD(ACrCharacterPlayerBase, CrouchedMoveSpeed);
-	inline auto CrCharacterPlayerBase_DoubleJumpEnergyUsage          = BC_FIELD(ACrCharacterPlayerBase, DoubleJumpEnergyUsage);
-	inline auto CrCharacterPlayerBase_DurationOfAccelerationToSprint = BC_FIELD(ACrCharacterPlayerBase, DurationOfAccelerationToSprint);
-	inline auto CrCharacterPlayerBase_EnergyLoweringMultiplierDuringSprint =
-		BC_FIELD(ACrCharacterPlayerBase, EnergyLoweringMultiplierDuringSprint);
-	inline auto CrCharacterPlayerBase_NormalEnergyRestorationRate = BC_FIELD(ACrCharacterPlayerBase, NormalEnergyRestorationRate);
-	inline auto CrCharacterPlayerBase_NormalMoveSpeed             = BC_FIELD(ACrCharacterPlayerBase, NormalMoveSpeed);
-	inline auto CrCharacterPlayerBase_SprintMoveSpeed             = BC_FIELD(ACrCharacterPlayerBase, SprintMoveSpeed);
-
-	// UCrCharacterMovementComponent
-	inline auto CrCharacterMovementComponent_CoyoteTime          = BC_FIELD(UCrCharacterMovementComponent, CoyoteTime);
-	inline auto CrCharacterMovementComponent_DashCooldownSeconds = BC_FIELD(UCrCharacterMovementComponent, DashCooldownSeconds);
-	inline auto CrCharacterMovementComponent_DashDuration        = BC_FIELD(UCrCharacterMovementComponent, DashDuration);
-	inline auto CrCharacterMovementComponent_DashEnergyCostBase  = BC_FIELD(UCrCharacterMovementComponent, DashEnergyCostBase);
-	inline auto CrCharacterMovementComponent_DefaultZiplineAcceleration =
-		BC_FIELD(UCrCharacterMovementComponent, DefaultZiplineAcceleration);
-	inline auto CrCharacterMovementComponent_DefaultZiplineSpeed = BC_FIELD(UCrCharacterMovementComponent, DefaultZiplineSpeed);
-	inline auto CrCharacterMovementComponent_JumpEnergyCost      = BC_FIELD(UCrCharacterMovementComponent, JumpEnergyCost);
-	inline auto CrCharacterMovementComponent_MaxDashDistance     = BC_FIELD(UCrCharacterMovementComponent, MaxDashDistance);
-	inline auto CrCharacterMovementComponent_MaxSlideSpeed       = BC_FIELD(UCrCharacterMovementComponent, MaxSlideSpeed);
-	inline auto CrCharacterMovementComponent_SlideEnterImpulse   = BC_FIELD(UCrCharacterMovementComponent, SlideEnterImpulse);
-	inline auto CrCharacterMovementComponent_SlideFrictionFactor = BC_FIELD(UCrCharacterMovementComponent, SlideFrictionFactor);
-	inline auto CrCharacterMovementComponent_SlideGravityForce   = BC_FIELD(UCrCharacterMovementComponent, SlideGravityForce);
-
-	// UCrGemAttributeSet
-	inline auto CrGemAttributeSet_DodgeCostMultiplier         = BC_FIELD(UCrGemAttributeSet, DodgeCostMultiplier);
-	inline auto CrGemAttributeSet_DoubleJumpCostMultiplier    = BC_FIELD(UCrGemAttributeSet, DoubleJumpCostMultiplier);
-	inline auto CrGemAttributeSet_FallDamageMultiplier        = BC_FIELD(UCrGemAttributeSet, FallDamageMultiplier);
-	inline auto CrGemAttributeSet_SlideStaminaRegenMultiplier = BC_FIELD(UCrGemAttributeSet, SlideStaminaRegenMultiplier);
-	inline auto CrGemAttributeSet_StaminaRegenMultiplier      = BC_FIELD(UCrGemAttributeSet, StaminaRegenMultiplier);
-	inline auto CrGemAttributeSet_ZiplineSpeedMultiplier      = BC_FIELD(UCrGemAttributeSet, ZiplineSpeedMultiplier);
-
-	// UCrMovementAttributeSet
-	inline auto CrMovementAttributeSet_JumpMultiplier        = BC_FIELD(UCrMovementAttributeSet, JumpMultiplier);
-	inline auto CrMovementAttributeSet_SprintSpeedMultiplier = BC_FIELD(UCrMovementAttributeSet, SprintSpeedMultiplier);
-
-	// UCrMovementSpeedMultiplierAttributeSet
-	inline auto CrMovementSpeedMultiplierAttributeSet_CurrentMovementSpeedMultiplier =
-		BC_FIELD(UCrMovementSpeedMultiplierAttributeSet, CurrentMovementSpeedMultiplier);
-	inline auto CrMovementSpeedMultiplierAttributeSet_MaxMovementSpeedMultiplier =
-		BC_FIELD(UCrMovementSpeedMultiplierAttributeSet, MaxMovementSpeedMultiplier);
-	inline auto CrMovementSpeedMultiplierAttributeSet_MinMovementSpeedMultiplier =
-		BC_FIELD(UCrMovementSpeedMultiplierAttributeSet, MinMovementSpeedMultiplier);
 
 	// UCrWeaponAttributeSet
 	inline auto CrWeaponAttributeSet_ADS_TransitionSpeedModMultiplier = BC_FIELD(UCrWeaponAttributeSet, ADS_TransitionSpeedModMultiplier);
@@ -204,30 +142,19 @@ namespace BetterCheats::Fields
 	inline auto CrCharacterPlayerBase_WeaponSystem             = BC_FIELD(ACrCharacterPlayerBase, WeaponSystem);
 	inline auto CrCharacterPlayerBase_WeaponAttributes         = BC_FIELD(ACrCharacterPlayerBase, WeaponAttributes);
 	inline auto CrCharacterPlayerBase_MiningBoostAttributes    = BC_FIELD(ACrCharacterPlayerBase, MiningBoostAttributes);
-	inline auto CrCharacterPlayerBase_GemAttributes            = BC_FIELD(ACrCharacterPlayerBase, GemAttributes);
-	inline auto CrCharacterPlayerBase_MovementAttributes       = BC_FIELD(ACrCharacterPlayerBase, MovementAttributes);
-	inline auto CrCharacterPlayerBase_MovementSpeedMultiplierAttributes =
-		BC_FIELD(ACrCharacterPlayerBase, MovementSpeedMultiplierAttributes);
-	inline auto CrCharacterPlayerBase_EnergyLogicComponent         = BC_FIELD(ACrCharacterPlayerBase, EnergyLogicComponent);
-	inline auto CrCharacterPlayerBase_CrCharacterMovementComponent = BC_FIELD(ACrCharacterPlayerBase, CrCharacterMovementComponent);
-	inline auto CrCharacterPlayerBase_GrenadeChargeAttributes      = BC_FIELD(ACrCharacterPlayerBase, GrenadeChargeAttributes);
-	inline auto CrCharacterPlayerBase_HealthAttributes             = BC_FIELD(ACrCharacterPlayerBase, HealthAttributes);
-	inline auto CrCharacterPlayerBase_EnergyAttributes             = BC_FIELD(ACrCharacterPlayerBase, EnergyAttributes);
-	inline auto CrCharacterPlayerBase_ShieldAttributes             = BC_FIELD(ACrCharacterPlayerBase, ShieldAttributes);
-	inline auto CrCharacterPlayerBase_HydrationAttributes          = BC_FIELD(ACrCharacterPlayerBase, HydrationAttributes);
-	inline auto CrCharacterPlayerBase_CaloriesAttributes           = BC_FIELD(ACrCharacterPlayerBase, CaloriesAttributes);
-	inline auto CrCharacterPlayerBase_OxygenAttributes             = BC_FIELD(ACrCharacterPlayerBase, OxygenAttributes);
-	inline auto CrCharacterPlayerBase_ToxicityAttributes           = BC_FIELD(ACrCharacterPlayerBase, ToxicityAttributes);
-	inline auto CrCharacterPlayerBase_RadiationAttributes          = BC_FIELD(ACrCharacterPlayerBase, RadiationAttributes);
-	inline auto CrCharacterPlayerBase_HeatAttributes               = BC_FIELD(ACrCharacterPlayerBase, HeatAttributes);
-	inline auto CrCharacterPlayerBase_DrainAttributes              = BC_FIELD(ACrCharacterPlayerBase, DrainAttributes);
-	inline auto CrCharacterPlayerBase_CorrosionAttributes          = BC_FIELD(ACrCharacterPlayerBase, CorrosionAttributes);
-	inline auto CrCharacterPlayerBase_InfectionAttributes          = BC_FIELD(ACrCharacterPlayerBase, InfectionAttributes);
-	inline auto CrCharacterPlayerBase_TemperatureAttributes        = BC_FIELD(ACrCharacterPlayerBase, TemperatureAttributes);
-
-	// UCrEnergyAttributeSet
-	inline auto CrEnergyAttributeSet_CurrentEnergy = BC_FIELD(UCrEnergyAttributeSet, CurrentEnergy);
-	inline auto CrEnergyAttributeSet_MaxEnergy     = BC_FIELD(UCrEnergyAttributeSet, MaxEnergy);
+	inline auto CrCharacterPlayerBase_GrenadeChargeAttributes  = BC_FIELD(ACrCharacterPlayerBase, GrenadeChargeAttributes);
+	inline auto CrCharacterPlayerBase_HealthAttributes         = BC_FIELD(ACrCharacterPlayerBase, HealthAttributes);
+	inline auto CrCharacterPlayerBase_ShieldAttributes         = BC_FIELD(ACrCharacterPlayerBase, ShieldAttributes);
+	inline auto CrCharacterPlayerBase_HydrationAttributes      = BC_FIELD(ACrCharacterPlayerBase, HydrationAttributes);
+	inline auto CrCharacterPlayerBase_CaloriesAttributes       = BC_FIELD(ACrCharacterPlayerBase, CaloriesAttributes);
+	inline auto CrCharacterPlayerBase_OxygenAttributes         = BC_FIELD(ACrCharacterPlayerBase, OxygenAttributes);
+	inline auto CrCharacterPlayerBase_ToxicityAttributes       = BC_FIELD(ACrCharacterPlayerBase, ToxicityAttributes);
+	inline auto CrCharacterPlayerBase_RadiationAttributes      = BC_FIELD(ACrCharacterPlayerBase, RadiationAttributes);
+	inline auto CrCharacterPlayerBase_HeatAttributes           = BC_FIELD(ACrCharacterPlayerBase, HeatAttributes);
+	inline auto CrCharacterPlayerBase_DrainAttributes          = BC_FIELD(ACrCharacterPlayerBase, DrainAttributes);
+	inline auto CrCharacterPlayerBase_CorrosionAttributes      = BC_FIELD(ACrCharacterPlayerBase, CorrosionAttributes);
+	inline auto CrCharacterPlayerBase_InfectionAttributes      = BC_FIELD(ACrCharacterPlayerBase, InfectionAttributes);
+	inline auto CrCharacterPlayerBase_TemperatureAttributes    = BC_FIELD(ACrCharacterPlayerBase, TemperatureAttributes);
 
 	// UCrShieldAttributeSet
 	inline auto CrShieldAttributeSet_CurrentShield = BC_FIELD(UCrShieldAttributeSet, CurrentShield);
@@ -298,12 +225,6 @@ namespace BetterCheats::Fields
 
 	// ACrAIBase
 	inline auto CrAIBase_BaseAttributes = BC_FIELD(ACrAIBase, BaseAttributes);
-
-	// UCrCharacterMovementComponent
-	inline auto CrCharacterMovementComponent_MaxAirDashesToExecute = BC_FIELD(UCrCharacterMovementComponent, MaxAirDashesToExecute);
-
-	// UCrEnergyLogicComponent
-	inline auto CrEnergyLogicComponent_DelayBeforeEnergyRegeneration = BC_FIELD(UCrEnergyLogicComponent, DelayBeforeEnergyRegeneration);
 
 	// UCrWeaponComponent
 	inline auto CrWeaponComponent_LastEquippedWeaponData = BC_FIELD(UCrWeaponComponent, LastEquippedWeaponData);
@@ -441,43 +362,6 @@ namespace BetterCheats::Fields
 	inline auto WBP_InventorySlot_SetSlotSize        = SR_PARAMS_SIZE(WBP_InventorySlot_C, SetSlotSize);
 	inline auto WBP_InventorySlot_SetSlotSize_InSize = SR_PARAM(WBP_InventorySlot_C, SetSlotSize, InSize);
 
-	// The member's value, or a default when the object is null or the member did not resolve.
-	using PluginMap::ValueOr;
-
-	// The Value of a FScalableFloat member, or null when the object is null or the member did not resolve.
-	// FScalableFloat itself is an engine type, so its own layout stays compiled in.
-	template <class Object>
-	float* ScalableValue(const PluginField<SDK::FScalableFloat>& field, Object* object)
-	{
-		SDK::FScalableFloat* at = field.In(static_cast<void*>(object));
-		return at ? &at->Value : nullptr;
-	}
-
-	template <class Object>
-	float ScalableOr(const PluginField<SDK::FScalableFloat>& field, const Object* object, float fallback = 0.0f)
-	{
-		const SDK::FScalableFloat* at = field.In(static_cast<const void*>(object));
-		return at ? at->Value : fallback;
-	}
-
-	// Writes the member; false when the object is null or the member did not resolve.
-	template <class T, class Object>
-	bool Store(const PluginField<T>& field, Object* object, const T& value)
-	{
-		T* at = field.In(static_cast<void*>(object));
-		if (!at) return false;
-		*at = value;
-		return true;
-	}
-
-	// CurrentValue of a FGameplayAttributeData member, or the fallback. FGameplayAttributeData is an engine type.
-	template <class Object>
-	float AttrValueOr(const PluginField<SDK::FGameplayAttributeData>& field, const Object* object, float fallback = 0.0f)
-	{
-		const SDK::FGameplayAttributeData* at = field.In(static_cast<const void*>(object));
-		return at ? at->CurrentValue : fallback;
-	}
-
 	// Number of slots in an inventory component.
 	inline int SlotCount(const SDK::UCrInventoryComponent* inventory)
 	{
@@ -516,17 +400,6 @@ namespace BetterCheats::Fields
 		return text ? SDK::UKismetTextLibrary::Conv_TextToString(*text).ToString() : std::string();
 	}
 
-	// A reference to the member, or to a scratch value when the pointer is null (object null or member
-	// unresolved), so a compose helper that wants a float& never dereferences null.
-	// The scratch is shared by every caller of the same type that gets a null, so
-	// only pass a pointer that was checked or whose result is discarded.
-	template <class T>
-	T& Ref(T* at)
-	{
-		static T scratch{};
-		return at ? *at : scratch;
-	}
-
 	// Asks the loader for a BC_NATIVE field, offering this plugin's rows. No
 	// build is named: the field has no compiled-in offset to stand for one.
 	template <size_t N>
@@ -539,29 +412,14 @@ namespace BetterCheats::Fields
 	// loader has then recorded the failure and refuses the plugin.
 	inline bool Resolve(IPluginSelf* self, IPluginHookScanner* scanner)
 	{
-		bool all = PluginMap::ResolveFields(
-			scanner, self, MassEntityManager_ConstSharedFragmentsContainer, AuAddedItem_Size, CrSkillData_Size,
-			CrElectricityParameters_Size, CrCharacterPlayerBase_ADSMoveSpeed, CrCharacterPlayerBase_AccelerationAndDeceleration,
-			CrCharacterPlayerBase_CrouchedMoveSpeed, CrCharacterPlayerBase_DoubleJumpEnergyUsage,
-			CrCharacterPlayerBase_DurationOfAccelerationToSprint, CrCharacterPlayerBase_EnergyLoweringMultiplierDuringSprint,
-			CrCharacterPlayerBase_NormalEnergyRestorationRate, CrCharacterPlayerBase_NormalMoveSpeed, CrCharacterPlayerBase_SprintMoveSpeed,
-			CrCharacterMovementComponent_CoyoteTime, CrCharacterMovementComponent_DashCooldownSeconds,
-			CrCharacterMovementComponent_DashDuration, CrCharacterMovementComponent_DashEnergyCostBase,
-			CrCharacterMovementComponent_DefaultZiplineAcceleration, CrCharacterMovementComponent_DefaultZiplineSpeed,
-			CrCharacterMovementComponent_JumpEnergyCost, CrCharacterMovementComponent_MaxDashDistance,
-			CrCharacterMovementComponent_MaxSlideSpeed, CrCharacterMovementComponent_SlideEnterImpulse,
-			CrCharacterMovementComponent_SlideFrictionFactor, CrCharacterMovementComponent_SlideGravityForce,
-			CrGemAttributeSet_DodgeCostMultiplier, CrGemAttributeSet_DoubleJumpCostMultiplier, CrGemAttributeSet_FallDamageMultiplier,
-			CrGemAttributeSet_SlideStaminaRegenMultiplier, CrGemAttributeSet_StaminaRegenMultiplier,
-			CrGemAttributeSet_ZiplineSpeedMultiplier, CrMovementAttributeSet_JumpMultiplier, CrMovementAttributeSet_SprintSpeedMultiplier,
-			CrMovementSpeedMultiplierAttributeSet_CurrentMovementSpeedMultiplier,
-			CrMovementSpeedMultiplierAttributeSet_MaxMovementSpeedMultiplier,
-			CrMovementSpeedMultiplierAttributeSet_MinMovementSpeedMultiplier, CrWeaponAttributeSet_ADS_TransitionSpeedModMultiplier,
-			CrWeaponAttributeSet_DamageFallOffModMultiplier, CrWeaponAttributeSet_DamageModMultiplier,
-			CrWeaponAttributeSet_FireRateModMultiplier, CrWeaponAttributeSet_MaxMagAmmoModOffset,
-			CrWeaponAttributeSet_PossibleEnemiesHitPerTrace, CrWeaponAttributeSet_RecoilModMultiplier,
-			CrWeaponAttributeSet_ReloadSpeedModMultiplier, CrWeaponAttributeSet_SpreadModMultiplier,
-			CrWeaponAttributeSet_SwayModMultiplier);
+		bool all =
+			PluginMap::ResolveFields(scanner, self, MassEntityManager_ConstSharedFragmentsContainer, AuAddedItem_Size, CrSkillData_Size,
+			                         CrElectricityParameters_Size, CrWeaponAttributeSet_ADS_TransitionSpeedModMultiplier,
+			                         CrWeaponAttributeSet_DamageFallOffModMultiplier, CrWeaponAttributeSet_DamageModMultiplier,
+			                         CrWeaponAttributeSet_FireRateModMultiplier, CrWeaponAttributeSet_MaxMagAmmoModOffset,
+			                         CrWeaponAttributeSet_PossibleEnemiesHitPerTrace, CrWeaponAttributeSet_RecoilModMultiplier,
+			                         CrWeaponAttributeSet_ReloadSpeedModMultiplier, CrWeaponAttributeSet_SpreadModMultiplier,
+			                         CrWeaponAttributeSet_SwayModMultiplier);
 		all = ResolveNative(scanner, self, CrGameInstance_ServerSessionName, kCrGameInstance_ServerSessionNameRows) && all;
 		all = ResolveNative(scanner, self, CrTechnologyKeeper_bUnlockAllBuildings, kCrTechnologyKeeper_bUnlockAllBuildingsRows) && all;
 		all = ResolveNative(scanner, self, CrEnviroWaveTimerSubsystem_NextWaveTimer, kCrEnviroWaveTimerSubsystem_NextWaveTimerRows) && all;
@@ -586,9 +444,7 @@ namespace BetterCheats::Fields
 				MassEnemyCharacterBase_AllowedAttackDistance, MassEnemyCharacterBase_AllowedAttackConeHalfAngle,
 				MassEnemyCharacterBase_AllowedBuildingAttackDistance, CrCharacterPlayerBase_InventoryComponent,
 				CrCharacterPlayerBase_HiddenInventoryComponent, CrCharacterPlayerBase_WeaponSystem, CrCharacterPlayerBase_WeaponAttributes,
-				CrCharacterPlayerBase_MiningBoostAttributes, CrCharacterPlayerBase_GemAttributes, CrCharacterPlayerBase_MovementAttributes,
-				CrCharacterPlayerBase_MovementSpeedMultiplierAttributes, CrCharacterPlayerBase_EnergyLogicComponent,
-				CrCharacterPlayerBase_CrCharacterMovementComponent, CrCharacterPlayerBase_GrenadeChargeAttributes,
+				CrCharacterPlayerBase_MiningBoostAttributes, CrCharacterPlayerBase_GrenadeChargeAttributes,
 				CrCharacterPlayerBase_HealthAttributes, CrCharacterPlayerBase_EnergyAttributes, CrCharacterPlayerBase_ShieldAttributes,
 				CrCharacterPlayerBase_HydrationAttributes, CrCharacterPlayerBase_CaloriesAttributes, CrCharacterPlayerBase_OxygenAttributes,
 				CrCharacterPlayerBase_ToxicityAttributes, CrCharacterPlayerBase_RadiationAttributes, CrCharacterPlayerBase_HeatAttributes,
@@ -607,8 +463,7 @@ namespace BetterCheats::Fields
 				CrHealthAttributeSet_MaxHealth, CrMiningBoostAttributeSet_CurrentBoostMultiplierValue,
 				CrMiningBoostAttributeSet_MaxBoostMultiplierValue, CrGrenadeChargeAttributeSet_CurrentGrenadeCharge,
 				CrGrenadeChargeAttributeSet_MaxGrenadeCharge, CrGrenadeChargeAttributeSet_MinGrenadeCharge,
-				CrWeaponAttributeSet_AggroPerShotModMultiplier, CrAIBase_BaseAttributes, CrCharacterMovementComponent_MaxAirDashesToExecute,
-				CrEnergyLogicComponent_DelayBeforeEnergyRegeneration, CrWeaponComponent_LastEquippedWeaponData,
+				CrWeaponAttributeSet_AggroPerShotModMultiplier, CrAIBase_BaseAttributes, CrWeaponComponent_LastEquippedWeaponData,
 				AuWeaponItemDataBase_BaseDamage, AuWeaponItemDataBase_BaseRange, AuWeaponItemDataBase_RoundsPerMinute,
 				AuWeaponItemDataBase_BaseMagazine, AuWeaponItemDataBase_BaseDamageFalloff, AuWeaponItemDataBase_ReloadTime,
 				AuWeaponItemDataBase_Spread, AuWeaponItemDataBase_AimCameraSpeed, AuWeaponItemDataBase_RequiredItem,
@@ -689,51 +544,6 @@ namespace BetterCheats::Features
 		                               Fields::CrTemperatureAttributeSet_MinTemperature.key,
 		                               Fields::CrHealthAttributeSet_CurrentHealth.key,
 		                               Fields::CrHealthAttributeSet_MaxHealth.key } };
-
-	inline PluginMap::Feature Movement{ "movement",
-	                                    "Movement tuning",
-	                                    { Fields::CrCharacterPlayerBase_ADSMoveSpeed.key,
-		                                  Fields::CrCharacterPlayerBase_AccelerationAndDeceleration.key,
-		                                  Fields::CrCharacterPlayerBase_CrouchedMoveSpeed.key,
-		                                  Fields::CrCharacterPlayerBase_DoubleJumpEnergyUsage.key,
-		                                  Fields::CrCharacterPlayerBase_DurationOfAccelerationToSprint.key,
-		                                  Fields::CrCharacterPlayerBase_EnergyLoweringMultiplierDuringSprint.key,
-		                                  Fields::CrCharacterPlayerBase_NormalEnergyRestorationRate.key,
-		                                  Fields::CrCharacterPlayerBase_NormalMoveSpeed.key,
-		                                  Fields::CrCharacterPlayerBase_SprintMoveSpeed.key,
-		                                  Fields::CrCharacterMovementComponent_CoyoteTime.key,
-		                                  Fields::CrCharacterMovementComponent_DashCooldownSeconds.key,
-		                                  Fields::CrCharacterMovementComponent_DashDuration.key,
-		                                  Fields::CrCharacterMovementComponent_DashEnergyCostBase.key,
-		                                  Fields::CrCharacterMovementComponent_DefaultZiplineAcceleration.key,
-		                                  Fields::CrCharacterMovementComponent_DefaultZiplineSpeed.key,
-		                                  Fields::CrCharacterMovementComponent_JumpEnergyCost.key,
-		                                  Fields::CrCharacterMovementComponent_MaxDashDistance.key,
-		                                  Fields::CrCharacterMovementComponent_MaxSlideSpeed.key,
-		                                  Fields::CrCharacterMovementComponent_SlideEnterImpulse.key,
-		                                  Fields::CrCharacterMovementComponent_SlideFrictionFactor.key,
-		                                  Fields::CrCharacterMovementComponent_SlideGravityForce.key,
-		                                  Fields::CrGemAttributeSet_DodgeCostMultiplier.key,
-		                                  Fields::CrGemAttributeSet_DoubleJumpCostMultiplier.key,
-		                                  Fields::CrGemAttributeSet_FallDamageMultiplier.key,
-		                                  Fields::CrGemAttributeSet_SlideStaminaRegenMultiplier.key,
-		                                  Fields::CrGemAttributeSet_StaminaRegenMultiplier.key,
-		                                  Fields::CrGemAttributeSet_ZiplineSpeedMultiplier.key,
-		                                  Fields::CrMovementAttributeSet_JumpMultiplier.key,
-		                                  Fields::CrMovementAttributeSet_SprintSpeedMultiplier.key,
-		                                  Fields::CrMovementSpeedMultiplierAttributeSet_CurrentMovementSpeedMultiplier.key,
-		                                  Fields::CrMovementSpeedMultiplierAttributeSet_MaxMovementSpeedMultiplier.key,
-		                                  Fields::CrMovementSpeedMultiplierAttributeSet_MinMovementSpeedMultiplier.key,
-		                                  Fields::CrCharacterPlayerBase_GemAttributes.key,
-		                                  Fields::CrCharacterPlayerBase_MovementAttributes.key,
-		                                  Fields::CrCharacterPlayerBase_MovementSpeedMultiplierAttributes.key,
-		                                  Fields::CrCharacterPlayerBase_EnergyLogicComponent.key,
-		                                  Fields::CrCharacterPlayerBase_CrCharacterMovementComponent.key,
-		                                  Fields::CrCharacterPlayerBase_EnergyAttributes.key,
-		                                  Fields::CrEnergyAttributeSet_CurrentEnergy.key,
-		                                  Fields::CrEnergyAttributeSet_MaxEnergy.key,
-		                                  Fields::CrCharacterMovementComponent_MaxAirDashesToExecute.key,
-		                                  Fields::CrEnergyLogicComponent_DelayBeforeEnergyRegeneration.key } };
 
 	inline PluginMap::Feature Weapons{ "weapons",
 	                                   "Weapon and grenade tuning",

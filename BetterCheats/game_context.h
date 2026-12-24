@@ -1,40 +1,34 @@
 #pragma once
 
-#include "plugin_interface.h"
-
-#include <atomic>
+#include "game_world.h"
 
 namespace BetterCheats
 {
-	// Plugin-wide game session state — world tracking and net-mode queries.
-	// Call Initialize/Shutdown from PluginInit/PluginShutdown.
+	// Plugin-wide game session state. The world tracking and net-mode queries are
+	// GameWorld (shared with the feature modules); this class adds the one thing
+	// that is BetterCheats' own, the cheats-in-multiplayer setting, and forwards
+	// the rest so callers need not know about the split.
 	class GameContext
 	{
 	public:
-		static void Initialize(IPluginSelf* self);
-		static void Shutdown();
+		static void Initialize(IPluginSelf* self) { GameWorld::Initialize(self); }
+		static void Shutdown() { GameWorld::Shutdown(); }
 
 		// Any thread: the menu reads it on the render thread.
-		static bool IsInChimeraMain() { return s_inChimeraMain; }
+		static bool IsInChimeraMain() { return GameWorld::IsInChimeraMain(); }
 
-		// Any thread. True from a gameplay world's end until the next one begins
-		// play. The loader can run a queued task in between, mid-travel, so a task
-		// that force-loads assets does nothing then. Not tied to a loaded save: a
-		// joined world may never report one.
-		static bool IsBetweenWorlds() { return s_betweenWorlds; }
-		static void SetBetweenWorlds(bool between) { s_betweenWorlds = between; }
+		// Any thread. See GameWorld::IsBetweenWorlds.
+		static bool IsBetweenWorlds() { return GameWorld::IsBetweenWorlds(); }
+		static void SetBetweenWorlds(bool between) { GameWorld::SetBetweenWorlds(between); }
 
-		// Any thread. On the game thread it asks the loader for the net mode
-		// now; elsewhere (the menu on the render thread, keybind callbacks) it
-		// returns the game thread's last answer, since the query reads UObjects.
-		static bool IsSinglePlayer();
+		// Any thread. See GameWorld::IsSinglePlayer.
+		static bool IsSinglePlayer() { return GameWorld::IsSinglePlayer(); }
 
-		// Any thread. The world is one joined on a server, as the game thread last
-		// found it, or as the loader reports it while the net mode is still unknown.
-		static bool IsJoinedClient() { return s_joinedClient || HostRulesState() >= 0; }
+		// Any thread. See GameWorld::IsJoinedClient.
+		static bool IsJoinedClient() { return GameWorld::IsJoinedClient(); }
 
-		// Game thread. Asks the loader for the net mode; an unknown one keeps the last answer.
-		static void RefreshJoinedClient();
+		// Game thread. See GameWorld::RefreshJoinedClient.
+		static void RefreshJoinedClient() { GameWorld::RefreshJoinedClient(); }
 
 		// Single gate for "may this build touch game state?". Every path that reads
 		// or writes SDK objects — the menu and every per-tick feature module — must
@@ -45,23 +39,14 @@ namespace BetterCheats
 
 		// Any thread. The joined server sent a rule set. The loader has then
 		// switched off the features it denies. False on a loader below interface 81.
-		static bool ServerSetsRules();
+		static bool ServerSetsRules() { return GameWorld::ServerSetsRules(); }
 
 		// Any thread. IPluginNetworkChannel::GetHostRulesState: 0 or 1 only on a
 		// client connected to a server, -1 otherwise and below interface 81.
-		static int HostRulesState();
+		static int HostRulesState() { return GameWorld::HostRulesState(); }
 
 		// Game thread. Cheats are refused and the net mode is known. An unknown
 		// net mode decides nothing.
 		static bool IsRefusalDecided();
-
-	private:
-		static void OnUIStateChanged(uint64_t oldState, uint64_t newState, void* userData);
-
-		static IPluginSelf*      s_self;
-		static std::atomic<bool> s_inChimeraMain;
-		static std::atomic<bool> s_singlePlayer;
-		static std::atomic<bool> s_betweenWorlds;
-		static std::atomic<bool> s_joinedClient;
 	};
 }

@@ -508,6 +508,7 @@ extern "C"
 		BetterCheats::Features::Declare(self, scanner);
 		BetterCheats::AOB::ResolveAll(self, scanner);
 		BetterCheats::Fields::Resolve(self, scanner);
+		BetterCheats::Fields::ResolveMovement(self, scanner);
 		BetterCheats::Features::ResolveSlotSize(self, scanner);
 		BetterCheats::Features::RecordBuilt();
 	}
