@@ -7,6 +7,7 @@
     paths     a local drive path under Users
     tags      a local build tag (-gss.N, -dev.N)
     markers   TODO, FIXME, XXX, HACK, or a disabled "#if 0" block left behind
+    includes  a file under modules\ that includes a header from BetterCheats\
   A word list kept outside the repository adds more. It is the file named by the environment
   variable SOURCE_CHECK_WORDS: one case-sensitive regular expression per line, "#" starts a
   comment, blank lines are skipped. A line that matches any pattern is a hygiene finding. With
@@ -75,6 +76,30 @@ foreach ($f in $files) {
         }
         foreach ($w in $words) {
             if ($w.IsMatch($line)) { $hits += ('{0}:{1}: [words] {2}' -f $f, $n, $line.Trim()) }
+        }
+    }
+}
+# Includes: a file under modules\ must not include a header that lives in BetterCheats\. The
+# include is resolved the way the build does: the including file's folder, then the shared
+# include folders (modules\common), then BetterCheats\. The first folder holding the file wins.
+$moduleIncludeDirs = @('modules/common')
+$pluginDir = 'BetterCheats'
+foreach ($f in $files | Where-Object { $_ -like 'modules/*' -and $_ -match '\.(h|hpp|cpp)$' }) {
+    $n = 0
+    $fileDir = Split-Path -Parent $f
+    foreach ($line in [System.IO.File]::ReadLines((Join-Path $repo $f))) {
+        $n++
+        if ($line -notmatch '^\s*#\s*include\s*(?<open>["<])(?<target>[^">]+)[">]') { continue }
+        $target = $Matches['target'].Replace('\', '/')
+        $folders = @($(if ($Matches['open'] -eq '"') { $fileDir }) ) + $moduleIncludeDirs + $pluginDir | Where-Object { $_ }
+        $resolved = $null
+        foreach ($dir in $folders) {
+            $candidate = [System.IO.Path]::GetFullPath((Join-Path (Join-Path $repo $dir) $target))
+            if (Test-Path -LiteralPath $candidate -PathType Leaf) { $resolved = $candidate; break }
+        }
+        $pluginRoot = [System.IO.Path]::GetFullPath((Join-Path $repo $pluginDir)) + [System.IO.Path]::DirectorySeparatorChar
+        if (($resolved -and $resolved.StartsWith($pluginRoot, [System.StringComparison]::OrdinalIgnoreCase)) -or $target -match '(^|/)BetterCheats/') {
+            $hits += ('{0}:{1}: [includes] a module includes a header from {2}\: {3}' -f $f, $n, $pluginDir, $line.Trim())
         }
     }
 }
