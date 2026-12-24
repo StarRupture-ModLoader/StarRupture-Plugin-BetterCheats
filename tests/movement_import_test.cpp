@@ -117,7 +117,8 @@ namespace
 			const fs::path legacyDir = base / "Older";
 			WriteBytes(legacyDir / "Save1.json", kLegacyJson);
 			Own    own(base, "BestMovement", "Save1");
-			HANDLE hold = CreateFileW((legacyDir / "Save1.json").c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+			HANDLE hold =
+				CreateFileW((legacyDir / "Save1.json").c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 			CHECK(hold != INVALID_HANDLE_VALUE);
 			log.clear();
 			CHECK(ImportSession(legacyDir.string(), own.store, sink) == Result::NothingToImport);
@@ -323,6 +324,55 @@ namespace
 			log.clear();
 			CHECK(ImportPresets(paths, sink) == Result::AlreadyDone);
 			CHECK(log.empty());
+		}
+
+		// Damage is judged inside the Movement sections only: a bad line in another group's section
+		// does not stop Movement's presets from being copied.
+		{
+			const GlobalPaths paths = pathsIn(root / "p_other_bad");
+			const std::string text  = "[Weapons:Hot]\r\ndamage=not a number\r\n[Movement:Fast]\r\nwalk=2.000000\r\n";
+			WriteBytes(paths.legacyPresets, text);
+			CHECK(ImportPresets(paths, sink) == Result::Imported);
+			CHECK(fs::exists(paths.markerFile));
+			PluginPresets::Store store;
+			store.LoadFile(paths.ownPresets.c_str());
+			CHECK(!store.IsReadOnly());
+			CHECK(Count(store, "Movement") == 1);
+			CHECK(Count(store, "Weapons") == 0);
+			CHECK(ReadBytes(paths.legacyPresets) == text);
+		}
+
+		// A bad line inside a Movement section is damage: one log line, the marker, nothing copied.
+		{
+			const GlobalPaths paths = pathsIn(root / "p_move_bad");
+			const std::string text  = "[Movement:Fast]\r\nwalk=2.000000\r\n[Movement:Slow]\r\nwalk=not a number\r\n";
+			WriteBytes(paths.legacyPresets, text);
+			log.clear();
+			CHECK(ImportPresets(paths, sink) == Result::Damaged);
+			CHECK(log.size() == 1);
+			CHECK(fs::exists(paths.markerFile));
+			CHECK(!fs::exists(paths.ownPresets));
+			CHECK(!fs::exists(paths.ownPresets + ".tmp"));
+			CHECK(ReadBytes(paths.legacyPresets) == text);
+			CHECK(ImportPresets(paths, sink) == Result::AlreadyDone);
+		}
+
+		// A file that exists but cannot be opened is not damaged: no marker, no copy, and the next start retries.
+		{
+			const GlobalPaths paths = pathsIn(root / "p_locked");
+			WriteBytes(paths.legacyPresets, kLegacyPresets);
+			HANDLE hold =
+				CreateFileW(fs::path(paths.legacyPresets).c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+			CHECK(hold != INVALID_HANDLE_VALUE);
+			log.clear();
+			CHECK(ImportPresets(paths, sink) == Result::NothingToImport);
+			CHECK(log.size() == 1);
+			CHECK(!fs::exists(paths.markerFile));
+			CHECK(!fs::exists(paths.ownPresets));
+			CloseHandle(hold);
+			CHECK(ImportPresets(paths, sink) == Result::Imported);
+			CHECK(fs::exists(paths.ownPresets));
+			CHECK(fs::exists(paths.markerFile));
 		}
 
 		// A marker file that exists but is not ours counts as done: a player's choice is never overwritten.

@@ -38,7 +38,8 @@ namespace BetterCheats::MovementImport
 	};
 
 	// Copies every "[Movement:<name>]" section of the host's presets file into
-	// Movement's own file, once. Sections of other groups are not copied. Does
+	// Movement's own file, once. Sections of other groups are not copied and are
+	// not checked: only the Movement sections can make the file damaged. Does
 	// nothing when Movement's own file already exists.
 	Result ImportPresets(const GlobalPaths& paths, const LogFn& log);
 }

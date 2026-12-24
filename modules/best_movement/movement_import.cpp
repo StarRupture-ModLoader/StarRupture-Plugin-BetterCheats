@@ -1,6 +1,7 @@
 #include "movement_import.h"
 #include "plugin_presets.h"
 
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -31,19 +32,27 @@ namespace BetterCheats::MovementImport
 			return !file.bad();
 		}
 
+		bool WriteTemp(const fs::path& temp, const std::string& content)
+		{
+			std::error_code ec;
+			if (temp.has_parent_path()) fs::create_directories(temp.parent_path(), ec);
+
+			std::ofstream file(temp, std::ios::binary | std::ios::trunc);
+			if (!file.is_open()) return false;
+			file << content;
+			file.flush();
+			return file.good();
+		}
+
 		// Temp file first, then a rename, so a failed write leaves the old file in place.
 		bool WriteFileAtomic(const fs::path& path, const std::string& content)
 		{
+			const fs::path  temp = path.string() + ".tmp";
 			std::error_code ec;
-			if (path.has_parent_path()) fs::create_directories(path.parent_path(), ec);
-
-			const fs::path temp = path.string() + ".tmp";
+			if (!WriteTemp(temp, content))
 			{
-				std::ofstream file(temp, std::ios::binary | std::ios::trunc);
-				if (!file.is_open()) return false;
-				file << content;
-				file.flush();
-				if (!file.good()) return false;
+				fs::remove(temp, ec);
+				return false;
 			}
 			fs::rename(temp, path, ec);
 			if (ec) fs::remove(temp, ec);
@@ -104,6 +113,13 @@ namespace BetterCheats::MovementImport
 				if (line[0] == '[')
 				{
 					const size_t close = line.rfind(']');
+					if (close == std::string::npos)
+					{
+						// An unclosed header of this group is kept as it is, so the check rejects it.
+						inGroup = line.compare(0, std::strlen(kPresetsGroup) + 2, std::string("[") + kPresetsGroup + ":") == 0;
+						if (inGroup) out += line + "\r\n";
+						continue;
+					}
 					const size_t colon = line.find(':');
 					inGroup            = close != std::string::npos && colon != std::string::npos && colon < close &&
 					                     line.compare(1, colon - 1, kPresetsGroup) == 0;
@@ -178,23 +194,47 @@ namespace BetterCheats::MovementImport
 
 		if (!fs::exists(paths.legacyPresets, ec)) return Result::NothingToImport;
 
-		// The reader the presets row uses decides whether the file is usable.
-		PluginPresets::Store check;
-		check.LoadFile(paths.legacyPresets.c_str());
-
+		// A file that exists but cannot be read is not damaged: nothing is written, so the next start retries.
 		std::string text;
-		if (check.IsReadOnly() || check.LoadFailed() || !ReadFile(paths.legacyPresets, text))
+		if (!ReadFile(paths.legacyPresets, text))
 		{
-			Say(log, "Movement: the saved presets in the older plugin's folder could not be read; starting empty.");
-			if (!WritePresetsMarker(paths.markerFile, marker)) Say(log, "Movement: could not write the import marker.");
-			return Result::Damaged;
+			Say(log, "Movement: the saved presets in the older plugin's folder could not be opened; will try again on the next start.");
+			return Result::NothingToImport;
 		}
 
 		const std::string sections = MovementSections(text);
-		if (!sections.empty() && !WriteFileAtomic(paths.ownPresets, sections))
+		if (!sections.empty())
 		{
-			Say(log, "Movement: could not copy the saved presets; will try again on the next start.");
-			return Result::NothingToImport;
+			// The reader the presets row uses judges the Movement text only, not the other groups' sections.
+			const fs::path temp = paths.ownPresets + ".tmp";
+			if (!WriteTemp(temp, sections))
+			{
+				fs::remove(temp, ec);
+				Say(log, "Movement: could not copy the saved presets; will try again on the next start.");
+				return Result::NothingToImport;
+			}
+
+			bool damaged = false;
+			{
+				PluginPresets::Store check;
+				check.LoadFile(temp.string().c_str());
+				damaged = check.IsReadOnly() || check.LoadFailed();
+			}
+			if (damaged)
+			{
+				fs::remove(temp, ec);
+				Say(log, "Movement: the saved presets in the older plugin's folder could not be read; starting empty.");
+				if (!WritePresetsMarker(paths.markerFile, marker)) Say(log, "Movement: could not write the import marker.");
+				return Result::Damaged;
+			}
+
+			fs::rename(temp, paths.ownPresets, ec);
+			if (ec)
+			{
+				fs::remove(temp, ec);
+				Say(log, "Movement: could not copy the saved presets; will try again on the next start.");
+				return Result::NothingToImport;
+			}
 		}
 
 		if (!WritePresetsMarker(paths.markerFile, marker)) Say(log, "Movement: could not write the import marker.");
