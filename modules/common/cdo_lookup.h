@@ -1,6 +1,6 @@
 #pragma once
 
-#include "plugin_helpers.h"
+#include "plugin_log.h"
 #include "object_ref.h"
 #include "cdo_retry.h"
 

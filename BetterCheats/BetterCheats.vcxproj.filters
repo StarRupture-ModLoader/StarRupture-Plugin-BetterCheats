@@ -182,7 +182,7 @@
     <ClInclude Include="player_items.h">
       <Filter>Cheats\Player</Filter>
     </ClInclude>
-    <ClInclude Include="player_movement.h">
+    <ClInclude Include="..\modules\best_movement\player_movement.h">
       <Filter>Cheats\Player</Filter>
     </ClInclude>
     <ClInclude Include="player_skills.h">
@@ -315,7 +315,7 @@
     <ClCompile Include="player_items.cpp">
       <Filter>Cheats\Player</Filter>
     </ClCompile>
-    <ClCompile Include="player_movement.cpp">
+    <ClCompile Include="..\modules\best_movement\player_movement.cpp">
       <Filter>Cheats\Player</Filter>
     </ClCompile>
     <ClCompile Include="player_skills.cpp">

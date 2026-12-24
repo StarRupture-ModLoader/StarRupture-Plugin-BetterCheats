@@ -147,7 +147,7 @@
     <ClCompile Include="player_building.cpp" />
     <ClCompile Include="player_inventory.cpp" />
     <ClCompile Include="player_items.cpp" />
-    <ClCompile Include="player_movement.cpp" />
+    <ClCompile Include="..\modules\best_movement\player_movement.cpp" />
     <ClCompile Include="player_skills.cpp" />
     <ClCompile Include="player_tools.cpp" />
     <ClCompile Include="player_weapons.cpp" />
@@ -195,7 +195,7 @@
     <ClInclude Include="player_building.h" />
     <ClInclude Include="player_inventory.h" />
     <ClInclude Include="player_items.h" />
-    <ClInclude Include="player_movement.h" />
+    <ClInclude Include="..\modules\best_movement\player_movement.h" />
     <ClInclude Include="player_skills.h" />
     <ClInclude Include="..\modules\common\object_ref.h" />
     <ClInclude Include="..\modules\common\player_lookup.h" />
