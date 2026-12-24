@@ -94,6 +94,12 @@
     <ClInclude Include="..\modules\best_movement\movement_fields.h">
       <Filter>Plugin Core\Helpers</Filter>
     </ClInclude>
+    <ClInclude Include="..\modules\best_weapons\weapons_fields.h">
+      <Filter>Plugin Core\Helpers</Filter>
+    </ClInclude>
+    <ClInclude Include="..\modules\common\weapon_shared_fields.h">
+      <Filter>Plugin Core\Helpers</Filter>
+    </ClInclude>
     <ClInclude Include="..\modules\best_movement\movement_import.h">
       <Filter>Plugin Core\Helpers</Filter>
     </ClInclude>
