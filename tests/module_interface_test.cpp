@@ -46,6 +46,30 @@ namespace
 		std::string LastResult() override { return {}; }
 		void        Say(IModLoaderImGui*, const std::string&) override {}
 		void        ForgetFlight() override { ++forgotten; }
+
+		bool        damageOwned = false;
+		std::string blocker;
+		uint64_t    replyStamp      = 1;
+		int         weaponRequests  = 0;
+		float       requestedDamage = 0.0f;
+
+		bool        ServerOwnsWeaponDamage() override { return damageOwned; }
+		bool        ServerOwnsWeaponFireRate() override { return false; }
+		std::string WeaponBlocker() override { return blocker; }
+		bool        WeaponReply(uint64_t& seen, float, float damageMax, float, float, float& damage, float& rate) override
+		{
+			if (seen == replyStamp) return false;
+			seen   = replyStamp;
+			damage = damageMax;
+			rate   = 1.0f;
+			return true;
+		}
+		std::string WeaponResult() override { return "ok"; }
+		void        RequestWeapon(float damage, float) override
+		{
+			++weaponRequests;
+			requestedDamage = damage;
+		}
 	};
 
 	class FakeHost final : public ModuleHost
@@ -71,6 +95,17 @@ namespace
 		std::string       SessionName() override { return sessionName; }
 		ModuleLegacy      Legacy() override { return legacy; }
 		ModuleServerLink* ServerLink() override { return link; }
+
+		float     preparedFor = 0.0f;
+		uintptr_t addNewItem  = 0;
+
+		void PrepareEnemyHealthReads(float deltaSeconds) override { preparedFor = deltaSeconds; }
+		bool TryReadEnemyMassHealth(SDK::AActor* actor, float& health) override
+		{
+			health = 42.0f;
+			return actor == nullptr;
+		}
+		uintptr_t AddNewItem() override { return addNewItem; }
 	};
 
 	// Acts like Movement: no host before Init and none after Shutdown, nothing done while the host
@@ -187,6 +222,36 @@ namespace
 int RunModuleInterfaceTest()
 {
 	g_failed = 0;
+
+	// The weapon link, enemy health and AddNewItem members the host forwards.
+	{
+		FakeLink link;
+		FakeHost host;
+		host.link       = &link;
+		host.addNewItem = 0x1234;
+
+		ModuleServerLink* seen = host.ServerLink();
+		CHECK(seen && !seen->ServerOwnsWeaponDamage() && !seen->ServerOwnsWeaponFireRate());
+		link.damageOwned = true;
+		CHECK(seen->ServerOwnsWeaponDamage());
+		link.blocker = "no server";
+		CHECK(seen->WeaponBlocker() == "no server");
+
+		uint64_t seenStamp = 0;
+		float    damage = 0.0f, rate = 0.0f;
+		CHECK(seen->WeaponReply(seenStamp, 0.1f, 5.0f, 0.1f, 5.0f, damage, rate));
+		CHECK(damage == 5.0f && rate == 1.0f);
+		CHECK(!seen->WeaponReply(seenStamp, 0.1f, 5.0f, 0.1f, 5.0f, damage, rate));
+		CHECK(seen->WeaponResult() == "ok");
+		seen->RequestWeapon(2.0f, 3.0f);
+		CHECK(link.weaponRequests == 1 && link.requestedDamage == 2.0f);
+
+		host.PrepareEnemyHealthReads(0.5f);
+		CHECK(host.preparedFor == 0.5f);
+		float health = 0.0f;
+		CHECK(host.TryReadEnemyMassHealth(nullptr, health) && health == 42.0f);
+		CHECK(host.AddNewItem() == 0x1234);
+	}
 
 	// The contract order: ResolveRows, Init, ticks, Shutdown.
 	{

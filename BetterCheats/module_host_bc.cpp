@@ -1,5 +1,7 @@
 #include "module_host_bc.h"
+#include "aob_resolver.h"
 #include "cheat_menu.h"
+#include "enemies.h"
 #include "game_context.h"
 #include "map_fields.h"
 #include "plugin_config.h"
@@ -13,8 +15,8 @@ namespace BetterCheats
 {
 	namespace
 	{
-		// Flight, the one thing a module asks of the server link today.
-		class FlightLink final : public ModuleServerLink
+		// Flight and the weapon rows, what the modules ask of the server link today.
+		class BcServerLink final : public ModuleServerLink
 		{
 		public:
 			bool Checking() override { return ServerLink::RouteOf(ServerLink::Op::Move) == ServerLink::Route::Checking; }
@@ -43,6 +45,29 @@ namespace BetterCheats
 			void Say(IModLoaderImGui* imgui, const std::string& text) override { ServerLink::Say(imgui, text); }
 
 			void ForgetFlight() override { ServerLink::ForgetMovement(); }
+
+			bool ServerOwnsWeaponDamage() override { return ServerLink::ServerOwns(ServerLink::Rows::WeaponDamage); }
+			bool ServerOwnsWeaponFireRate() override { return ServerLink::ServerOwns(ServerLink::Rows::WeaponFireRate); }
+
+			std::string WeaponBlocker() override { return ServerLink::Blocker(ServerLink::Op::Weapon); }
+
+			bool WeaponReply(uint64_t& seen, float damageMin, float damageMax, float rateMin, float rateMax, float& damage,
+			                 float& rate) override
+			{
+				const ServerLink::Result last = ServerLink::LastResult(ServerLink::Op::Weapon);
+				if (!last.ChangedSince(seen)) return false;
+				damage = last.NumberOr("damage", damageMin, damageMax, 1.0f);
+				rate   = last.NumberOr("rate", rateMin, rateMax, 1.0f);
+				return true;
+			}
+
+			std::string WeaponResult() override { return ServerLink::LastResult(ServerLink::Op::Weapon).text; }
+
+			void RequestWeapon(float damage, float rate) override
+			{
+				ServerLink::Queue(ServerLink::Op::Weapon,
+				                  { { "damage", ServerLink::Number(damage) }, { "rate", ServerLink::Number(rate) } });
+			}
 		};
 
 		class BcModuleHost final : public ModuleHost
@@ -76,8 +101,16 @@ namespace BetterCheats
 
 			ModuleServerLink* ServerLink() override { return &m_link; }
 
+			void PrepareEnemyHealthReads(float deltaSeconds) override { Panels::Enemies::PrepareHealthReads(deltaSeconds); }
+			bool TryReadEnemyMassHealth(SDK::AActor* actor, float& health) override
+			{
+				return Panels::Enemies::TryReadMassHealth(actor, health);
+			}
+
+			uintptr_t AddNewItem() override { return AOB::Resolved().AddNewItem; }
+
 		private:
-			FlightLink m_link;
+			BcServerLink m_link;
 		};
 	}
 

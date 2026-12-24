@@ -8,6 +8,11 @@
 
 struct PluginMapFeature;
 
+namespace SDK
+{
+	class AActor;
+}
+
 namespace BetterCheats
 {
 	// The flight and fly speed a server reports for this player.
@@ -46,6 +51,27 @@ namespace BetterCheats
 
 		// Game thread. The pawn changed: what the server reported may not stand for it.
 		virtual void ForgetFlight() = 0;
+
+		// The weapon damage and fire rate rows: the server runs them as one setting
+		// for every weapon. A link that does not run weapons owns neither.
+		virtual bool ServerOwnsWeaponDamage() { return false; }
+		virtual bool ServerOwnsWeaponFireRate() { return false; }
+
+		// Why the server cannot run weapons, or empty when it can.
+		virtual std::string WeaponBlocker() { return {}; }
+
+		// True once each time the server's weapon answer changes (`seen` follows it); then
+		// damage and rate hold what it reported, each inside its own range, else 1.
+		virtual bool WeaponReply(uint64_t& /*seen*/, float /*damageMin*/, float /*damageMax*/, float /*rateMin*/, float /*rateMax*/,
+		                         float& /*damage*/, float& /*rate*/)
+		{
+			return false;
+		}
+
+		// The last answer to a weapon request, empty for none.
+		virtual std::string WeaponResult() { return {}; }
+
+		virtual void RequestWeapon(float /*damage*/, float /*rate*/) {}
 	};
 
 	// Where the host keeps the values a module used to share with it. A module that
@@ -93,5 +119,15 @@ namespace BetterCheats
 
 		// Null when the host has no server link.
 		virtual ModuleServerLink* ServerLink() = 0;
+
+		// Game thread, every tick the weapon probe runs: refreshes what the enemy health
+		// reads need. Runs whether or not the host's enemy section is on.
+		virtual void PrepareEnemyHealthReads(float /*deltaSeconds*/) {}
+
+		// Game thread. The Mass health of an enemy actor, false when it has none.
+		virtual bool TryReadEnemyMassHealth(SDK::AActor* /*actor*/, float& /*health*/) { return false; }
+
+		// Address of the game's AddNewItem function, 0 when it is not resolved.
+		virtual uintptr_t AddNewItem() { return 0; }
 	};
 }
