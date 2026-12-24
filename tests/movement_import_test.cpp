@@ -208,6 +208,8 @@ namespace
 			CHECK(SessionStore::FileNameFor("Save1") == "Save1.json");
 			CHECK(SessionStore::FileNameFor("My:Save/1?") == "My_Save_1_.json");
 			CHECK(SessionStore::FileNameFor("") == "Default.json");
+			// No session can be named so that its file is the presets marker.
+			CHECK(SessionStore::FileNameFor("imported") != "imported.marker");
 
 			const fs::path base      = root / "s_name";
 			const fs::path legacyDir = base / "Older";
@@ -252,7 +254,7 @@ namespace
 		auto pathsIn = [](const fs::path& base)
 		{
 			GlobalPaths paths;
-			paths.markerFile    = (base / "BestMovement" / "imported.json").string();
+			paths.markerFile    = (base / "BestMovement" / "imported.marker").string();
 			paths.legacyPresets = (base / "config" / "Older-Presets.ini").string();
 			paths.ownPresets    = (base / "config" / "BestMovement-Presets.ini").string();
 			return paths;

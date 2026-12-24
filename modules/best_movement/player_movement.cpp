@@ -1640,7 +1640,7 @@ namespace BetterCheats::Panels::Movement
 			const std::filesystem::path ownDir(g_store.GetDirectory());
 
 			MovementImport::GlobalPaths paths;
-			paths.markerFile    = (ownDir / "imported.json").string();
+			paths.markerFile    = (ownDir / "imported.marker").string();
 			paths.legacyPresets = host.Legacy().presetsFile;
 			paths.ownPresets    = (ownDir.parent_path() / "config" / "BestMovement-Presets.ini").string();
 			MovementImport::ImportPresets(paths, &LogImport);

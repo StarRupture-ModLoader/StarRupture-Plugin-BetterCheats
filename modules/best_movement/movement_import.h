@@ -32,7 +32,7 @@ namespace BetterCheats::MovementImport
 	// The three files the presets import works with.
 	struct GlobalPaths
 	{
-		std::string markerFile;    // <Movement folder>\imported.json
+		std::string markerFile;    // <Movement folder>\imported.marker
 		std::string legacyPresets; // the host's presets file
 		std::string ownPresets;    // the file Movement keeps its presets in
 	};
