@@ -40,6 +40,7 @@
       <SDLCheck>true</SDLCheck>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)..\modules\common;$(PluginSDKInclude);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
@@ -51,8 +52,10 @@
     <ClCompile Include="building_ids_test.cpp" />
     <ClCompile Include="cdo_retry_test.cpp" />
     <ClCompile Include="server_protocol_test.cpp" />
+    <ClCompile Include="module_interface_test.cpp" />
     <ClCompile Include="session_store_test.cpp" />
     <ClCompile Include="..\modules\common\session_store.cpp" />
+    <ClCompile Include="..\BetterCheats\plugin_config.cpp" />
     <ClCompile Include="test_main.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

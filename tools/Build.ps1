@@ -154,7 +154,8 @@ Write-Host "DLL md5: $((Get-FileHash -LiteralPath $dll -Algorithm MD5).Hash)"
 
 if (-not $SkipTests) {
     # Dev skips the tests when nothing they cover changed since the last pass.
-    $covered = @('BetterCheats\building_ids.h', 'modules\common\cdo_retry.h', 'modules\common\session_store.h', 'modules\common\session_store.cpp', 'BetterCheats\server_protocol.h')
+    $covered = @('BetterCheats\building_ids.h', 'modules\common\cdo_retry.h', 'modules\common\session_store.h', 'modules\common\session_store.cpp', 'BetterCheats\server_protocol.h',
+        'modules\common\module.h', 'modules\common\module_host.h', 'BetterCheats\plugin_config.h', 'BetterCheats\plugin_config.cpp')
     $covered += Get-ChildItem -Path (Join-Path $repo 'tests\*') -Include '*.cpp', '*.h', '*.vcxproj' -File |
         Sort-Object Name | ForEach-Object { "tests\$($_.Name)" }
     $sha = [System.Security.Cryptography.SHA1]::Create()
@@ -168,7 +169,9 @@ if (-not $SkipTests) {
         Write-Host '--- Tests'
         $testLog = Join-Path $logDir "tests-$Mode.log"
         $ErrorActionPreference = 'Continue'
-        & $msbuild tests\BetterCheatsTests.vcxproj '/p:Configuration=Release' '/p:Platform=x64' '/m' '/nodeReuse:false' '/v:minimal' 2>&1 | Tee-Object -FilePath $testLog
+        $testProps = @('/p:Configuration=Release', '/p:Platform=x64', '/m', '/nodeReuse:false', '/v:minimal')
+        if ($PluginSdkRoot) { $testProps += (Format-MsBuildProp 'PluginSDKInclude' ($PluginSdkRoot.TrimEnd('\', '/') + '\include')) }
+        & $msbuild tests\BetterCheatsTests.vcxproj @testProps 2>&1 | Tee-Object -FilePath $testLog
         $testBuildExit = $LASTEXITCODE
         $ErrorActionPreference = 'Stop'
         if ($testBuildExit -ne 0) { Write-Host 'TESTBUILDFAIL'; exit 1 }

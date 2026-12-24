@@ -6,6 +6,7 @@
 
 int RunBuildingIdsTest();
 int RunCdoRetryTest();
+int RunModuleInterfaceTest();
 int RunServerProtocolTest();
 int RunSessionStoreTest();
 
@@ -17,9 +18,8 @@ int main()
 		int (*run)();
 	};
 	const Test tests[] = {
-		{ "building_ids_test", &RunBuildingIdsTest },
-		{ "cdo_retry_test", &RunCdoRetryTest },
-		{ "server_protocol_test", &RunServerProtocolTest },
+		{ "building_ids_test", &RunBuildingIdsTest },         { "cdo_retry_test", &RunCdoRetryTest },
+		{ "module_interface_test", &RunModuleInterfaceTest }, { "server_protocol_test", &RunServerProtocolTest },
 		{ "session_store_test", &RunSessionStoreTest },
 	};
 
