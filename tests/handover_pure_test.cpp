@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <algorithm>
 #include <cstring>
+#include <memory>
 #include <type_traits>
 
 using namespace BetterCheats::Handover;
@@ -288,6 +289,732 @@ namespace
 	}
 }
 
+// ---- The model: two copies of one mod, the shared records and a value store ----------------
+//
+// Section 0 is a value the game also saves ("speed", with a saved pair); section 1 is not
+// ("damage"). Stock is 1.0 for both; the settings file holds 2.0 and 3.0.
+
+namespace
+{
+	constexpr int     kSections = 2;
+	constexpr float   kStock    = 1.0f;
+	const char* const kRows[2]  = { "speed", "damage" };
+
+	struct Rig;
+
+	// The game's object: one character with one value per section.
+	struct Store
+	{
+		ObjectId id;
+		float    v[2]       = { kStock, kStock };
+		Rig*     rig        = nullptr;
+		bool     lockHeld   = false; // the undo must not look at these two
+		bool     playerDead = false;
+
+		bool Read(const ObjectId& o, const std::string& row, float& out) const
+		{
+			if (!(o == id)) return false;
+			out = v[Index(row)];
+			return true;
+		}
+		void       Write(const ObjectId& o, const std::string& row, float value);
+		static int Index(const std::string& row) { return row == kRows[0] ? 0 : 1; }
+	};
+
+	struct Mod
+	{
+		Rig&     rig;
+		Side     side;
+		bool     running       = true;
+		bool     shutdownDone  = false;
+		bool     enabled       = true;
+		bool     supported     = true;
+		NetMode  net           = NetMode::Standalone;
+		bool     character     = false;
+		bool     restoringPair = false;
+		size_t   crashAt       = kNoCrash;
+		float    target[2]     = { 0.0f, 0.0f };
+		UndoList lists[2];
+
+		Mod(Rig& r, Side s) : rig(r), side(s) {}
+
+		void   Tick();
+		void   OnNewCharacter(bool saveLoaded);
+		size_t Run(const std::vector<Step>& plan, size_t crashAfter);
+		void   Exec(const Step& s);
+		size_t Shutdown(size_t crashAfter, bool closing);
+		bool   Owns(int sec) const;
+	};
+
+	struct Rig
+	{
+		Record               rec[kSections];
+		Store                store;
+		float                file[2] = { 2.0f, 3.0f };
+		SavedPair            pair;
+		float                saved        = kStock; // the value the game save holds for section 0
+		float                trueStock[2] = { kStock, kStock };
+		int                  violations   = 0;
+		Mod*                 writer       = nullptr;
+		std::unique_ptr<Mod> bc;
+		std::unique_ptr<Mod> sa;
+		uint64_t             nextAddress = 0x1000;
+
+		Rig()
+		{
+			store.rig        = this;
+			store.id.slot    = 1;
+			store.id.address = nextAddress++;
+			store.id.cls     = 7;
+			store.id.name    = "Player";
+		}
+
+		Mod* Get(Side s) { return s == Side::BuiltIn ? bc.get() : sa.get(); }
+		Mod* Start(Side s)
+		{
+			std::unique_ptr<Mod>& slot = s == Side::BuiltIn ? bc : sa;
+			slot                       = std::make_unique<Mod>(*this, s);
+			for (Record& r : rec)
+			{
+				if (s == Side::BuiltIn)
+					InitBuiltIn(r);
+				else
+					InitStandalone(r);
+			}
+			return slot.get();
+		}
+		void Unload(Side s) { (s == Side::BuiltIn ? bc : sa).reset(); }
+
+		bool   Running(Side s) { return Get(s) && Get(s)->running; }
+		size_t Shutdown(Side s, size_t crashAfter = kNoCrash, bool closing = false) { return Get(s)->Shutdown(crashAfter, closing); }
+
+		void Ticks(int n, bool saFirst = false)
+		{
+			for (int i = 0; i < n; ++i)
+			{
+				Mod* first  = saFirst ? sa.get() : bc.get();
+				Mod* second = saFirst ? bc.get() : sa.get();
+				if (first) first->Tick();
+				if (second) second->Tick();
+				Check();
+			}
+		}
+
+		void NewCharacter(float speedInSave)
+		{
+			store.id.address = nextAddress++;
+			store.v[0]       = speedInSave;
+			store.v[1]       = kStock;
+		}
+
+		bool OwnerDown(int sec)
+		{
+			const Record& r = rec[sec];
+			if (r.owner == Owner::None) return false;
+			if (r.ownerShutdownBegan) return true;
+			Mod* m = Get(r.owner == Owner::BuiltIn ? Side::BuiltIn : Side::Standalone);
+			return !m || !m->running;
+		}
+
+		// The invariant, run after every step.
+		void Check()
+		{
+			CHECK(violations == 0);
+			for (int sec = 0; sec < kSections; ++sec)
+			{
+				int entries = 0;
+				for (Mod* m : { bc.get(), sa.get() })
+				{
+					if (!m) continue;
+					entries += static_cast<int>(m->lists[sec].Size());
+					for (const UndoEntry& e : m->lists[sec].Entries())
+						CHECK(e.stock == trueStock[sec]);
+				}
+				CHECK(entries <= 1);
+
+				const float v = store.v[sec];
+				if (v != trueStock[sec])
+				{
+					bool covered = (sec == 0 && pair.valid && pair.lastWritten == v) || OwnerDown(sec);
+					for (Mod* m : { bc.get(), sa.get() })
+						for (const UndoEntry& e : m ? m->lists[sec].Entries() : std::vector<UndoEntry>())
+							covered = covered || e.IsWritten(v);
+					CHECK(covered);
+				}
+			}
+		}
+
+		bool StoreIs(float a, float b) const { return store.v[0] == a && store.v[1] == b; }
+		bool Idle(int sec) { return rec[sec].owner == Owner::None; }
+		bool OwnedBy(Side s) { return rec[0].owner == OwnerOf(s) && rec[1].owner == OwnerOf(s); }
+		bool NoEntries()
+		{
+			for (Mod* m : { bc.get(), sa.get() })
+				if (m && (!m->lists[0].Empty() || !m->lists[1].Empty())) return false;
+			return true;
+		}
+	};
+
+	void Store::Write(const ObjectId& o, const std::string& row, float value)
+	{
+		if (!(o == id)) return;
+		const int sec = Index(row);
+		v[sec]        = value;
+		Mod* w        = rig->writer;
+		if (!w || !(w->restoringPair || w->lists[sec].Has(o, row))) ++rig->violations;
+	}
+
+	bool Mod::Owns(int sec) const
+	{
+		return rig.rec[sec].owner == OwnerOf(side);
+	}
+
+	void Mod::Exec(const Step& s)
+	{
+		rig.writer      = this;
+		const int  sec  = s.section;
+		const bool done = [&]
+		{
+			switch (s.kind)
+			{
+				case StepKind::LoadSettings: target[sec] = rig.file[sec]; return true;
+				case StepKind::CheckPairs:
+					if (sec == 0)
+					{
+						restoringPair = true;
+						CheckPair(rig.store, lists[0], rig.store.id, kRows[0], rig.pair);
+						restoringPair = false;
+					}
+					return true;
+				case StepKind::RecordStock:
+				{
+					lists[sec].Prepare(rig.store, rig.store.id, kRows[sec], target[sec]);
+					const UndoEntry* e = lists[sec].Find(rig.store.id, kRows[sec]);
+					if (sec == 0 && e) SavePair(*e, true, rig.pair);
+					return true;
+				}
+				case StepKind::ApplyValues:
+					if (lists[sec].Has(rig.store.id, kRows[sec])) rig.store.Write(rig.store.id, kRows[sec], target[sec]);
+					return true;
+				case StepKind::UndoList: lists[sec].UndoAll(rig.store); return true;
+				case StepKind::DropMemory: lists[sec].Drop(); return true;
+				default: return false;
+			}
+		}();
+		(void)done;
+		rig.writer = nullptr;
+		rig.Check();
+	}
+
+	size_t Mod::Run(const std::vector<Step>& plan, size_t crashAfter)
+	{
+		const size_t ran = RunPlan(plan, rig.rec, side, [this](const Step& s) { Exec(s); }, crashAfter);
+		if (ran < plan.size()) running = false;
+		rig.Check();
+		return ran;
+	}
+
+	void Mod::Tick()
+	{
+		if (!running) return;
+		Facts f;
+		f.self             = side;
+		f.otherRunning     = rig.Running(OtherSide(side));
+		f.selfEnabled      = enabled;
+		f.selfSupported    = supported;
+		f.netMode          = net;
+		f.characterInWorld = character;
+		std::vector<Step> plan;
+		for (int sec = 0; sec < kSections; ++sec)
+		{
+			const Decision d = side == Side::BuiltIn ? DecideBuiltIn(rig.rec[sec], f) : DecideStandalone(rig.rec[sec], f);
+			if (side == Side::Standalone) PublishStandalone(rig.rec[sec], d.publish);
+			if (d.setOldBuiltInSeen) NoteOldBuiltIn(rig.rec[sec]);
+			for (const Step& s : PlanFor(d, sec))
+				plan.push_back(s);
+		}
+		if (plan.empty()) return;
+		const size_t k = crashAt;
+		crashAt        = kNoCrash;
+		Run(plan, k);
+	}
+
+	void Mod::OnNewCharacter(bool saveLoaded)
+	{
+		if (!running) return;
+		std::vector<Step> plan;
+		for (int sec = 0; sec < kSections; ++sec)
+			if (Owns(sec))
+				for (const Step& s : saveLoaded ? NewSavePlan(sec) : NewCharacterPlan(sec))
+					plan.push_back(s);
+		Run(plan, kNoCrash);
+	}
+
+	size_t Mod::Shutdown(size_t crashAfter, bool closing)
+	{
+		bool owned[kSections];
+		for (int sec = 0; sec < kSections; ++sec)
+			owned[sec] = Owns(sec);
+		const std::vector<Step> plan = ShutdownPlan(owned, kSections, closing);
+		const size_t            ran  = RunPlan(plan, rig.rec, side, [this](const Step& s) { Exec(s); }, crashAfter);
+		running                      = false;
+		shutdownDone                 = ran == plan.size();
+		rig.Check();
+		return ran;
+	}
+}
+
+// ---- Ownership and crash scenarios ----------------------------------------------------------
+
+namespace
+{
+	void LoadOrders()
+	{
+		// BetterCheats first, the standalone joins during play.
+		Rig rig;
+		rig.Start(Side::BuiltIn);
+		rig.Ticks(3);
+		CHECK(rig.OwnedBy(Side::BuiltIn) && rig.StoreIs(2.0f, 3.0f));
+		rig.Start(Side::Standalone);
+		rig.Ticks(6);
+		CHECK(rig.OwnedBy(Side::Standalone) && rig.StoreIs(2.0f, 3.0f));
+		CHECK(rig.bc->lists[0].Empty() && rig.bc->lists[1].Empty());
+		CHECK(rig.sa->lists[0].Size() == 1 && rig.sa->lists[1].Size() == 1);
+
+		// The standalone first, then BetterCheats.
+		Rig second;
+		second.Start(Side::Standalone);
+		second.Ticks(3);
+		second.Start(Side::BuiltIn);
+		second.Ticks(6);
+		CHECK(second.OwnedBy(Side::Standalone) && second.StoreIs(2.0f, 3.0f));
+		CHECK(second.bc->lists[0].Empty() && second.bc->lists[1].Empty());
+
+		// Both in the same tick, either order: the same end state.
+		for (const bool saFirst : { false, true })
+		{
+			Rig both;
+			both.Start(Side::BuiltIn);
+			both.Start(Side::Standalone);
+			both.Ticks(8, saFirst);
+			CHECK(both.OwnedBy(Side::Standalone) && both.StoreIs(2.0f, 3.0f) && both.bc->lists[0].Empty());
+		}
+
+		// The standalone is unloaded by a normal shutdown: BetterCheats takes the sections back.
+		rig.Shutdown(Side::Standalone);
+		CHECK(rig.StoreIs(kStock, kStock) && rig.Idle(0) && rig.Idle(1) && rig.NoEntries());
+		rig.Unload(Side::Standalone);
+		rig.Ticks(3);
+		CHECK(rig.OwnedBy(Side::BuiltIn) && rig.StoreIs(2.0f, 3.0f));
+	}
+
+	void StandaloneCrashRestart()
+	{
+		Rig rig;
+		rig.Start(Side::BuiltIn);
+		rig.Start(Side::Standalone);
+		rig.Ticks(8);
+		CHECK(rig.OwnedBy(Side::Standalone));
+
+		rig.sa->running      = false; // the crash
+		const Record before0 = rig.rec[0];
+		rig.Ticks(4);
+		const Facts f = [&]
+		{
+			Facts x;
+			x.self         = Side::BuiltIn;
+			x.otherRunning = false;
+			return x;
+		}();
+		CHECK(DecideBuiltIn(rig.rec[0], f).msg == Msg::Crashed);
+		CHECK(rig.OwnedBy(Side::Standalone) && rig.StoreIs(2.0f, 3.0f)); // BetterCheats stays idle
+		CHECK(rig.bc->lists[0].Empty() && rig.bc->lists[1].Empty());
+		CHECK(std::memcmp(&before0, &rig.rec[0], sizeof(Record)) == 0);
+
+		// The loader unloads the crashed copy: its shutdown undoes.
+		rig.Shutdown(Side::Standalone);
+		CHECK(rig.StoreIs(kStock, kStock) && rig.Idle(0) && rig.Idle(1));
+		rig.Unload(Side::Standalone);
+
+		// A new copy starts. BetterCheats may take first, then hands over: either way, stock is true.
+		rig.Start(Side::Standalone);
+		rig.Ticks(8);
+		CHECK(rig.OwnedBy(Side::Standalone) && rig.StoreIs(2.0f, 3.0f));
+		CHECK(rig.sa->lists[0].Find(rig.store.id, kRows[0])->stock == kStock);
+		CHECK(rig.sa->lists[1].Find(rig.store.id, kRows[1])->stock == kStock);
+	}
+
+	void StandaloneCrashNoRestart()
+	{
+		Rig rig;
+		rig.Start(Side::BuiltIn);
+		rig.Start(Side::Standalone);
+		rig.Ticks(8);
+		rig.sa->running = false;
+		rig.Ticks(4);
+		CHECK(rig.OwnedBy(Side::Standalone) && rig.bc->lists[0].Empty());
+		rig.Shutdown(Side::Standalone);
+		rig.Unload(Side::Standalone);
+		rig.Ticks(4);
+		CHECK(rig.OwnedBy(Side::BuiltIn) && rig.StoreIs(2.0f, 3.0f));
+		CHECK(rig.bc->lists[0].Find(rig.store.id, kRows[0])->stock == kStock);
+	}
+
+	void StandaloneCrashBeforeTake()
+	{
+		Rig rig;
+		rig.Start(Side::BuiltIn);
+		rig.Start(Side::Standalone);
+		rig.sa->Tick(); // publishes Wants, takes both sections
+		rig.sa->running = false;
+		rig.Shutdown(Side::Standalone);
+		rig.Unload(Side::Standalone);
+		rig.Ticks(3);
+		CHECK(rig.OwnedBy(Side::BuiltIn) && rig.StoreIs(2.0f, 3.0f));
+
+		// Crashed before it took anything: the record still says Wants and the owner is free.
+		Rig early;
+		early.Start(Side::BuiltIn);
+		early.Start(Side::Standalone);
+		early.sa->crashAt = 0;
+		early.sa->Tick();
+		CHECK(!early.sa->running && early.rec[0].owner == Owner::None);
+		early.Ticks(3);
+		CHECK(early.OwnedBy(Side::BuiltIn) && early.StoreIs(2.0f, 3.0f));
+		// BetterCheats already owns it: keeps it.
+		early.Ticks(3);
+		CHECK(early.OwnedBy(Side::BuiltIn));
+	}
+
+	void StandaloneCrashBcAbsent()
+	{
+		Rig rig;
+		rig.Start(Side::Standalone);
+		rig.Ticks(8);
+		rig.sa->running = false;
+		rig.Shutdown(Side::Standalone);
+		CHECK(rig.StoreIs(kStock, kStock) && rig.NoEntries());
+		rig.Unload(Side::Standalone);
+		rig.Start(Side::Standalone);
+		rig.Ticks(3);
+		CHECK(rig.OwnedBy(Side::Standalone) && rig.StoreIs(2.0f, 3.0f));
+		CHECK(rig.sa->lists[0].Find(rig.store.id, kRows[0])->stock == kStock);
+	}
+
+	// One copy crashes after each step of its take or its release; its own shutdown undoes the
+	// rest and the next copy records true stock.
+	void CrashEachStep()
+	{
+		for (const Side side : { Side::BuiltIn, Side::Standalone })
+		{
+			for (const bool release : { false, true })
+			{
+				const size_t steps = release ? 2 * ReleasePlan(0).size() : 2 * TakePlan(0).size();
+				for (size_t k = 0; k < steps; ++k)
+				{
+					Rig  rig;
+					Mod* mod;
+					if (!release)
+					{
+						mod          = rig.Start(side);
+						mod->crashAt = k;
+						rig.Ticks(1);
+					}
+					else if (side == Side::BuiltIn)
+					{
+						mod = rig.Start(Side::BuiltIn);
+						rig.Ticks(3);
+						rig.Start(Side::Standalone)->Tick(); // publishes Wants
+						mod->crashAt = k;
+						rig.bc->Tick();
+					}
+					else
+					{
+						mod = rig.Start(Side::Standalone);
+						rig.Ticks(3);
+						mod->enabled = false;
+						mod->crashAt = k;
+						rig.sa->Tick();
+					}
+					CHECK(!mod->running);
+					rig.Shutdown(side);
+					CHECK(rig.StoreIs(kStock, kStock) && rig.Idle(0) && rig.Idle(1) && rig.NoEntries());
+					rig.Unload(side);
+
+					Mod* next     = rig.Start(side);
+					next->enabled = true;
+					rig.Ticks(8);
+					if (release && side == Side::BuiltIn)
+						CHECK(rig.OwnedBy(Side::Standalone));
+					else
+						CHECK(rig.OwnedBy(side));
+					CHECK(rig.StoreIs(2.0f, 3.0f));
+					for (Mod* m : { rig.bc.get(), rig.sa.get() })
+						for (int sec = 0; sec < kSections && m; ++sec)
+							for (const UndoEntry& e : m->lists[sec].Entries())
+								CHECK(e.stock == kStock);
+				}
+			}
+		}
+	}
+
+	void BuiltInCrashOwner()
+	{
+		// With a standalone that wants the section: it waits, BetterCheats's shutdown undoes, then it takes.
+		Rig rig;
+		rig.Start(Side::BuiltIn);
+		Mod* sa     = rig.Start(Side::Standalone);
+		sa->enabled = false;
+		rig.Ticks(4);
+		CHECK(rig.OwnedBy(Side::BuiltIn));
+		rig.bc->running = false;
+		sa->enabled     = true;
+		rig.Ticks(4);
+		CHECK(rig.OwnedBy(Side::BuiltIn) && rig.StoreIs(2.0f, 3.0f) && sa->lists[0].Empty());
+		rig.Shutdown(Side::BuiltIn);
+		CHECK(rig.StoreIs(kStock, kStock) && rig.Idle(0));
+		rig.Ticks(4);
+		CHECK(rig.OwnedBy(Side::Standalone) && rig.StoreIs(2.0f, 3.0f));
+		CHECK(sa->lists[0].Find(rig.store.id, kRows[0])->stock == kStock);
+
+		// Without one: the new BetterCheats takes.
+		Rig alone;
+		alone.Start(Side::BuiltIn);
+		alone.Ticks(8);
+		alone.bc->running = false;
+		alone.Ticks(2);
+		alone.Shutdown(Side::BuiltIn);
+		alone.Unload(Side::BuiltIn);
+		alone.Start(Side::BuiltIn);
+		alone.Ticks(3);
+		CHECK(alone.OwnedBy(Side::BuiltIn) && alone.StoreIs(2.0f, 3.0f));
+		CHECK(alone.bc->lists[1].Find(alone.store.id, kRows[1])->stock == kStock);
+	}
+
+	void BuiltInCrashWhileStandaloneOwns()
+	{
+		Rig rig;
+		rig.Start(Side::BuiltIn);
+		rig.Start(Side::Standalone);
+		rig.Ticks(8);
+		CHECK(rig.OwnedBy(Side::Standalone));
+		rig.bc->running = false;
+		rig.Ticks(4);
+		CHECK(rig.OwnedBy(Side::Standalone) && rig.StoreIs(2.0f, 3.0f));
+		CHECK(rig.sa->lists[0].Size() == 1 && rig.sa->lists[1].Size() == 1);
+		rig.Shutdown(Side::BuiltIn);
+		CHECK(rig.OwnedBy(Side::Standalone) && rig.StoreIs(2.0f, 3.0f));
+	}
+
+	// A change that was recorded and then not written, first and later.
+	void EntryWriteCrash()
+	{
+		for (const bool later : { false, true })
+		{
+			Rig      rig;
+			UndoList list;
+			if (later)
+			{
+				list.Write(rig.store, rig.store.id, kRows[0], 2.0f);
+				rig.store.v[0] = 2.0f;
+			}
+			// The entry is prepared, the process dies before the game write.
+			list.Prepare(rig.store, rig.store.id, kRows[0], 3.0f);
+			const UndoReport rep = list.UndoAll(rig.store);
+			CHECK(rig.store.v[0] == kStock || later);
+			CHECK(rep.restored + rep.left == 1);
+			CHECK(rig.store.v[0] == kStock);
+			CHECK(list.Empty());
+
+			// And when the write did happen.
+			UndoList written;
+			written.Write(rig.store, rig.store.id, kRows[0], 2.0f);
+			written.Write(rig.store, rig.store.id, kRows[0], 3.0f);
+			written.UndoAll(rig.store);
+			CHECK(rig.store.v[0] == kStock);
+		}
+	}
+
+	void Reload()
+	{
+		for (const Side side : { Side::BuiltIn, Side::Standalone })
+		{
+			const Side other = OtherSide(side);
+
+			// RELOAD of the owner: values back inside the shutdown, the other side never acts.
+			Rig rig;
+			rig.Start(side);
+			rig.Start(other)->enabled = false;
+			rig.Ticks(4, true);
+			CHECK(rig.OwnedBy(side) && rig.StoreIs(2.0f, 3.0f));
+			rig.Shutdown(side);
+			CHECK(rig.StoreIs(kStock, kStock) && rig.Idle(0) && rig.Idle(1) && rig.NoEntries());
+			rig.Unload(side);
+			rig.Start(side);
+			rig.Ticks(4);
+			CHECK(rig.OwnedBy(side) && rig.StoreIs(2.0f, 3.0f));
+
+			// RELOAD of the side that does not own: nothing changes.
+			Rig idle;
+			idle.Start(other);
+			idle.Start(side)->enabled = false;
+			idle.Ticks(4);
+			CHECK(idle.OwnedBy(other) && idle.StoreIs(2.0f, 3.0f));
+			idle.Shutdown(side);
+			idle.Unload(side);
+			CHECK(idle.OwnedBy(other) && idle.StoreIs(2.0f, 3.0f) && idle.Get(other)->lists[0].Size() == 1);
+			idle.Start(side)->enabled = false;
+			idle.Ticks(4);
+			CHECK(idle.OwnedBy(other) && idle.StoreIs(2.0f, 3.0f));
+		}
+	}
+
+	// PluginShutdown dies after `k` steps; each section reads as its prefix says.
+	void ShutdownCrashCase(Side owner, size_t k, int variant)
+	{
+		Rig rig;
+		rig.Start(owner);
+		rig.Ticks(3);
+		CHECK(rig.OwnedBy(owner) && rig.StoreIs(2.0f, 3.0f));
+		const bool all[kSections] = { true, true };
+		CHECK(ShutdownPlan(all, kSections, false).size() == 13);
+
+		rig.Shutdown(owner, k);
+		bool  cleared[kSections];
+		float after[kSections];
+		for (int sec = 0; sec < kSections; ++sec)
+		{
+			const size_t base = 4 + 4 * static_cast<size_t>(sec);
+			cleared[sec]      = k > base + 2;
+			const bool undone = k > base;
+			after[sec]        = undone ? kStock : rig.file[sec];
+			CHECK(rig.store.v[sec] == after[sec]);
+			CHECK(cleared[sec] ? rig.Idle(sec) : rig.rec[sec].owner == OwnerOf(owner));
+			if (k > 2 + static_cast<size_t>(sec) && !cleared[sec]) CHECK(rig.rec[sec].ownerShutdownBegan);
+		}
+
+		if (variant == 1)
+		{
+			rig.Start(OtherSide(owner));
+		}
+		else
+		{
+			rig.Unload(owner);
+			rig.Start(owner)->enabled = variant != 2;
+		}
+		rig.Ticks(6);
+
+		for (int sec = 0; sec < kSections; ++sec)
+		{
+			if (!cleared[sec])
+			{
+				// Nobody takes, records or writes until the game restarts.
+				CHECK(rig.rec[sec].owner == OwnerOf(owner));
+				CHECK(rig.store.v[sec] == after[sec]);
+				for (Mod* m : { rig.bc.get(), rig.sa.get() })
+					if (m && m->running) CHECK(m->lists[sec].Empty());
+			}
+			else if (variant == 2)
+			{
+				CHECK(rig.Idle(sec) && rig.store.v[sec] == kStock);
+			}
+			else
+			{
+				CHECK(rig.rec[sec].owner == OwnerOf(variant == 1 ? OtherSide(owner) : owner));
+				CHECK(rig.store.v[sec] == rig.file[sec]);
+				for (Mod* m : { rig.bc.get(), rig.sa.get() })
+					if (m && m->running)
+						for (const UndoEntry& e : m->lists[sec].Entries())
+							CHECK(e.stock == kStock);
+			}
+		}
+	}
+
+	void ShutdownCrash()
+	{
+		for (const Side owner : { Side::BuiltIn, Side::Standalone })
+			for (size_t k = 0; k < 13; ++k)
+				for (int variant = 0; variant < 3; ++variant)
+					ShutdownCrashCase(owner, k, variant);
+
+		// Both sections read as failed once both flags are set and neither is cleared.
+		Rig rig;
+		rig.Start(Side::BuiltIn);
+		rig.Ticks(3);
+		rig.Shutdown(Side::BuiltIn, 5);
+		rig.Unload(Side::BuiltIn);
+		rig.Start(Side::BuiltIn);
+		Facts f;
+		for (int sec = 0; sec < kSections; ++sec)
+			CHECK(DecideBuiltIn(rig.rec[sec], f).reading == Reading::ShutdownFailed);
+	}
+
+	void ShutdownClosing()
+	{
+		for (const Side side : { Side::BuiltIn, Side::Standalone })
+		{
+			Rig rig;
+			rig.Start(side);
+			rig.Ticks(3);
+			const bool owned[kSections] = { true, true };
+			for (const Step& s : ShutdownPlan(owned, kSections, true))
+				CHECK(s.kind == StepKind::SaveSettings || s.kind == StepKind::Unmap);
+			rig.Shutdown(side, kNoCrash, true);
+			CHECK(rig.StoreIs(2.0f, 3.0f) && rig.OwnedBy(side));
+			CHECK(rig.Get(side)->lists[0].Size() == 1);
+		}
+	}
+
+	void SettingBeforeHandover()
+	{
+		Rig rig;
+		rig.Start(Side::BuiltIn);
+		rig.Ticks(3);
+		rig.file[0] = 5.0f;
+		rig.file[1] = 7.0f;
+		rig.Start(Side::Standalone);
+		rig.Ticks(6);
+		CHECK(rig.OwnedBy(Side::Standalone) && rig.StoreIs(5.0f, 7.0f));
+		rig.file[0]     = 1.5f;
+		rig.file[1]     = 9.0f;
+		rig.sa->enabled = false;
+		rig.Ticks(6);
+		CHECK(rig.OwnedBy(Side::BuiltIn) && rig.StoreIs(1.5f, 9.0f));
+		CHECK(rig.bc->lists[0].Find(rig.store.id, kRows[0])->stock == kStock);
+	}
+
+	void NewCharacterRows()
+	{
+		for (const Side side : { Side::BuiltIn, Side::Standalone })
+		{
+			// A respawn.
+			Rig rig;
+			rig.Start(side);
+			rig.Ticks(3);
+			rig.NewCharacter(kStock);
+			rig.Check();
+			rig.Get(side)->OnNewCharacter(false);
+			CHECK(rig.StoreIs(2.0f, 3.0f) && rig.Get(side)->lists[0].Size() == 1);
+			CHECK(rig.Get(side)->lists[0].Has(rig.store.id, kRows[0]));
+
+			// A save loaded, the character carries the changed value the game saved.
+			rig.NewCharacter(2.0f);
+			rig.Get(side)->OnNewCharacter(true);
+			CHECK(rig.StoreIs(2.0f, 3.0f));
+			CHECK(rig.Get(side)->lists[0].Find(rig.store.id, kRows[0])->stock == kStock);
+
+			// The mod that does not own the section does nothing.
+			Rig other;
+			other.Start(OtherSide(side));
+			other.Start(side)->enabled = false;
+			other.Ticks(4);
+			other.NewCharacter(kStock);
+			other.Get(side)->OnNewCharacter(false);
+			CHECK(other.StoreIs(kStock, kStock) && other.Get(side)->lists[0].Empty());
+		}
+	}
+}
+
 int RunHandoverPureTest()
 {
 	ReadingRows();
@@ -297,6 +1024,21 @@ int RunHandoverPureTest()
 	OldBuiltIn();
 	NetModes();
 	DecisionSweep();
+
+	LoadOrders();
+	StandaloneCrashRestart();
+	StandaloneCrashNoRestart();
+	StandaloneCrashBeforeTake();
+	StandaloneCrashBcAbsent();
+	CrashEachStep();
+	BuiltInCrashOwner();
+	BuiltInCrashWhileStandaloneOwns();
+	EntryWriteCrash();
+	Reload();
+	ShutdownCrash();
+	ShutdownClosing();
+	SettingBeforeHandover();
+	NewCharacterRows();
 
 	if (g_failed == 0) std::printf("all checks passed\n");
 	return g_failed == 0 ? 0 : 1;
