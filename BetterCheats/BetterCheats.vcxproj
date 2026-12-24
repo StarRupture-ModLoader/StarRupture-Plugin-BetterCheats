@@ -178,6 +178,8 @@
     <ClInclude Include="..\modules\common\game_thread.h" />
     <ClInclude Include="..\modules\common\keybind_picker.h" />
     <ClInclude Include="..\modules\common\game_world.h" />
+    <ClInclude Include="..\modules\common\module.h" />
+    <ClInclude Include="..\modules\common\module_host.h" />
     <ClInclude Include="..\modules\common\map_field_macros.h" />
     <ClInclude Include="..\modules\common\player_fields.h" />
     <ClInclude Include="..\modules\best_movement\movement_fields.h" />
