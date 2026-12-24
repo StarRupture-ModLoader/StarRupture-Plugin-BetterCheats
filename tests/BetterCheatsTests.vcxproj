@@ -52,6 +52,7 @@
     <ClCompile Include="building_ids_test.cpp" />
     <ClCompile Include="cdo_retry_test.cpp" />
     <ClCompile Include="server_protocol_test.cpp" />
+    <ClCompile Include="handover_pure_test.cpp" />
     <ClCompile Include="module_interface_test.cpp" />
     <ClCompile Include="movement_import_test.cpp" />
     <ClCompile Include="weapons_import_test.cpp" />
