@@ -366,14 +366,16 @@ namespace
 			CHECK(fs::exists(paths.markerFile));
 		}
 
-		// A file the presets reader rejects (bad header): one log line, the marker, nothing copied.
+		// Every Weapon section unusable (a bad header): nothing copied, the marker is set, the preset is named in one log line.
 		{
 			const GlobalPaths paths = pathsIn(root / "p_damaged");
 			const std::string bad   = "[Weapon.pistol:Hot\r\ndamage=2.000000\r\n";
 			WriteBytes(paths.legacyPresets, bad);
 			log.clear();
-			CHECK(ImportPresets(paths, sink) == Result::Damaged);
+			std::vector<std::string> skipped;
+			CHECK(ImportPresets(paths, sink, &skipped) == Result::Damaged);
 			CHECK(log.size() == 1);
+			CHECK(skipped == std::vector<std::string>{ "Hot" });
 			CHECK(!fs::exists(paths.ownPresets));
 			CHECK(fs::exists(paths.markerFile));
 			CHECK(ReadBytes(paths.legacyPresets) == bad);
@@ -398,19 +400,83 @@ namespace
 			CHECK(ReadBytes(paths.legacyPresets) == text);
 		}
 
-		// A bad line inside a Weapon section is damage: one log line, the marker, nothing copied.
+		// A bad line inside one Weapon section costs only that preset: the good ones are copied, the bad one is
+		// skipped and named in the log and the result, the marker is set, the older file is unchanged.
 		{
 			const GlobalPaths paths = pathsIn(root / "p_weapon_bad");
-			const std::string text  = "[Weapon.pistol:Hot]\r\ndamage=2.000000\r\n[Weapon.rifle:Slow]\r\ndamage=not a number\r\n";
+			const std::string text  = "[Weapon.pistol:Hot]\r\ndamage=2.000000\r\n"
+									  "[Weapon.rifle:Slow]\r\ndamage=not a number\r\n"
+									  "[Weapon.pistol:Cold]\r\ndamage=0.500000\r\nfireRate=1.250000\r\n";
 			WriteBytes(paths.legacyPresets, text);
 			log.clear();
-			CHECK(ImportPresets(paths, sink) == Result::Damaged);
-			CHECK(log.size() == 1);
+			std::vector<std::string> skipped;
+			CHECK(ImportPresets(paths, sink, &skipped) == Result::Imported);
+			CHECK(skipped == std::vector<std::string>{ "Slow" });
+			CHECK(log.size() == 2);
+			CHECK(log.size() == 2 && log[0] == "Weapons: import: skipped preset 'Slow' (bad line) in Weapon.rifle");
+			CHECK(fs::exists(paths.markerFile));
+			CHECK(!fs::exists(paths.ownPresets + ".tmp"));
+			CHECK(!fs::exists(paths.ownPresets + ".chk"));
+			CHECK(ReadBytes(paths.legacyPresets) == text);
+
+			PluginPresets::Store store;
+			store.LoadFile(paths.ownPresets.c_str());
+			CHECK(!store.IsReadOnly());
+			CHECK(Count(store, "Weapon.pistol") == 2);
+			CHECK(Count(store, "Weapon.rifle") == 0);
+			PluginPresets::Field fields[] = { { "damage", 0.0f }, { "fireRate", 0.0f } };
+			CHECK(store.Get("Weapon.pistol", "Cold", fields, 2));
+			CHECK(fields[0].value == 0.5f && fields[1].value == 1.25f);
+
+			CHECK(ImportPresets(paths, sink, &skipped) == Result::AlreadyDone);
+			CHECK(skipped.size() == 1);
+		}
+
+		// A bad section in one Weapon group does not touch another Weapon group's presets.
+		{
+			const GlobalPaths paths = pathsIn(root / "p_weapon_groups");
+			WriteBytes(paths.legacyPresets, "[Weapon.pistol:Hot]\r\ndamage=oops\r\n[Weapon.rifle:Slow]\r\ndamage=0.500000\r\n");
+			std::vector<std::string> skipped;
+			CHECK(ImportPresets(paths, sink, &skipped) == Result::Imported);
+			CHECK(skipped == std::vector<std::string>{ "Hot" });
+			PluginPresets::Store store;
+			store.LoadFile(paths.ownPresets.c_str());
+			CHECK(Count(store, "Weapon.pistol") == 0);
+			CHECK(Count(store, "Weapon.rifle") == 1);
+		}
+
+		// Every Weapon section bad: nothing copied, the marker is set, each name is returned and logged.
+		{
+			const GlobalPaths paths = pathsIn(root / "p_weapon_all_bad");
+			const std::string text =
+				"[Weapon.pistol:Hot]\r\ndamage=x\r\n[Weapon.rifle:Slow]\r\nnot a line\r\n[Weapon.rifle:Hot]\r\ndamage=\r\n";
+			WriteBytes(paths.legacyPresets, text);
+			log.clear();
+			std::vector<std::string> skipped;
+			CHECK(ImportPresets(paths, sink, &skipped) == Result::Damaged);
+			CHECK(skipped == (std::vector<std::string>{ "Hot", "Slow", "Hot" }));
+			CHECK(log.size() == 3);
 			CHECK(fs::exists(paths.markerFile));
 			CHECK(!fs::exists(paths.ownPresets));
 			CHECK(!fs::exists(paths.ownPresets + ".tmp"));
+			CHECK(!fs::exists(paths.ownPresets + ".chk"));
 			CHECK(ReadBytes(paths.legacyPresets) == text);
 			CHECK(ImportPresets(paths, sink) == Result::AlreadyDone);
+		}
+
+		// The same name twice in one group: the first is copied, the repeat is skipped (the reader would refuse it).
+		{
+			const GlobalPaths paths = pathsIn(root / "p_weapon_twice");
+			WriteBytes(paths.legacyPresets, "[Weapon.pistol:Hot]\r\ndamage=2.000000\r\n[Weapon.pistol:Hot]\r\ndamage=3.000000\r\n");
+			std::vector<std::string> skipped;
+			CHECK(ImportPresets(paths, sink, &skipped) == Result::Imported);
+			CHECK(skipped == std::vector<std::string>{ "Hot" });
+			PluginPresets::Store store;
+			store.LoadFile(paths.ownPresets.c_str());
+			CHECK(!store.IsReadOnly());
+			PluginPresets::Field fields[] = { { "damage", 0.0f } };
+			CHECK(store.Get("Weapon.pistol", "Hot", fields, 1));
+			CHECK(fields[0].value == 2.0f);
 		}
 
 		// A file that exists but cannot be opened is not damaged: no marker, no copy, and the next start retries.

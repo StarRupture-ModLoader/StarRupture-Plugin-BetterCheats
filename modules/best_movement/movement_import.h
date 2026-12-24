@@ -4,6 +4,7 @@
 
 #include <functional>
 #include <string>
+#include <vector>
 
 namespace BetterCheats::MovementImport
 {
@@ -14,7 +15,7 @@ namespace BetterCheats::MovementImport
 	{
 		NothingToImport, // no file to read from, or it could not be opened (retried next start); nothing was written
 		Imported,        // the values were copied and the import is marked done
-		Damaged,         // the file could not be used; nothing was copied, the import is marked done
+		Damaged,         // the file or every preset in it was unusable; nothing was copied, the import is marked done
 		AlreadyDone,     // an earlier start finished this import; nothing was touched
 	};
 
@@ -38,8 +39,11 @@ namespace BetterCheats::MovementImport
 	};
 
 	// Copies every "[Movement:<name>]" section of the host's presets file into
-	// Movement's own file, once. Sections of other groups are not copied and are
-	// not checked: only the Movement sections can make the file damaged. Does
-	// nothing when Movement's own file already exists.
-	Result ImportPresets(const GlobalPaths& paths, const LogFn& log);
+	// Movement's own file, once. Each section is judged on its own: one with a bad
+	// line is skipped, the rest are copied. A skipped preset is logged by name and
+	// its name is added to `skipped` when that is given. Result::Damaged means every
+	// section was bad, so nothing was copied; the import is marked done either way.
+	// Sections of other groups are not copied and are not checked. Does nothing when
+	// Movement's own file already exists.
+	Result ImportPresets(const GlobalPaths& paths, const LogFn& log, std::vector<std::string>* skipped = nullptr);
 }

@@ -1,8 +1,8 @@
 #include "weapons_import.h"
-#include "plugin_presets.h"
 
 #include <filesystem>
 #include <system_error>
+#include <vector>
 
 namespace BetterCheats::WeaponsImport
 {
@@ -44,8 +44,8 @@ namespace BetterCheats::WeaponsImport
 				if (UsableKey(item.key())) Merge(own, path + "." + item.key(), item.value());
 		}
 
-		// The key=value lines of every [Weapon.<profile>:<name>] section, header included.
-		std::string WeaponSections(const std::string& text)
+		// Every [Weapon.<profile>:<name>] section.
+		std::vector<ImportFiles::PresetSection> WeaponSections(const std::string& text)
 		{
 			return ImportFiles::SectionsOfGroup(
 				text, [](const std::string& group)
@@ -99,7 +99,7 @@ namespace BetterCheats::WeaponsImport
 		return Result::Imported;
 	}
 
-	Result ImportPresets(const GlobalPaths& paths, const LogFn& log)
+	Result ImportPresets(const GlobalPaths& paths, const LogFn& log, std::vector<std::string>* skipped)
 	{
 		if (paths.legacyPresets.empty() || paths.ownPresets.empty() || paths.markerFile.empty()) return Result::NothingToImport;
 
@@ -120,30 +120,23 @@ namespace BetterCheats::WeaponsImport
 			return Result::NothingToImport;
 		}
 
-		const std::string sections = WeaponSections(text);
-		if (!sections.empty())
+		// The reader the presets row uses judges each Weapon section on its own, not the other groups' sections.
+		const std::vector<ImportFiles::PresetSection> sections = WeaponSections(text);
+		ImportFiles::SectionSelection                 selection;
+		if (!ImportFiles::SelectGoodSections(sections, paths.ownPresets + ".chk", selection))
 		{
-			// The reader the presets row uses judges the Weapon text only, not the other groups' sections.
+			Say(log, "Weapons: could not copy the saved presets; will try again on the next start.");
+			return Result::NothingToImport;
+		}
+
+		if (!selection.good.empty())
+		{
 			const fs::path temp = paths.ownPresets + ".tmp";
-			if (!WriteTemp(temp, sections))
+			if (!WriteTemp(temp, selection.good))
 			{
 				fs::remove(temp, ec);
 				Say(log, "Weapons: could not copy the saved presets; will try again on the next start.");
 				return Result::NothingToImport;
-			}
-
-			bool damaged = false;
-			{
-				PluginPresets::Store check;
-				check.LoadFile(temp.string().c_str());
-				damaged = check.IsReadOnly() || check.LoadFailed();
-			}
-			if (damaged)
-			{
-				fs::remove(temp, ec);
-				Say(log, "Weapons: the saved presets in the older plugin's folder could not be read; starting empty.");
-				if (!WritePresetsMarker(paths.markerFile, marker)) Say(log, "Weapons: could not write the import marker.");
-				return Result::Damaged;
 			}
 
 			fs::rename(temp, paths.ownPresets, ec);
@@ -155,8 +148,14 @@ namespace BetterCheats::WeaponsImport
 			}
 		}
 
+		for (const ImportFiles::PresetSection& section : selection.bad)
+		{
+			Say(log, "Weapons: import: skipped preset '" + section.name + "' (bad line) in " + section.group);
+			if (skipped) skipped->push_back(section.name);
+		}
+
 		if (!WritePresetsMarker(paths.markerFile, marker)) Say(log, "Weapons: could not write the import marker.");
-		if (!sections.empty()) Say(log, "Weapons: copied the saved presets from the older plugin's folder.");
-		return Result::Imported;
+		if (!selection.good.empty()) Say(log, "Weapons: copied the saved presets from the older plugin's folder.");
+		return selection.good.empty() && !selection.bad.empty() ? Result::Damaged : Result::Imported;
 	}
 }

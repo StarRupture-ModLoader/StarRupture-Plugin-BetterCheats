@@ -1,13 +1,16 @@
 #pragma once
 
 #include "json.hpp"
+#include "plugin_presets.h"
 
 #include <filesystem>
 #include <fstream>
 #include <functional>
 #include <iterator>
+#include <set>
 #include <string>
 #include <system_error>
+#include <vector>
 
 // File helpers shared by the one-time imports of a module's values out of another
 // plugin's files (movement_import, weapons_import). Plain file I/O, no game code.
@@ -93,15 +96,22 @@ namespace BetterCheats::ImportFiles
 		return WriteFileAtomic(path, content.dump(2) + "\n");
 	}
 
-	// The key=value lines of every "[<group>:<name>]" section whose group `isGroup`
-	// accepts, header included, CRLF line ends. Nothing when no section matches.
-	// An unclosed header is kept as it is when its group matches, so the presets
-	// reader rejects it.
-	template <typename Pred>
-	std::string SectionsOfGroup(const std::string& text, Pred isGroup)
+	// One "[<group>:<name>]" section: its header and key=value lines, CRLF line ends.
+	struct PresetSection
 	{
-		std::string out;
-		bool        inGroup = false;
+		std::string group;
+		std::string name;
+		std::string text;
+	};
+
+	// The sections "[<group>:<name>]" whose group `isGroup` accepts, in file order.
+	// Nothing when no section matches. An unclosed header is kept as it is when its
+	// group matches, so the presets reader rejects it.
+	template <typename Pred>
+	std::vector<PresetSection> SectionsOfGroup(const std::string& text, Pred isGroup)
+	{
+		std::vector<PresetSection> out;
+		bool                       inGroup = false;
 
 		size_t pos = 0;
 		while (pos <= text.size())
@@ -128,13 +138,57 @@ namespace BetterCheats::ImportFiles
 					inGroup = false;
 					continue;
 				}
-				inGroup = isGroup(line.substr(1, colon - 1));
-				if (inGroup) out += (close == std::string::npos ? line : line.substr(0, close + 1)) + "\r\n";
+				const std::string group = line.substr(1, colon - 1);
+				inGroup                 = isGroup(group);
+				if (!inGroup) continue;
+
+				const bool closed = close != std::string::npos;
+				out.push_back({ group, line.substr(colon + 1, closed ? close - colon - 1 : std::string::npos),
+				                (closed ? line.substr(0, close + 1) : line) + "\r\n" });
 				continue;
 			}
 
-			if (inGroup) out += line + "\r\n";
+			if (inGroup) out.back().text += line + "\r\n";
 		}
 		return out;
+	}
+
+	// What SelectGoodSections found: the text of the sections the presets reader accepts,
+	// and the ones it does not.
+	struct SectionSelection
+	{
+		std::string                good;
+		std::vector<PresetSection> bad;
+	};
+
+	// Judges each section on its own with the reader the presets row uses, so one bad line
+	// costs only its own preset. A name that appears twice in a group counts as bad on its
+	// second appearance, as the reader would. `scratch` is a file path the check writes
+	// each section to; it is removed again. False when that file cannot be written.
+	inline bool SelectGoodSections(const std::vector<PresetSection>& sections, const fs::path& scratch, SectionSelection& out)
+	{
+		std::set<std::string> seen;
+		bool                  written = true;
+		for (const PresetSection& section : sections)
+		{
+			if (!WriteTemp(scratch, section.text))
+			{
+				written = false;
+				break;
+			}
+
+			PluginPresets::Store check;
+			check.LoadFile(scratch.string().c_str());
+			const bool usable = !check.IsReadOnly() && !check.LoadFailed();
+
+			if (usable && seen.insert(section.group + ":" + section.name).second)
+				out.good += section.text;
+			else
+				out.bad.push_back(section);
+		}
+
+		std::error_code ec;
+		fs::remove(scratch, ec);
+		return written;
 	}
 }

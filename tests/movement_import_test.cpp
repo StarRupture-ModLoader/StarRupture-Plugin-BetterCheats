@@ -312,14 +312,16 @@ namespace
 			CHECK(fs::exists(paths.markerFile));
 		}
 
-		// A file the presets reader rejects (bad header): one log line, the marker, nothing copied.
+		// Every Movement section unusable (a bad header): nothing copied, the marker is set, the preset is named in one log line.
 		{
 			const GlobalPaths paths = pathsIn(root / "p_damaged");
 			const std::string bad   = "[Movement:Fast\r\nwalk=2.000000\r\n";
 			WriteBytes(paths.legacyPresets, bad);
 			log.clear();
-			CHECK(ImportPresets(paths, sink) == Result::Damaged);
+			std::vector<std::string> skipped;
+			CHECK(ImportPresets(paths, sink, &skipped) == Result::Damaged);
 			CHECK(log.size() == 1);
+			CHECK(skipped == std::vector<std::string>{ "Fast" });
 			CHECK(!fs::exists(paths.ownPresets));
 			CHECK(fs::exists(paths.markerFile));
 			CHECK(ReadBytes(paths.legacyPresets) == bad);
@@ -344,19 +346,68 @@ namespace
 			CHECK(ReadBytes(paths.legacyPresets) == text);
 		}
 
-		// A bad line inside a Movement section is damage: one log line, the marker, nothing copied.
+		// A bad line inside one Movement section costs only that preset: the good ones are copied, the bad one is
+		// skipped and named in the log and the result, the marker is set, the older file is unchanged.
 		{
 			const GlobalPaths paths = pathsIn(root / "p_move_bad");
-			const std::string text  = "[Movement:Fast]\r\nwalk=2.000000\r\n[Movement:Slow]\r\nwalk=not a number\r\n";
+			const std::string text  = "[Movement:Fast]\r\nwalk=2.000000\r\n"
+									  "[Movement:Slow]\r\nwalk=not a number\r\n"
+									  "[Movement:Floaty]\r\nwalk=0.500000\r\njump=1.250000\r\n";
 			WriteBytes(paths.legacyPresets, text);
 			log.clear();
-			CHECK(ImportPresets(paths, sink) == Result::Damaged);
-			CHECK(log.size() == 1);
+			std::vector<std::string> skipped;
+			CHECK(ImportPresets(paths, sink, &skipped) == Result::Imported);
+			CHECK(skipped == std::vector<std::string>{ "Slow" });
+			CHECK(log.size() == 2);
+			CHECK(log.size() == 2 && log[0] == "Movement: import: skipped preset 'Slow' (bad line) in Movement");
+			CHECK(fs::exists(paths.markerFile));
+			CHECK(!fs::exists(paths.ownPresets + ".tmp"));
+			CHECK(!fs::exists(paths.ownPresets + ".chk"));
+			CHECK(ReadBytes(paths.legacyPresets) == text);
+
+			PluginPresets::Store store;
+			store.LoadFile(paths.ownPresets.c_str());
+			CHECK(!store.IsReadOnly());
+			CHECK(Count(store, "Movement") == 2);
+			PluginPresets::Field fields[] = { { "walk", 0.0f }, { "jump", 0.0f } };
+			CHECK(store.Get("Movement", "Floaty", fields, 2));
+			CHECK(fields[0].value == 0.5f && fields[1].value == 1.25f);
+
+			CHECK(ImportPresets(paths, sink, &skipped) == Result::AlreadyDone);
+			CHECK(skipped.size() == 1);
+		}
+
+		// Every Movement section bad: nothing copied, the marker is set, each name is returned and logged.
+		{
+			const GlobalPaths paths = pathsIn(root / "p_move_all_bad");
+			const std::string text  = "[Movement:Fast]\r\nwalk=x\r\n[Movement:Slow]\r\nnot a line\r\n[Movement:Odd]\r\nwalk=\r\n";
+			WriteBytes(paths.legacyPresets, text);
+			log.clear();
+			std::vector<std::string> skipped;
+			CHECK(ImportPresets(paths, sink, &skipped) == Result::Damaged);
+			CHECK(skipped == (std::vector<std::string>{ "Fast", "Slow", "Odd" }));
+			CHECK(log.size() == 3);
 			CHECK(fs::exists(paths.markerFile));
 			CHECK(!fs::exists(paths.ownPresets));
 			CHECK(!fs::exists(paths.ownPresets + ".tmp"));
+			CHECK(!fs::exists(paths.ownPresets + ".chk"));
 			CHECK(ReadBytes(paths.legacyPresets) == text);
 			CHECK(ImportPresets(paths, sink) == Result::AlreadyDone);
+		}
+
+		// The same name twice: the first is copied, the repeat is skipped (the reader would refuse it).
+		{
+			const GlobalPaths paths = pathsIn(root / "p_move_twice");
+			WriteBytes(paths.legacyPresets, "[Movement:Fast]\r\nwalk=2.000000\r\n[Movement:Fast]\r\nwalk=3.000000\r\n");
+			std::vector<std::string> skipped;
+			CHECK(ImportPresets(paths, sink, &skipped) == Result::Imported);
+			CHECK(skipped == std::vector<std::string>{ "Fast" });
+			PluginPresets::Store store;
+			store.LoadFile(paths.ownPresets.c_str());
+			CHECK(!store.IsReadOnly());
+			PluginPresets::Field fields[] = { { "walk", 0.0f } };
+			CHECK(store.Get("Movement", "Fast", fields, 1));
+			CHECK(fields[0].value == 2.0f);
 		}
 
 		// A file that exists but cannot be opened is not damaged: no marker, no copy, and the next start retries.
