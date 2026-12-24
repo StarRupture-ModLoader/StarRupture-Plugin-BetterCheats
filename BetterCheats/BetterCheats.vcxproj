@@ -187,6 +187,7 @@
     <ClInclude Include="..\modules\common\cdo_retry.h" />
     <ClInclude Include="..\modules\common\cheat_math.h" />
     <ClInclude Include="..\modules\common\game_thread.h" />
+    <ClInclude Include="..\modules\common\handover_pure.h" />
     <ClInclude Include="..\modules\common\keybind_picker.h" />
     <ClInclude Include="..\modules\common\game_world.h" />
     <ClInclude Include="..\modules\common\module.h" />

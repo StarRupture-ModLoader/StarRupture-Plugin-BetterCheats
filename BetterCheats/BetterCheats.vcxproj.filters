@@ -142,6 +142,9 @@
     <ClInclude Include="..\modules\common\cdo_retry.h">
       <Filter>Plugin Core\Helpers</Filter>
     </ClInclude>
+    <ClInclude Include="..\modules\common\handover_pure.h">
+      <Filter>Plugin Core\Helpers</Filter>
+    </ClInclude>
     <ClInclude Include="..\modules\common\cheat_math.h">
       <Filter>Plugin Core\Helpers</Filter>
     </ClInclude>
