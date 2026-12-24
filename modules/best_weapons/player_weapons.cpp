@@ -2,6 +2,7 @@
 #include "Chimera_classes.hpp"
 #include "MassAIPrototypeEnemyRuntime_classes.hpp"
 #include "Chimera_parameters.hpp"
+#include "weapons_import.h"
 #include "weapons_fields.h"
 #include "weapon_shared_fields.h"
 #include "map_field_macros.h"
@@ -61,14 +62,24 @@ namespace BetterCheats::Panels::Weapons
 			return g_store;
 		}
 
-		// Game thread. Follows the host to the session it has loaded.
+		void LogImport(const std::string& line)
+		{
+			LOG_INFO("%s", line.c_str());
+		}
+
+		// Game thread. Follows the host to the session it has loaded: the first time a named
+		// session is seen, what the host's files hold for it is copied across once.
 		void SyncSession(ModuleHost& host)
 		{
 			const uint32_t generation = host.SessionGeneration();
 			if (generation == 0 || generation == g_syncedGeneration) return;
 
 			const std::string name = host.SessionName();
-			if (!g_store.IsLoaded() || g_store.GetSessionName() != name) g_store.Reload(name);
+			if (!g_store.IsLoaded() || g_store.GetSessionName() != name)
+			{
+				g_store.Reload(name);
+				if (!name.empty()) WeaponsImport::ImportSession(host.Legacy().sessionDir, g_store, &LogImport);
+			}
 			g_syncedGeneration = generation;
 		}
 
@@ -2619,8 +2630,13 @@ namespace BetterCheats::Panels::Weapons
 		g_store.Initialize();
 		{
 			const std::filesystem::path ownDir(g_store.GetDirectory());
-			const std::string           ownPresets = (ownDir.parent_path() / "config" / "BestWeapons-Presets.ini").string();
-			g_presets.LoadFile(ownPresets.c_str());
+
+			WeaponsImport::GlobalPaths paths;
+			paths.markerFile    = (ownDir / "imported.marker").string();
+			paths.legacyPresets = host.Legacy().presetsFile;
+			paths.ownPresets    = (ownDir.parent_path() / "config" / "BestWeapons-Presets.ini").string();
+			WeaponsImport::ImportPresets(paths, &LogImport);
+			g_presets.LoadFile(paths.ownPresets.c_str());
 		}
 
 		if (IPluginSelf* self = host.Self()) self->hooks->World->RegisterOnBeforeWorldEndPlay(&OnBeforeWorldEndPlay);

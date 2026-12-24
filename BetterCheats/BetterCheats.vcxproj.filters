@@ -215,6 +215,12 @@
     <ClInclude Include="player_tools.h">
       <Filter>Cheats\Player</Filter>
     </ClInclude>
+    <ClInclude Include="..\modules\best_weapons\weapons_import.h">
+      <Filter>Plugin Core\Helpers</Filter>
+    </ClInclude>
+    <ClInclude Include="..\modules\common\import_files.h">
+      <Filter>Plugin Core\Helpers</Filter>
+    </ClInclude>
     <ClInclude Include="..\modules\best_weapons\player_weapons.h">
       <Filter>Cheats\Player</Filter>
     </ClInclude>
@@ -355,6 +361,9 @@
       <Filter>Cheats\Player</Filter>
     </ClCompile>
     <ClCompile Include="player_tools.cpp">
+      <Filter>Cheats\Player</Filter>
+    </ClCompile>
+    <ClCompile Include="..\modules\best_weapons\weapons_import.cpp">
       <Filter>Cheats\Player</Filter>
     </ClCompile>
     <ClCompile Include="..\modules\best_weapons\player_weapons.cpp">

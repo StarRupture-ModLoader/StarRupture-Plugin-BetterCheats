@@ -8,6 +8,7 @@ int RunBuildingIdsTest();
 int RunCdoRetryTest();
 int RunModuleInterfaceTest();
 int RunMovementImportTest();
+int RunWeaponsImportTest();
 int RunServerProtocolTest();
 int RunSessionStoreTest();
 
@@ -22,6 +23,7 @@ int main()
 		{ "building_ids_test", &RunBuildingIdsTest },         { "cdo_retry_test", &RunCdoRetryTest },
 		{ "module_interface_test", &RunModuleInterfaceTest }, { "movement_import_test", &RunMovementImportTest },
 		{ "server_protocol_test", &RunServerProtocolTest },   { "session_store_test", &RunSessionStoreTest },
+		{ "weapons_import_test", &RunWeaponsImportTest },
 	};
 
 	int failedFiles = 0;

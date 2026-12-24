@@ -155,7 +155,7 @@ Write-Host "DLL md5: $((Get-FileHash -LiteralPath $dll -Algorithm MD5).Hash)"
 if (-not $SkipTests) {
     # Dev skips the tests when nothing they cover changed since the last pass.
     $covered = @('BetterCheats\building_ids.h', 'modules\common\cdo_retry.h', 'modules\common\session_store.h', 'modules\common\session_store.cpp', 'BetterCheats\server_protocol.h',
-        'modules\common\module.h', 'modules\common\module_host.h', 'modules\best_movement\movement_import.h', 'modules\best_movement\movement_import.cpp', 'BetterCheats\plugin_config.h', 'BetterCheats\plugin_config.cpp')
+        'modules\common\module.h', 'modules\common\module_host.h', 'modules\best_movement\movement_import.h', 'modules\best_movement\movement_import.cpp', 'modules\best_weapons\weapons_import.h', 'modules\best_weapons\weapons_import.cpp', 'modules\common\import_files.h', 'BetterCheats\plugin_config.h', 'BetterCheats\plugin_config.cpp')
     $covered += Get-ChildItem -Path (Join-Path $repo 'tests\*') -Include '*.cpp', '*.h', '*.vcxproj' -File |
         Sort-Object Name | ForEach-Object { "tests\$($_.Name)" }
     $sha = [System.Security.Cryptography.SHA1]::Create()

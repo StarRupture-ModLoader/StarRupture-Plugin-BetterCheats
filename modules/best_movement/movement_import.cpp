@@ -1,11 +1,8 @@
 #include "movement_import.h"
+#include "import_files.h"
 #include "plugin_presets.h"
 
-#include <cstring>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
-#include <sstream>
 #include <system_error>
 
 namespace BetterCheats::MovementImport
@@ -17,119 +14,18 @@ namespace BetterCheats::MovementImport
 		constexpr const char* kSessionKey    = "playerMovement";
 		constexpr const char* kSessionMarker = "playerMovement.imported";
 		constexpr const char* kPresetsGroup  = "Movement";
-		constexpr const char* kPresetsMarker = "presets";
 
-		void Say(const LogFn& log, const std::string& line)
-		{
-			if (log) log(line);
-		}
+		using ImportFiles::MarkerState;
+		using ImportFiles::ReadFile;
+		using ImportFiles::ReadMarker;
+		using ImportFiles::Say;
+		using ImportFiles::WritePresetsMarker;
+		using ImportFiles::WriteTemp;
 
-		bool ReadFile(const fs::path& path, std::string& out)
-		{
-			std::ifstream file(path, std::ios::binary);
-			if (!file.is_open()) return false;
-			out.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
-			return !file.bad();
-		}
-
-		bool WriteTemp(const fs::path& temp, const std::string& content)
-		{
-			std::error_code ec;
-			if (temp.has_parent_path()) fs::create_directories(temp.parent_path(), ec);
-
-			std::ofstream file(temp, std::ios::binary | std::ios::trunc);
-			if (!file.is_open()) return false;
-			file << content;
-			file.flush();
-			return file.good();
-		}
-
-		// Temp file first, then a rename, so a failed write leaves the old file in place.
-		bool WriteFileAtomic(const fs::path& path, const std::string& content)
-		{
-			const fs::path  temp = path.string() + ".tmp";
-			std::error_code ec;
-			if (!WriteTemp(temp, content))
-			{
-				fs::remove(temp, ec);
-				return false;
-			}
-			fs::rename(temp, path, ec);
-			if (ec) fs::remove(temp, ec);
-			return !ec;
-		}
-
-		// The marker file is one JSON object. Any key already in it is kept.
-		enum class MarkerState
-		{
-			Missing,
-			PresetsDone,
-			PresetsOpen,
-			Unreadable, // exists, but cannot be told apart from a player's own file: leave it alone
-		};
-
-		MarkerState ReadMarker(const fs::path& path, nlohmann::json& content)
-		{
-			std::error_code ec;
-			if (!fs::exists(path, ec)) return MarkerState::Missing;
-
-			std::string text;
-			if (!ReadFile(path, text)) return MarkerState::Unreadable;
-
-			content = nlohmann::json::parse(text, nullptr, false);
-			if (content.is_discarded() || !content.is_object()) return MarkerState::Unreadable;
-
-			const auto done = content.find(kPresetsMarker);
-			return (done != content.end() && done->is_boolean() && done->get<bool>()) ? MarkerState::PresetsDone : MarkerState::PresetsOpen;
-		}
-
-		bool WritePresetsMarker(const fs::path& path, nlohmann::json content)
-		{
-			if (!content.is_object()) content = nlohmann::json::object();
-			content["format"]       = 1;
-			content[kPresetsMarker] = true;
-			return WriteFileAtomic(path, content.dump(2) + "\n");
-		}
-
-		// The key=value lines of every [Movement:<name>] section, header included,
-		// CRLF line ends. Nothing for a file with no such section.
+		// The key=value lines of every [Movement:<name>] section, header included.
 		std::string MovementSections(const std::string& text)
 		{
-			std::string out;
-			bool        inGroup = false;
-
-			std::istringstream lines(text);
-			std::string        line;
-			while (std::getline(lines, line))
-			{
-				while (!line.empty() && (line.back() == '\r' || line.back() == '\n'))
-					line.pop_back();
-
-				const size_t start = line.find_first_not_of(" \t");
-				if (start == std::string::npos) continue;
-				line = line.substr(start);
-				if (line[0] == ';' || line[0] == '#') continue;
-
-				if (line[0] == '[')
-				{
-					const size_t close = line.rfind(']');
-					if (close == std::string::npos)
-					{
-						// An unclosed header of this group is kept as it is, so the check rejects it.
-						inGroup = line.compare(0, std::strlen(kPresetsGroup) + 2, std::string("[") + kPresetsGroup + ":") == 0;
-						if (inGroup) out += line + "\r\n";
-						continue;
-					}
-					const size_t colon = line.find(':');
-					inGroup            = close != std::string::npos && colon != std::string::npos && colon < close &&
-					                     line.compare(1, colon - 1, kPresetsGroup) == 0;
-					if (inGroup) out += line.substr(0, close + 1) + "\r\n";
-					continue;
-				}
-
-				if (inGroup) out += line + "\r\n";
-			}
-			return out;
+			return ImportFiles::SectionsOfGroup(text, [](const std::string& group) { return group == kPresetsGroup; });
 		}
 	}
 
