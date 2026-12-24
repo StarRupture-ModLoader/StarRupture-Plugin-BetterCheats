@@ -1015,6 +1015,343 @@ namespace
 	}
 }
 
+namespace
+{
+	// A plain value store for the undo list and pair tests: the list is the only thing under test.
+	struct PlainStore
+	{
+		struct Slot
+		{
+			ObjectId    id;
+			std::string row;
+			float       value = 0.0f;
+		};
+		std::vector<Slot> slots;
+		bool              lockHeld   = false; // undo takes no lock: these must make no difference
+		bool              playerDead = false;
+		int               writes     = 0;
+
+		void Add(const ObjectId& id, const std::string& row, float v) { slots.push_back({ id, row, v }); }
+		void Remove(const ObjectId& id)
+		{
+			slots.erase(std::remove_if(slots.begin(), slots.end(), [&](const Slot& s) { return s.id == id; }), slots.end());
+		}
+		Slot* Find(const ObjectId& id, const std::string& row)
+		{
+			for (Slot& s : slots)
+				if (s.id == id && s.row == row) return &s;
+			return nullptr;
+		}
+		float Get(const ObjectId& id, const std::string& row)
+		{
+			Slot* s = Find(id, row);
+			return s ? s->value : -1.0f;
+		}
+		bool Read(const ObjectId& id, const std::string& row, float& out)
+		{
+			Slot* s = Find(id, row);
+			if (!s) return false;
+			out = s->value;
+			return true;
+		}
+		void Write(const ObjectId& id, const std::string& row, float v)
+		{
+			Slot* s = Find(id, row);
+			if (s)
+			{
+				s->value = v;
+				++writes;
+			}
+		}
+	};
+
+	ObjectId Object(uint32_t slot, uint64_t address, const char* name = "Player")
+	{
+		ObjectId id;
+		id.slot    = slot;
+		id.address = address;
+		id.cls     = 77;
+		id.name    = name;
+		return id;
+	}
+
+	void UndoRules()
+	{
+		const ObjectId a = Object(1, 0x1000);
+		const ObjectId b = Object(2, 0x2000, "Other");
+
+		// Empty list: nothing happens.
+		{
+			PlainStore store;
+			store.Add(a, "speed", 1.0f);
+			UndoList         list;
+			const UndoReport r = list.UndoAll(store);
+			CHECK(r.restored == 0 && r.left == 0 && r.gone == 0 && store.writes == 0);
+		}
+		// Restored, and the list is empty afterwards.
+		{
+			PlainStore store;
+			store.Add(a, "speed", 1.0f);
+			UndoList list;
+			CHECK(list.Write(store, a, "speed", 2.0f) == Prepared::Created);
+			CHECK(store.Get(a, "speed") == 2.0f && list.Size() == 1);
+			CHECK(list.Find(a, "speed")->stock == 1.0f);
+			const UndoReport r = list.UndoAll(store);
+			CHECK(r.restored == 1 && r.left == 0 && r.gone == 0);
+			CHECK(store.Get(a, "speed") == 1.0f && list.Empty());
+		}
+		// The game changed the value since: left alone.
+		{
+			PlainStore store;
+			store.Add(a, "speed", 1.0f);
+			UndoList list;
+			list.Write(store, a, "speed", 2.0f);
+			store.Find(a, "speed")->value = 9.0f;
+			const UndoReport r            = list.UndoAll(store);
+			CHECK(r.restored == 0 && r.left == 1 && r.gone == 0);
+			CHECK(store.Get(a, "speed") == 9.0f && list.Empty());
+		}
+		// The object is gone: counted, list empty.
+		{
+			PlainStore store;
+			store.Add(a, "speed", 1.0f);
+			UndoList list;
+			list.Write(store, a, "speed", 2.0f);
+			store.Remove(a);
+			const UndoReport r = list.UndoAll(store);
+			CHECK(r.restored == 0 && r.left == 0 && r.gone == 1 && list.Empty());
+		}
+		// The slot is reused by another object: the identity check fails, nothing is written.
+		{
+			PlainStore store;
+			store.Add(a, "speed", 1.0f);
+			UndoList list;
+			list.Write(store, a, "speed", 2.0f);
+			store.Remove(a);
+			store.Add(Object(1, 0x3000), "speed", 2.0f);
+			const UndoReport r = list.UndoAll(store);
+			CHECK(r.gone == 1 && store.Get(Object(1, 0x3000), "speed") == 2.0f);
+		}
+		// Chained changes keep the first stock; the last two written values are kept.
+		{
+			PlainStore store;
+			store.Add(a, "speed", 1.0f);
+			UndoList list;
+			list.Write(store, a, "speed", 2.0f);
+			CHECK(list.Write(store, a, "speed", 3.0f) == Prepared::Updated);
+			CHECK(list.Write(store, a, "speed", 4.0f) == Prepared::Updated);
+			const UndoEntry* e = list.Find(a, "speed");
+			CHECK(list.Size() == 1 && e->stock == 1.0f && e->writtenCount == 2);
+			CHECK(!e->IsWritten(2.0f) && e->IsWritten(3.0f) && e->IsWritten(4.0f) && e->LastWritten() == 4.0f);
+			list.UndoAll(store);
+			CHECK(store.Get(a, "speed") == 1.0f);
+		}
+		// A crash between the entry and the game write: the live value is the previous one.
+		{
+			PlainStore store;
+			store.Add(a, "speed", 1.0f);
+			UndoList list;
+			CHECK(list.Prepare(store, a, "speed", 2.0f) == Prepared::Created); // first change: live is stock
+			UndoReport r = list.UndoAll(store);
+			CHECK(r.restored == 0 && r.left == 1 && store.Get(a, "speed") == 1.0f); // stock is live: nothing to put back
+
+			UndoList later;
+			later.Write(store, a, "speed", 2.0f);
+			later.Prepare(store, a, "speed", 3.0f); // crash before the game write: live is 2
+			r = later.UndoAll(store);
+			CHECK(r.restored == 1 && store.Get(a, "speed") == 1.0f);
+
+			UndoList third;
+			third.Write(store, a, "speed", 2.0f);
+			third.Write(store, a, "speed", 3.0f);
+			third.Prepare(store, a, "speed", 4.0f); // live 3, written {3, 4}
+			r = third.UndoAll(store);
+			CHECK(r.restored == 1 && store.Get(a, "speed") == 1.0f);
+		}
+		// The game changed the value between two of our writes: its number is the new stock.
+		{
+			PlainStore store;
+			store.Add(a, "speed", 1.0f);
+			UndoList list;
+			list.Write(store, a, "speed", 2.0f);
+			store.Find(a, "speed")->value = 7.0f;
+			CHECK(list.Write(store, a, "speed", 3.0f) == Prepared::Rebased);
+			CHECK(list.Find(a, "speed")->stock == 7.0f);
+			list.UndoAll(store);
+			CHECK(store.Get(a, "speed") == 7.0f);
+		}
+		// Gone: no entry.
+		{
+			PlainStore store;
+			UndoList   list;
+			CHECK(list.Write(store, a, "speed", 2.0f) == Prepared::Gone && list.Empty() && store.writes == 0);
+		}
+		// Two rows, two objects: each is its own entry and each is undone by itself.
+		{
+			PlainStore store;
+			store.Add(a, "speed", 1.0f);
+			store.Add(a, "damage", 5.0f);
+			store.Add(b, "speed", 1.5f);
+			UndoList list;
+			list.Write(store, a, "speed", 2.0f);
+			list.Write(store, a, "damage", 6.0f);
+			list.Write(store, b, "speed", 3.0f);
+			CHECK(list.Size() == 3);
+			store.Remove(b);
+			const UndoReport r = list.UndoAll(store);
+			CHECK(r.restored == 2 && r.gone == 1 && store.Get(a, "speed") == 1.0f && store.Get(a, "damage") == 5.0f);
+		}
+		// Drop forgets the list without touching the game.
+		{
+			PlainStore store;
+			store.Add(a, "speed", 1.0f);
+			UndoList list;
+			list.Write(store, a, "speed", 2.0f);
+			const int before = store.writes;
+			list.Drop();
+			CHECK(list.Empty() && store.writes == before && store.Get(a, "speed") == 2.0f);
+		}
+		// Rule 3: only the owner records, and only when the value has no entry.
+		CHECK(MayRecordStock(true, false));
+		CHECK(!MayRecordStock(true, true));
+		CHECK(!MayRecordStock(false, false));
+		CHECK(!MayRecordStock(false, true));
+	}
+
+	void UndoLockAndDead()
+	{
+		const ObjectId a = Object(1, 0x1000);
+		for (int mask = 1; mask < 4; ++mask)
+		{
+			PlainStore store;
+			store.Add(a, "speed", 1.0f);
+			UndoList list;
+			list.Write(store, a, "speed", 2.0f);
+			store.lockHeld     = (mask & 1) != 0; // the settings lock held
+			store.playerDead   = (mask & 2) != 0; // the player dead or in a vehicle
+			const UndoReport r = list.UndoAll(store);
+			CHECK(r.restored == 1 && store.Get(a, "speed") == 1.0f && list.Empty());
+		}
+	}
+
+	void SavedPairRules()
+	{
+		const ObjectId a = Object(1, 0x1000);
+		UndoList       list;
+		PlainStore     store;
+		store.Add(a, "speed", 1.0f);
+		list.Write(store, a, "speed", 2.0f);
+		const UndoEntry entry = *list.Find(a, "speed");
+
+		SavedPair file;
+		CHECK(!SavePair(entry, false, file) && !file.valid); // a copy that may not write the file
+		CHECK(SavePair(entry, true, file));
+		CHECK(file.valid && file.before == 1.0f && file.lastWritten == 2.0f);
+		CHECK(!ClearsPair());
+	}
+
+	// The game saved while a value was changed, then restarted: the live value is the changed
+	// one and the list is empty.
+	void SavedPairRestart()
+	{
+		const ObjectId a = Object(1, 0x1000);
+		SavedPair      file;
+		{
+			PlainStore store;
+			store.Add(a, "speed", 1.0f);
+			UndoList list;
+			list.Write(store, a, "speed", 2.0f);
+			SavePair(*list.Find(a, "speed"), true, file);
+		}
+
+		// The restart: a new list, the saved game holds 2.0.
+		PlainStore game;
+		game.Add(a, "speed", 2.0f);
+		UndoList fresh;
+		CHECK(CheckPair(game, fresh, a, "speed", file) == PairCheck::Restored);
+		CHECK(game.Get(a, "speed") == 1.0f);
+		// Now the caller records stock from the live value: it is the true stock.
+		fresh.Write(game, a, "speed", 2.0f);
+		CHECK(fresh.Find(a, "speed")->stock == 1.0f);
+
+		// Negative control: without the pair, the changed value would be recorded as stock.
+		PlainStore bare;
+		bare.Add(a, "speed", 2.0f);
+		UndoList noPair;
+		CHECK(CheckPair(bare, noPair, a, "speed", SavedPair()) == PairCheck::NoPair);
+		noPair.Write(bare, a, "speed", 2.0f);
+		CHECK(noPair.Find(a, "speed")->stock == 2.0f); // the defect the pair prevents
+
+		// A release does not clear the pair: the saved game may still hold the changed value.
+		PlainStore released;
+		released.Add(a, "speed", 1.0f);
+		UndoList list;
+		list.Write(released, a, "speed", 2.0f);
+		SavedPair pair;
+		SavePair(*list.Find(a, "speed"), true, pair);
+		list.UndoAll(released); // stock is back in memory ...
+		CHECK(pair.valid);      // ... and the pair stays
+		PlainStore oldSave;     // ... but the saved game was made before the release
+		oldSave.Add(a, "speed", 2.0f);
+		UndoList afterRestart;
+		CHECK(CheckPair(oldSave, afterRestart, a, "speed", pair) == PairCheck::Restored && oldSave.Get(a, "speed") == 1.0f);
+		// A save made after the release holds stock: the pair leaves it alone.
+		PlainStore newSave;
+		newSave.Add(a, "speed", 1.0f);
+		CHECK(CheckPair(newSave, afterRestart, a, "speed", pair) == PairCheck::NotLastWritten && newSave.Get(a, "speed") == 1.0f);
+
+		// A pair from a value the game since changed to something else is not applied.
+		PlainStore other;
+		other.Add(a, "speed", 5.0f);
+		CHECK(CheckPair(other, afterRestart, a, "speed", pair) == PairCheck::NotLastWritten && other.Get(a, "speed") == 5.0f);
+
+		// The object is not there yet: no pair is applied.
+		PlainStore empty;
+		CHECK(CheckPair(empty, afterRestart, a, "speed", pair) == PairCheck::NoPair);
+	}
+
+	// An entry and a pair for the same value that disagree: the entry wins and the pair is not read.
+	void EntryWinsOverPair()
+	{
+		const ObjectId a = Object(1, 0x1000);
+		PlainStore     store;
+		store.Add(a, "speed", 1.0f);
+		UndoList list;
+		list.Write(store, a, "speed", 3.0f);
+		SavedPair pair;
+		pair.valid       = true;
+		pair.before      = 8.0f;
+		pair.lastWritten = 3.0f; // would restore 8 if it were used
+		const int before = store.writes;
+		CHECK(CheckPair(store, list, a, "speed", pair) == PairCheck::EntryWins);
+		CHECK(store.writes == before && store.Get(a, "speed") == 3.0f);
+		list.UndoAll(store);
+		CHECK(store.Get(a, "speed") == 1.0f);
+	}
+
+	// An old saved baseline in the file reads as a pair: matching, it is undone; out of date,
+	// it is dropped and the live value stays.
+	void OldBaseline()
+	{
+		const ObjectId a = Object(1, 0x1000);
+		SavedPair      baseline;
+		baseline.valid       = true;
+		baseline.before      = 1.0f;
+		baseline.lastWritten = 4.0f;
+		UndoList list;
+		{
+			PlainStore matching;
+			matching.Add(a, "speed", 4.0f);
+			CHECK(CheckPair(matching, list, a, "speed", baseline) == PairCheck::Restored && matching.Get(a, "speed") == 1.0f);
+		}
+		{
+			PlainStore stale;
+			stale.Add(a, "speed", 2.5f);
+			CHECK(CheckPair(stale, list, a, "speed", baseline) == PairCheck::NotLastWritten && stale.Get(a, "speed") == 2.5f);
+		}
+	}
+}
+
 int RunHandoverPureTest()
 {
 	ReadingRows();
@@ -1039,6 +1376,13 @@ int RunHandoverPureTest()
 	ShutdownClosing();
 	SettingBeforeHandover();
 	NewCharacterRows();
+
+	UndoRules();
+	UndoLockAndDead();
+	SavedPairRules();
+	SavedPairRestart();
+	EntryWinsOverPair();
+	OldBaseline();
 
 	if (g_failed == 0) std::printf("all checks passed\n");
 	return g_failed == 0 ? 0 : 1;
