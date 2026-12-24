@@ -6,7 +6,7 @@
 #include "../modules/best_movement/player_movement.h"
 #include "player_skills.h"
 #include "player_tools.h"
-#include "player_weapons.h"
+#include "../modules/best_weapons/player_weapons.h"
 
 #include "map_fields.h"
 #include "server_link.h"

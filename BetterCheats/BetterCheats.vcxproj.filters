@@ -215,7 +215,7 @@
     <ClInclude Include="player_tools.h">
       <Filter>Cheats\Player</Filter>
     </ClInclude>
-    <ClInclude Include="player_weapons.h">
+    <ClInclude Include="..\modules\best_weapons\player_weapons.h">
       <Filter>Cheats\Player</Filter>
     </ClInclude>
 
@@ -357,7 +357,7 @@
     <ClCompile Include="player_tools.cpp">
       <Filter>Cheats\Player</Filter>
     </ClCompile>
-    <ClCompile Include="player_weapons.cpp">
+    <ClCompile Include="..\modules\best_weapons\player_weapons.cpp">
       <Filter>Cheats\Player</Filter>
     </ClCompile>
 

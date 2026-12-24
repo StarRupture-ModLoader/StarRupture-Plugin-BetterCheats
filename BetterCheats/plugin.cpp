@@ -17,7 +17,7 @@
 #include "module_host_bc.h"
 #include "player_skills.h"
 #include "player_tools.h"
-#include "player_weapons.h"
+#include "../modules/best_weapons/player_weapons.h"
 #include "world_wave.h"
 #include "world_wind.h"
 #include "world_corporations.h"
