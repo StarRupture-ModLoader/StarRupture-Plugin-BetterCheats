@@ -48,6 +48,20 @@ static struct
 	bool Stats, PowerSection, BuildFree, BuildUnlock, BuildAnywhere;
 } g_initRan;
 
+#ifdef BETTERCHEATS_DEV_LOGS
+// Dev builds only: log lines that show the order of the engine-shutdown event and
+// PluginShutdown. One counter numbers both lines. Touches no game object and writes
+// nothing but the plugin log, so it is safe at process exit.
+static std::atomic<unsigned long long> g_devSeq{ 0 };
+static std::atomic<bool>               g_devEngineShutdownSeen{ false };
+
+static void OnDevEngineShutdown()
+{
+	g_devEngineShutdownSeen.store(true);
+	LOG_INFO("[dev] engine shutdown event seq=%llu tick=%llu", ++g_devSeq, GetTickCount64());
+}
+#endif
+
 // True once SessionConfig holds the world that is running now: set when load
 // complete has reloaded it, cleared when a world ends. Until then it still holds
 // the previous world's data, which a re-apply must not read.
@@ -531,6 +545,12 @@ extern "C"
 
 		g_self = self;
 
+#ifdef BETTERCHEATS_DEV_LOGS
+		g_devEngineShutdownSeen.store(false);
+		if (self->hooks && self->hooks->Engine && self->hooks->Engine->RegisterOnShutdown)
+			self->hooks->Engine->RegisterOnShutdown(&OnDevEngineShutdown);
+#endif
+
 		LOG_INFO("BetterCheats initializing...");
 
 		LOG_INFO("Initializing config...");
@@ -683,6 +703,12 @@ extern "C"
 
 	__declspec(dllexport) void PluginShutdown()
 	{
+#ifdef BETTERCHEATS_DEV_LOGS
+		LOG_INFO("[dev] PluginShutdown begin seq=%llu tick=%llu engineShutdownSeenBefore=%s", ++g_devSeq, GetTickCount64(),
+		         g_devEngineShutdownSeen.load() ? "yes" : "no");
+		if (g_self && g_self->hooks && g_self->hooks->Engine && g_self->hooks->Engine->UnregisterOnShutdown)
+			g_self->hooks->Engine->UnregisterOnShutdown(&OnDevEngineShutdown);
+#endif
 		LOG_INFO("BetterCheats shutting down...");
 
 		// Disabled in config: PluginInit registered nothing, so there is nothing to undo.

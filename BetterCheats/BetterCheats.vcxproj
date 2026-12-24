@@ -85,6 +85,14 @@
       <ModuleDefinitionFile>$(ProjectDir)BetterCheats.def</ModuleDefinitionFile>
     </Link>
   </ItemDefinitionGroup>
+  <!-- ===== Dev log lines =====
+       A build whose label carries -dev (tools\Build.ps1 Dev and Strict; Release refuses such a label)
+       defines BETTERCHEATS_DEV_LOGS, which compiles in the [dev] log lines. A release label does not. -->
+  <ItemDefinitionGroup Condition="$(ModLoaderBuildTag.Contains('-dev')) And '$(Configuration)|$(Platform)'=='Client Release|x64'">
+    <ClCompile>
+      <PreprocessorDefinitions>BETTERCHEATS_DEV_LOGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
   <!-- ===== Strict warnings (opt-in, tools\Build.ps1 -Mode Strict) =====
        /p:BetterCheatsStrict=report  Level4 on this plugin's own files; the warnings are reported.
        /p:BetterCheatsStrict=1       the same, and a warning fails the build.

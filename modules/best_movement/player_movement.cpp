@@ -522,9 +522,65 @@ namespace BetterCheats::Panels::Movement
 		// already be gone.
 		SDK::ACrCharacterPlayerBase* g_composedCharacter = nullptr;
 
+#ifdef BETTERCHEATS_DEV_LOGS
+		// Dev builds only: Move Speed (with its minimum and maximum) and Max Energy as
+		// the game holds them on a character this plugin has not touched yet, next to
+		// what the plugin last wrote. Reads only. Called before the composed slots are
+		// dropped, so the last written values are still there.
+		void LogNewCharacterValues(SDK::ACrCharacterPlayerBase* character)
+		{
+			auto text = [](char (&buf)[32], const float* value)
+			{
+				if (value)
+					std::snprintf(buf, sizeof(buf), "%.4f", static_cast<double>(*value));
+				else
+					std::snprintf(buf, sizeof(buf), "n/a");
+			};
+			auto written = [](char (&buf)[32], const BetterCheats::ComposedAttribute& composed)
+			{
+				if (composed.IsActive())
+					std::snprintf(buf, sizeof(buf), "%.4f", static_cast<double>(composed.GetWritten()));
+				else
+					std::snprintf(buf, sizeof(buf), "none");
+			};
+
+			SDK::UCrMovementSpeedMultiplierAttributeSet* speed =
+				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_MovementSpeedMultiplierAttributes, character);
+			SDK::UCrEnergyAttributeSet* energy =
+				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_EnergyAttributes, character);
+			SDK::FGameplayAttributeData* cur =
+				BetterCheats::Fields::CrMovementSpeedMultiplierAttributeSet_CurrentMovementSpeedMultiplier.In(speed);
+			SDK::FGameplayAttributeData* min =
+				BetterCheats::Fields::CrMovementSpeedMultiplierAttributeSet_MinMovementSpeedMultiplier.In(speed);
+			SDK::FGameplayAttributeData* max =
+				BetterCheats::Fields::CrMovementSpeedMultiplierAttributeSet_MaxMovementSpeedMultiplier.In(speed);
+			SDK::FGameplayAttributeData* eng = BetterCheats::Fields::CrEnergyAttributeSet_MaxEnergy.In(energy);
+
+			const float curValue = cur ? cur->CurrentValue : 0.0f;
+			const float minValue = min ? min->CurrentValue : 0.0f;
+			const float maxValue = max ? max->CurrentValue : 0.0f;
+			const float engValue = eng ? eng->CurrentValue : 0.0f;
+			char        curText[32], minText[32], maxText[32], engText[32];
+			char        curWrit[32], minWrit[32], maxWrit[32], engWrit[32];
+			text(curText, cur ? &curValue : nullptr);
+			text(minText, min ? &minValue : nullptr);
+			text(maxText, max ? &maxValue : nullptr);
+			text(engText, eng ? &engValue : nullptr);
+			written(curWrit, g_composedAttrs[kAttrMoveSpeed]);
+			written(minWrit, g_composedAttrs[kAttrMoveSpeedMin]);
+			written(maxWrit, g_composedAttrs[kAttrMoveSpeedMax]);
+			written(engWrit, g_composedMaxEnergy);
+			LOG_INFO("[dev] new character: MoveSpeed=%s min=%s max=%s lastWritten=%s/%s/%s; MaxEnergy=%s lastWritten=%s", curText, minText,
+			         maxText, curWrit, minWrit, maxWrit, engText, engWrit);
+		}
+#endif
+
 		void ForgetComposedIfCharacterChanged(SDK::ACrCharacterPlayerBase* character)
 		{
 			if (character == g_composedCharacter) return;
+#ifdef BETTERCHEATS_DEV_LOGS
+			if (character) LogNewCharacterValues(character);
+#endif
 			for (int a = 0; a < kAttrCount; ++a)
 				g_composedAttrs[a].Forget();
 			g_composedMaxEnergy.Forget();
