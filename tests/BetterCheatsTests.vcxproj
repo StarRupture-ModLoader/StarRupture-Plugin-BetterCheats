@@ -51,6 +51,8 @@
     <ClCompile Include="building_ids_test.cpp" />
     <ClCompile Include="cdo_retry_test.cpp" />
     <ClCompile Include="server_protocol_test.cpp" />
+    <ClCompile Include="session_store_test.cpp" />
+    <ClCompile Include="..\modules\common\session_store.cpp" />
     <ClCompile Include="test_main.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

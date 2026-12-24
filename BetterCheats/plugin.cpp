@@ -533,7 +533,7 @@ extern "C"
 			return true;
 		}
 
-		BetterCheats::SessionConfig::Initialize(self);
+		BetterCheats::SessionConfig::Initialize();
 
 		LOG_INFO("Initializing game context and panels...");
 		BetterCheats::GameContext::Initialize(self);

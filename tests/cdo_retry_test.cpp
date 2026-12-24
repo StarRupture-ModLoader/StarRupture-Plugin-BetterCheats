@@ -1,7 +1,7 @@
-// Checks BetterCheats/cdo_retry.h without the game.
+// Checks modules/common/cdo_retry.h without the game.
 //   Built and run by tools\Build.ps1 as part of BetterCheatsTests.vcxproj.
 
-#include "../BetterCheats/cdo_retry.h"
+#include "../modules/common/cdo_retry.h"
 
 #include <cstdio>
 

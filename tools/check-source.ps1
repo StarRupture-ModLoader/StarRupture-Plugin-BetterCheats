@@ -53,7 +53,7 @@ if (-not $wordsFile) {
 }
 
 # json.hpp and json_fwd.hpp are vendored third-party headers.
-$skip = @('README.md', 'UPDATE_NOTES.txt', 'LICENSE', '.gitignore', 'tools/check-source.ps1', 'BetterCheats/json.hpp', 'BetterCheats/json_fwd.hpp')
+$skip = @('README.md', 'UPDATE_NOTES.txt', 'LICENSE', '.gitignore', 'tools/check-source.ps1', 'modules/common/json.hpp', 'modules/common/json_fwd.hpp')
 # Lines that stay, by file and line number, with the reason. Update the numbers when the file changes.
 $allow = @(
     @{ File = 'tests/server_protocol_test.cpp'; Lines = @(89, 90); Why = 'parser inputs: the loader-tag test feeds old tag styles to the parser' }

@@ -50,7 +50,7 @@
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
       <PreprocessorDefinitions>WIN32;_DEBUG;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>$(StarRuptureSDKConfigDir);$(PluginSDKInclude);$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(StarRuptureSDKConfigDir);$(PluginSDKInclude);$(ProjectDir);$(ProjectDir)..\modules\common;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <AdditionalOptions>/FS %(AdditionalOptions)</AdditionalOptions>
       <LanguageStandard>stdcpp20</LanguageStandard>
     </ClCompile>
@@ -72,7 +72,7 @@
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
       <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>$(StarRuptureSDKConfigDir);$(PluginSDKInclude);$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(StarRuptureSDKConfigDir);$(PluginSDKInclude);$(ProjectDir);$(ProjectDir)..\modules\common;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <AdditionalOptions>/FS %(AdditionalOptions)</AdditionalOptions>
       <LanguageStandard>stdcpp20</LanguageStandard>
     </ClCompile>
@@ -125,9 +125,10 @@
     <ClCompile Include="aob_resolver.cpp" />
     <ClCompile Include="cheat_menu.cpp" />
     <ClCompile Include="game_context.cpp" />
-    <ClCompile Include="attribute_compose.cpp" />
+    <ClCompile Include="..\modules\common\attribute_compose.cpp" />
     <ClCompile Include="item_registry.cpp" />
-    <ClCompile Include="keybind_picker.cpp" />
+    <ClCompile Include="..\modules\common\keybind_picker.cpp" />
+    <ClCompile Include="..\modules\common\session_store.cpp" />
     <ClCompile Include="dllmain.cpp" />
     <ClCompile Include="panel_enemies.cpp" />
     <ClCompile Include="enemies.cpp" />
@@ -166,15 +167,15 @@
     <ClInclude Include="map_fields.h" />
     <ClInclude Include="cheat_menu.h" />
     <ClInclude Include="game_context.h" />
-    <ClInclude Include="attribute_compose.h" />
+    <ClInclude Include="..\modules\common\attribute_compose.h" />
     <ClInclude Include="item_registry.h" />
-    <ClInclude Include="ui_widgets.h" />
-    <ClInclude Include="cdo_lookup.h" />
+    <ClInclude Include="..\modules\common\ui_widgets.h" />
+    <ClInclude Include="..\modules\common\cdo_lookup.h" />
     <ClInclude Include="building_ids.h" />
-    <ClInclude Include="cdo_retry.h" />
-    <ClInclude Include="cheat_math.h" />
-    <ClInclude Include="game_thread.h" />
-    <ClInclude Include="keybind_picker.h" />
+    <ClInclude Include="..\modules\common\cdo_retry.h" />
+    <ClInclude Include="..\modules\common\cheat_math.h" />
+    <ClInclude Include="..\modules\common\game_thread.h" />
+    <ClInclude Include="..\modules\common\keybind_picker.h" />
     <ClInclude Include="panel_enemies.h" />
     <ClInclude Include="enemies.h" />
     <ClInclude Include="panel_machines.h" />
@@ -196,16 +197,18 @@
     <ClInclude Include="player_items.h" />
     <ClInclude Include="player_movement.h" />
     <ClInclude Include="player_skills.h" />
-    <ClInclude Include="object_ref.h" />
-    <ClInclude Include="player_lookup.h" />
+    <ClInclude Include="..\modules\common\object_ref.h" />
+    <ClInclude Include="..\modules\common\player_lookup.h" />
     <ClInclude Include="player_tools.h" />
     <ClInclude Include="player_weapons.h" />
     <ClInclude Include="plugin.h" />
     <ClInclude Include="plugin_config.h" />
     <ClInclude Include="plugin_helpers.h" />
     <ClInclude Include="session_config.h" />
-    <ClInclude Include="json.hpp" />
-    <ClInclude Include="json_fwd.hpp" />
+    <ClInclude Include="..\modules\common\json.hpp" />
+    <ClInclude Include="..\modules\common\plugin_log.h" />
+    <ClInclude Include="..\modules\common\session_store.h" />
+    <ClInclude Include="..\modules\common\json_fwd.hpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="BetterCheats.def" />

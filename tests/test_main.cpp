@@ -7,6 +7,7 @@
 int RunBuildingIdsTest();
 int RunCdoRetryTest();
 int RunServerProtocolTest();
+int RunSessionStoreTest();
 
 int main()
 {
@@ -19,6 +20,7 @@ int main()
 		{ "building_ids_test", &RunBuildingIdsTest },
 		{ "cdo_retry_test", &RunCdoRetryTest },
 		{ "server_protocol_test", &RunServerProtocolTest },
+		{ "session_store_test", &RunSessionStoreTest },
 	};
 
 	int failedFiles = 0;

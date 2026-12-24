@@ -1,5 +1,5 @@
 #include "attribute_compose.h"
-#include "session_config.h"
+#include "session_store.h"
 
 #include <algorithm>
 
@@ -69,26 +69,52 @@ namespace BetterCheats
 		m_staleGeneration = 0;
 	}
 
+	namespace
+	{
+		SessionStore* g_store = nullptr;
+
+		// With no store set, the rows behave as if no session were loaded.
+		nlohmann::json StoreGet(const std::string& path, const nlohmann::json& defaultValue)
+		{
+			return g_store ? g_store->Get(path, defaultValue) : defaultValue;
+		}
+
+		void StoreSet(const std::string& path, const nlohmann::json& value)
+		{
+			if (g_store) g_store->Set(path, value);
+		}
+
+		uint32_t StoreGeneration()
+		{
+			return g_store ? g_store->Generation() : 0;
+		}
+	}
+
+	void SetComposeStore(SessionStore* store)
+	{
+		g_store = store;
+	}
+
 	void RestoreIfStale(const std::string& keyPrefix, float& value)
 	{
-		if (!SessionConfig::Get(keyPrefix + ".stored", false)) return;
+		if (!StoreGet(keyPrefix + ".stored", false)) return;
 
-		const float storedWritten = SessionConfig::Get(keyPrefix + ".written", 0.0f);
+		const float storedWritten = StoreGet(keyPrefix + ".written", 0.0f);
 		if (value != storedWritten) return; // not stale -- the game (or nothing) has touched it since
 
-		value = SessionConfig::Get(keyPrefix + ".game", value);
+		value = StoreGet(keyPrefix + ".game", value);
 	}
 
 	void SaveComposeState(const std::string& keyPrefix, float game, float written)
 	{
-		SessionConfig::Set(keyPrefix + ".game", game);
-		SessionConfig::Set(keyPrefix + ".written", written);
-		SessionConfig::Set(keyPrefix + ".stored", true);
+		StoreSet(keyPrefix + ".game", game);
+		StoreSet(keyPrefix + ".written", written);
+		StoreSet(keyPrefix + ".stored", true);
 	}
 
 	void ClearComposeState(const std::string& keyPrefix)
 	{
-		SessionConfig::Set(keyPrefix + ".stored", false);
+		StoreSet(keyPrefix + ".stored", false);
 	}
 
 	ComposeStep ApplyComposedRow(ComposedAttribute& composed, const void* owner, float& value, const std::string& key, bool active,
@@ -101,7 +127,7 @@ namespace BetterCheats
 		{
 			// Generation 0 means no session yet -- the stored pair can't be read,
 			// so leave the check for the first tick after it loads.
-			const uint32_t generation = SessionConfig::Generation();
+			const uint32_t generation = StoreGeneration();
 			if (generation != 0 && composed.NeedsStaleCheck(owner, generation))
 			{
 				RestoreIfStale(key, value);

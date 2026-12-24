@@ -37,7 +37,7 @@ else { $tool = (Get-Command clang-format -ErrorAction SilentlyContinue).Source }
 if (-not $tool) { Write-Host 'format-check: skipped, clang-format not found'; exit 0 }
 
 $source = '\.(c|cc|cpp|h|hpp|inl)$'
-$notOurs = '^(StarRupture SDK|plugin-sdk)/|\.generated\.|^BetterCheats/json(_fwd)?\.hpp$'
+$notOurs = '^(StarRupture SDK|plugin-sdk)/|\.generated\.|^modules/common/json(_fwd)?\.hpp$'
 $tracked = @(git -c core.quotepath=off ls-files)
 $fresh = @(git -c core.quotepath=off ls-files --others --exclude-standard)
 $files = @($tracked + $fresh | Where-Object { $_ -match $source -and $_ -notmatch $notOurs -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Sort-Object -Unique)

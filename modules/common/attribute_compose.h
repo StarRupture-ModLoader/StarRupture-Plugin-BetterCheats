@@ -101,11 +101,18 @@ namespace BetterCheats
 	// thread every other entry point assumes; if GetLocalCharacter() throws
 	// there, Release() never runs and FreeLibrary proceeds anyway, leaving the
 	// old DLL instance's last write sitting in `value` for the new instance to
-	// mistake for a live game aggregate. These persist {game, written} to SessionConfig, keyed
+	// mistake for a live game aggregate. These persist {game, written} to the compose store, keyed
 	// by a caller-chosen path (e.g. "playerWeapons.compose.damage") -- one slot per
 	// composed row, not per weapon/character, since the thing being restored is a
 	// value on a shared instance (the attribute set, or a weapon type's data
 	// asset), not session-specific state.
+
+	class SessionStore;
+
+	// The store the three functions below and ApplyComposedRow persist to. Set
+	// once at startup, before the first tick; null (the default) behaves like an
+	// unloaded session. The store must outlive every call.
+	void SetComposeStore(SessionStore* store);
 
 	// Call once per row, only when the row was inactive going into this tick
 	// (right before ComposedAttribute::Apply() would treat `value` as ground
@@ -132,7 +139,7 @@ namespace BetterCheats
 	// `baseValue` goes straight to Apply: a GAS row passes &attr.BaseValue,
 	// everything else leaves it nullptr. Kept as free functions rather than
 	// methods on ComposedAttribute itself, since RestoreIfStale/SaveComposeState/
-	// ClearComposeState are free functions with their own SessionConfig
+	// ClearComposeState are free functions with their own store
 	// concerns that ComposedAttribute doesn't otherwise know about.
 	struct ComposeStep
 	{

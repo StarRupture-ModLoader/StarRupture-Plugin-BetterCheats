@@ -12,8 +12,8 @@ INPUT                  = README.md \
 FILE_PATTERNS          = *.h *.cpp
 RECURSIVE              = YES
 EXCLUDE                = "StarRupture SDK" \
-                         BetterCheats/json.hpp \
-                         BetterCheats/json_fwd.hpp \
+                         modules/common/json.hpp \
+                         modules/common/json_fwd.hpp \
                          tests \
                          build \
                          docs \
