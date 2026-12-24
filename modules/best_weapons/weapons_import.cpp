@@ -48,7 +48,8 @@ namespace BetterCheats::WeaponsImport
 		std::string WeaponSections(const std::string& text)
 		{
 			return ImportFiles::SectionsOfGroup(
-				text, [](const std::string& group) { return group.compare(0, std::char_traits<char>::length(kPresetsGroup), kPresetsGroup) == 0; });
+				text, [](const std::string& group)
+				{ return group.compare(0, std::char_traits<char>::length(kPresetsGroup), kPresetsGroup) == 0; });
 		}
 	}
 
@@ -76,8 +77,8 @@ namespace BetterCheats::WeaponsImport
 		const nlohmann::json parsed = nlohmann::json::parse(text, nullptr, false);
 		if (text.empty() || parsed.is_discarded() || !parsed.is_object())
 		{
-			Say(log, "Weapons: the saved settings of session '" + session +
-			             "' in the older plugin's folder could not be read; starting empty.");
+			Say(log,
+			    "Weapons: the saved settings of session '" + session + "' in the older plugin's folder could not be read; starting empty.");
 			own.Set(kSessionMarker, true);
 			return Result::Damaged;
 		}

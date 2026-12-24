@@ -184,8 +184,8 @@ namespace
 
 		// A key with a dot, slash or tilde would land elsewhere: skipped, at any depth, the rest still moves.
 		{
-			const fs::path base      = root / "s_oddkeys";
-			const fs::path legacyDir = base / "Older";
+			const fs::path    base      = root / "s_oddkeys";
+			const fs::path    legacyDir = base / "Older";
 			const std::string content =
 				R"({"format":1,"playerWeapons":{"a.b":1,"c/d":2,"e~f":3,"w":{"x.y":{"damage":{"value":9.0}},"ok":{"damage":{"value":4.0}}},"fine":5}})";
 			WriteBytes(legacyDir / "Save1.json", content);
@@ -285,10 +285,10 @@ namespace
 	}
 
 	const char* kLegacyPresets = "[Self:Tank]\r\nmaxHealth=500.000000\r\n"
-	                             "[Weapon.pistol:Hot]\r\ndamage=3.000000\r\nfireRate=1.500000\r\n"
-	                             "[Weapons:Other]\r\ndamage=9.000000\r\n"
-	                             "[Weapon.rifle:Slow]\r\ndamage=0.500000\r\n"
-	                             "[Movement:Fast]\r\nwalk=2.000000\r\n";
+								 "[Weapon.pistol:Hot]\r\ndamage=3.000000\r\nfireRate=1.500000\r\n"
+								 "[Weapons:Other]\r\ndamage=9.000000\r\n"
+								 "[Weapon.rifle:Slow]\r\ndamage=0.500000\r\n"
+								 "[Movement:Fast]\r\nwalk=2.000000\r\n";
 
 	int Count(const PluginPresets::Store& store, const char* group)
 	{
