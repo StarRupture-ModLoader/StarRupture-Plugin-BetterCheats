@@ -6,6 +6,7 @@
 #include "plugin_log.h"
 #include "plugin_presets.h"
 #include "module_host.h"
+#include "movement_import.h"
 #include "session_store.h"
 #include "keybind_picker.h"
 #include "ui_widgets.h"
@@ -19,6 +20,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <mutex>
 #include <string>
 
@@ -47,13 +49,42 @@ namespace BetterCheats::Panels::Movement
 		// reload can end it between two reads.
 		std::atomic<ModuleHost*> g_host{ nullptr };
 
-		// Stands in for the host's store while there is no host: never initialised,
-		// so it holds nothing and writes nothing.
+		void LogStoreLine(SessionStore::LogLevel level, const char* message)
+		{
+			switch (level)
+			{
+				case SessionStore::LogLevel::Debug: LOG_DEBUG("%s", message); break;
+				case SessionStore::LogLevel::Info: LOG_INFO("%s", message); break;
+				case SessionStore::LogLevel::Warn: LOG_WARN("%s", message); break;
+			}
+		}
+
+		// Movement's own values and saved presets: <Plugins>\BestMovement\<session>.json and
+		// <Plugins>\config\BestMovement-Presets.ini. Before Init the store holds nothing and writes nothing.
+		SessionStore         g_store{ "BestMovement" };
+		PluginPresets::Store g_presets([](const char* msg) { LOG_WARN("%s", msg); });
+
 		SessionStore& Session()
 		{
-			static SessionStore inert{ "" };
-			ModuleHost*         host = g_host.load();
-			return host ? host->Session() : inert;
+			return g_store;
+		}
+
+		void LogImport(const std::string& line)
+		{
+			LOG_INFO("%s", line.c_str());
+		}
+
+		// Game thread. Follows the host to the session it has loaded: the first time a named
+		// session is seen, what the host's files hold for it is copied across once.
+		void SyncSession(ModuleHost& host)
+		{
+			if (!host.SessionLoaded()) return;
+
+			const std::string name = host.SessionName();
+			if (g_store.IsLoaded() && g_store.GetSessionName() == name) return;
+
+			g_store.Reload(name);
+			if (!name.empty()) MovementImport::ImportSession(host.Legacy().sessionDir, g_store, &LogImport);
 		}
 
 		constexpr float kDefaultFlySpeedMultiplier = 3.0f;
@@ -547,7 +578,7 @@ namespace BetterCheats::Panels::Movement
 			const bool                      active = IsAttrActive(attrIndex);
 			const BetterCheats::ComposeStep step   = BetterCheats::ApplyComposedRow(
 				g_composedAttrs[attrIndex], set, attr.CurrentValue, AttrComposeKey(attrIndex), active, SafeAttrValue(attrIndex),
-				kAttrModes[attrIndex], kAttrs[attrIndex].minValue, kAttrs[attrIndex].maxValue, &attr.BaseValue);
+				kAttrModes[attrIndex], kAttrs[attrIndex].minValue, kAttrs[attrIndex].maxValue, &attr.BaseValue, &Session());
 			const float gameBefore = step.game;
 			const float expected   = step.expected;
 			// "Buffed" (base + LEMs/buffs, ours excluded): GetGame() reflects what
@@ -923,7 +954,7 @@ namespace BetterCheats::Panels::Movement
 				const bool                      active = IsRawActive(kRawMaxEnergy);
 				const BetterCheats::ComposeStep step   = BetterCheats::ApplyComposedRow(
 					g_composedMaxEnergy, energy, maxEnergy->CurrentValue, kMaxEnergyKey, active, SafeMultiplier(kRawMaxEnergy),
-					BetterCheats::ComposedAttribute::Mode::Multiply, kMaxEnergyFloor, kMaxEnergyCeiling, &maxEnergy->BaseValue);
+					BetterCheats::ComposedAttribute::Mode::Multiply, kMaxEnergyFloor, kMaxEnergyCeiling, &maxEnergy->BaseValue, &Session());
 				const float gameBefore = step.game;
 				const float expected   = step.expected;
 				const float buffed     = active ? g_composedMaxEnergy.GetGame() : gameBefore;
@@ -992,7 +1023,7 @@ namespace BetterCheats::Panels::Movement
 				if (SDK::FGameplayAttributeData* maxEnergy = BetterCheats::Fields::CrEnergyAttributeSet_MaxEnergy.In(energy))
 				{
 					g_composedMaxEnergy.Release(energy, maxEnergy->CurrentValue);
-					BetterCheats::ClearComposeState(kMaxEnergyKey);
+					BetterCheats::ClearComposeState(kMaxEnergyKey, &Session());
 				}
 			}
 			else if (raw == kRawRegenDelay)
@@ -1572,7 +1603,11 @@ namespace BetterCheats::Panels::Movement
 			}
 
 			void Init(ModuleHost& host) override;
-			void OnDisabled() override { ReleaseValues(true); }
+			void OnDisabled() override
+			{
+				ReleaseValues(true);
+				g_store.Commit(true);
+			}
 			void Tick(float deltaSeconds) override;
 			void ApplySaved() override;
 			void ForgetWorld() override;
@@ -1598,6 +1633,19 @@ namespace BetterCheats::Panels::Movement
 	void MovementModule::Init(ModuleHost& host)
 	{
 		g_host.store(&host);
+
+		g_store.SetLogger(&LogStoreLine);
+		g_store.Initialize();
+		{
+			const std::filesystem::path ownDir(g_store.GetDirectory());
+
+			MovementImport::GlobalPaths paths;
+			paths.markerFile    = (ownDir / "imported.json").string();
+			paths.legacyPresets = host.Legacy().presetsFile;
+			paths.ownPresets    = (ownDir.parent_path() / "config" / "BestMovement-Presets.ini").string();
+			MovementImport::ImportPresets(paths, &LogImport);
+			g_presets.LoadFile(paths.ownPresets.c_str());
+		}
 
 		// Seed before the panel or the tick is registered. Left to the lazy callers, Tick
 		// and RenderImGui can race the once-check and one of them reads zeroed values.
@@ -1642,15 +1690,18 @@ namespace BetterCheats::Panels::Movement
 			g_composedMaxEnergy.Forget();
 			ForgetAltered();
 			g_noClipWanted.store(false);
+			g_store.Shutdown();
 			return;
 		}
 
 		ReleaseValues(false);
 		ForgetWish();
+		g_store.Shutdown();
 	}
 
 	void MovementModule::ForgetWorld()
 	{
+		g_store.StartUnsaved();
 		for (int a = 0; a < kAttrCount; ++a)
 			g_composedAttrs[a].Forget();
 		g_composedMaxEnergy.Forget();
@@ -1679,7 +1730,7 @@ namespace BetterCheats::Panels::Movement
 					for (const MoveBinding& b : kMoveBindings)
 					{
 						if (SDK::FGameplayAttributeData* attr = b.member->In(set)) g_composedAttrs[b.attr].Release(set, attr->CurrentValue);
-						BetterCheats::ClearComposeState(AttrComposeKey(b.attr));
+						BetterCheats::ClearComposeState(AttrComposeKey(b.attr), &Session());
 					}
 
 				if (SDK::UCrMovementSpeedMultiplierAttributeSet* set = BetterCheats::Fields::ValueOr(
@@ -1687,7 +1738,7 @@ namespace BetterCheats::Panels::Movement
 					for (const SpeedBinding& b : kSpeedBindings)
 					{
 						if (SDK::FGameplayAttributeData* attr = b.member->In(set)) g_composedAttrs[b.attr].Release(set, attr->CurrentValue);
-						BetterCheats::ClearComposeState(AttrComposeKey(b.attr));
+						BetterCheats::ClearComposeState(AttrComposeKey(b.attr), &Session());
 					}
 
 				if (SDK::UCrGemAttributeSet* set =
@@ -1695,7 +1746,7 @@ namespace BetterCheats::Panels::Movement
 					for (const GemBinding& b : kGemBindings)
 					{
 						if (SDK::FGameplayAttributeData* attr = b.member->In(set)) g_composedAttrs[b.attr].Release(set, attr->CurrentValue);
-						BetterCheats::ClearComposeState(AttrComposeKey(b.attr));
+						BetterCheats::ClearComposeState(AttrComposeKey(b.attr), &Session());
 					}
 
 				SDK::UCrEnergyAttributeSet* energy =
@@ -1703,7 +1754,7 @@ namespace BetterCheats::Panels::Movement
 				if (SDK::FGameplayAttributeData* maxEnergy = BetterCheats::Fields::CrEnergyAttributeSet_MaxEnergy.In(energy))
 				{
 					g_composedMaxEnergy.Release(energy, maxEnergy->CurrentValue);
-					BetterCheats::ClearComposeState(kMaxEnergyKey);
+					BetterCheats::ClearComposeState(kMaxEnergyKey, &Session());
 				}
 			}
 			else
@@ -1739,6 +1790,9 @@ namespace BetterCheats::Panels::Movement
 		ModuleHost* host = g_host.load();
 		if (!host) return;
 		ModuleServerLink* link = host->ServerLink();
+
+		SyncSession(*host);
+		g_store.Commit();
 
 		EnsureAttrDefaults();
 		EnsureRawDefaults();
@@ -1819,6 +1873,7 @@ namespace BetterCheats::Panels::Movement
 
 	void MovementModule::ApplySaved()
 	{
+		if (ModuleHost* host = g_host.load()) SyncSession(*host);
 		if (!Session().IsLoaded()) return;
 
 		float speed = Session().Get("playerMovement.flySpeedMultiplier", kDefaultFlySpeedMultiplier);
@@ -2060,8 +2115,8 @@ namespace BetterCheats::Panels::Movement
 		else
 		{
 			PluginPresets::Field fields[kMovementFieldCount];
-			PluginPresets::RenderSavedRow(imgui, host->Presets(), "movement_saved_presets", kMovementPresetGroup, fields,
-			                              kMovementFieldCount, &GetLiveMovementFields, &ApplyMovementFields, &IsBuiltinMovementName,
+			PluginPresets::RenderSavedRow(imgui, g_presets, "movement_saved_presets", kMovementPresetGroup, fields, kMovementFieldCount,
+			                              &GetLiveMovementFields, &ApplyMovementFields, &IsBuiltinMovementName,
 			                              &ComputeMovementSuggestedBase, s_movementPresetRow);
 		}
 

@@ -56,19 +56,21 @@ namespace
 		std::string key      = "F9";
 		FakeLink*   link     = nullptr;
 
-		SessionStore         session{ "FakeHost" };
-		PluginPresets::Store presets;
+		bool         sessionLoaded = true;
+		std::string  sessionName   = "Save";
+		ModuleLegacy legacy;
 
-		IPluginSelf*          Self() override { return nullptr; }
-		bool                  MayAct() override { return mayAct; }
-		bool                  FeatureUsable(const PluginMapFeature&) override { return true; }
-		bool                  IsMenuOpen() override { return menuOpen; }
-		const char*           NoClipKey() override { return key.c_str(); }
-		void                  SetNoClipKey(const char* combo) override { key = combo; }
-		const char*           DefaultNoClipKey() override { return "F9"; }
-		SessionStore&         Session() override { return session; }
-		PluginPresets::Store& Presets() override { return presets; }
-		ModuleServerLink*     ServerLink() override { return link; }
+		IPluginSelf*      Self() override { return nullptr; }
+		bool              MayAct() override { return mayAct; }
+		bool              FeatureUsable(const PluginMapFeature&) override { return true; }
+		bool              IsMenuOpen() override { return menuOpen; }
+		const char*       NoClipKey() override { return key.c_str(); }
+		void              SetNoClipKey(const char* combo) override { key = combo; }
+		const char*       DefaultNoClipKey() override { return "F9"; }
+		bool              SessionLoaded() override { return sessionLoaded; }
+		std::string       SessionName() override { return sessionName; }
+		ModuleLegacy      Legacy() override { return legacy; }
+		ModuleServerLink* ServerLink() override { return link; }
 	};
 
 	// Acts like Movement: no host before Init and none after Shutdown, nothing done while the host

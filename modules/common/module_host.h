@@ -1,8 +1,6 @@
 #pragma once
 
 #include "plugin_interface.h"
-#include "plugin_presets.h"
-#include "session_store.h"
 
 #include <cstdint>
 #include <optional>
@@ -50,6 +48,18 @@ namespace BetterCheats
 		virtual void ForgetFlight() = 0;
 	};
 
+	// Where the host keeps the values a module used to share with it. A module that
+	// owns its own stores reads them once, to move what it finds there across; it
+	// never writes to these places.
+	struct ModuleLegacy
+	{
+		// The folder holding the host's <session>.json files.
+		std::string sessionDir;
+
+		// The host's saved presets file (an INI file).
+		std::string presetsFile;
+	};
+
 	// Everything a feature module may ask of the plugin that hosts it. The host
 	// implements it once; a module includes no other header of the host.
 	class ModuleHost
@@ -72,9 +82,13 @@ namespace BetterCheats
 		virtual void        SetNoClipKey(const char* combo) = 0;
 		virtual const char* DefaultNoClipKey()              = 0;
 
-		// Where the module keeps its per-session values and its saved presets.
-		virtual SessionStore&         Session() = 0;
-		virtual PluginPresets::Store& Presets() = 0;
+		// Game thread. Whether the host has loaded the values of the running session,
+		// and that session's name (empty for one that is not saved).
+		virtual bool        SessionLoaded() = 0;
+		virtual std::string SessionName()   = 0;
+
+		// Where the host kept this module's values before the module kept its own.
+		virtual ModuleLegacy Legacy() = 0;
 
 		// Null when the host has no server link.
 		virtual ModuleServerLink* ServerLink() = 0;

@@ -149,6 +149,7 @@
     <ClCompile Include="player_building.cpp" />
     <ClCompile Include="player_inventory.cpp" />
     <ClCompile Include="player_items.cpp" />
+    <ClCompile Include="..\modules\best_movement\movement_import.cpp" />
     <ClCompile Include="..\modules\best_movement\player_movement.cpp" />
     <ClCompile Include="player_skills.cpp" />
     <ClCompile Include="player_tools.cpp" />
@@ -185,6 +186,7 @@
     <ClInclude Include="..\modules\common\map_field_macros.h" />
     <ClInclude Include="..\modules\common\player_fields.h" />
     <ClInclude Include="..\modules\best_movement\movement_fields.h" />
+    <ClInclude Include="..\modules\best_movement\movement_import.h" />
     <ClInclude Include="panel_enemies.h" />
     <ClInclude Include="enemies.h" />
     <ClInclude Include="panel_machines.h" />

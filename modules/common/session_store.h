@@ -44,6 +44,10 @@ namespace BetterCheats
 		void Initialize();
 		void Initialize(const std::string& baseDir);
 
+		// The file name a session is kept under (sanitized, with ".json"), so a caller
+		// that reads another store's folder finds the same file this class would write.
+		static std::string FileNameFor(const std::string& sessionName);
+
 		// Where the folder is; empty before Initialize().
 		std::string GetDirectory() const;
 

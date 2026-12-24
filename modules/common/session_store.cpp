@@ -115,9 +115,14 @@ namespace BetterCheats
 		return m_configDir;
 	}
 
+	std::string SessionStore::FileNameFor(const std::string& sessionName)
+	{
+		return SanitizeFileName(sessionName) + ".json";
+	}
+
 	std::string SessionStore::GetConfigPathLocked() const
 	{
-		return m_configDir + "\\" + SanitizeFileName(m_sessionName) + ".json";
+		return m_configDir + "\\" + FileNameFor(m_sessionName);
 	}
 
 	void SessionStore::Shutdown()

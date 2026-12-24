@@ -7,6 +7,8 @@
 #include "server_link.h"
 #include "session_config.h"
 
+#include <filesystem>
+
 namespace BetterCheats
 {
 	namespace
@@ -58,8 +60,19 @@ namespace BetterCheats
 			void        SetNoClipKey(const char* combo) override { BetterCheatsConfig::Config::SetNoClipKey(combo); }
 			const char* DefaultNoClipKey() override { return BetterCheatsConfig::kDefaultNoClipKey; }
 
-			SessionStore&         Session() override { return SessionConfig::Store(); }
-			PluginPresets::Store& Presets() override { return g_presets; }
+			bool        SessionLoaded() override { return SessionConfig::IsLoaded(); }
+			std::string SessionName() override { return SessionConfig::GetSessionName(); }
+
+			// The session folder is <Plugins>\BetterCheats; the presets file sits in <Plugins>\config.
+			ModuleLegacy Legacy() override
+			{
+				ModuleLegacy legacy;
+				legacy.sessionDir = SessionConfig::Store().GetDirectory();
+				if (!legacy.sessionDir.empty())
+					legacy.presetsFile =
+						(std::filesystem::path(legacy.sessionDir).parent_path() / "config" / "BetterCheats-Presets.ini").string();
+				return legacy;
+			}
 
 			ModuleServerLink* ServerLink() override { return &m_link; }
 
