@@ -129,6 +129,7 @@
     <ClCompile Include="item_registry.cpp" />
     <ClCompile Include="..\modules\common\keybind_picker.cpp" />
     <ClCompile Include="..\modules\common\game_world.cpp" />
+    <ClCompile Include="module_host_bc.cpp" />
     <ClCompile Include="..\modules\common\session_store.cpp" />
     <ClCompile Include="dllmain.cpp" />
     <ClCompile Include="panel_enemies.cpp" />
@@ -180,6 +181,7 @@
     <ClInclude Include="..\modules\common\game_world.h" />
     <ClInclude Include="..\modules\common\module.h" />
     <ClInclude Include="..\modules\common\module_host.h" />
+    <ClInclude Include="module_host_bc.h" />
     <ClInclude Include="..\modules\common\map_field_macros.h" />
     <ClInclude Include="..\modules\common\player_fields.h" />
     <ClInclude Include="..\modules\best_movement\movement_fields.h" />

@@ -82,6 +82,27 @@
     <ClInclude Include="game_context.h">
       <Filter>Plugin Core\Helpers</Filter>
     </ClInclude>
+    <ClInclude Include="..\modules\common\game_world.h">
+      <Filter>Plugin Core\Helpers</Filter>
+    </ClInclude>
+    <ClInclude Include="..\modules\common\map_field_macros.h">
+      <Filter>Plugin Core\Helpers</Filter>
+    </ClInclude>
+    <ClInclude Include="..\modules\common\player_fields.h">
+      <Filter>Plugin Core\Helpers</Filter>
+    </ClInclude>
+    <ClInclude Include="..\modules\best_movement\movement_fields.h">
+      <Filter>Plugin Core\Helpers</Filter>
+    </ClInclude>
+    <ClInclude Include="..\modules\common\module.h">
+      <Filter>Plugin Core\Helpers</Filter>
+    </ClInclude>
+    <ClInclude Include="..\modules\common\module_host.h">
+      <Filter>Plugin Core\Helpers</Filter>
+    </ClInclude>
+    <ClInclude Include="module_host_bc.h">
+      <Filter>Plugin Core\Helpers</Filter>
+    </ClInclude>
     <ClInclude Include="session_config.h">
       <Filter>Plugin Core\Helpers</Filter>
     </ClInclude>
@@ -259,6 +280,12 @@
 
     <!-- Plugin Core\Helpers -->
     <ClCompile Include="game_context.cpp">
+      <Filter>Plugin Core\Helpers</Filter>
+    </ClCompile>
+    <ClCompile Include="..\modules\common\game_world.cpp">
+      <Filter>Plugin Core\Helpers</Filter>
+    </ClCompile>
+    <ClCompile Include="module_host_bc.cpp">
       <Filter>Plugin Core\Helpers</Filter>
     </ClCompile>
     <ClCompile Include="session_config.cpp">

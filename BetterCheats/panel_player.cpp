@@ -39,7 +39,7 @@ namespace BetterCheats::Panels
 
 	void RenderPlayer_Movement(IModLoaderImGui* imgui)
 	{
-		Features::Section(imgui, Features::Movement, [&](bool greyed) { Movement::RenderImGui(imgui, greyed); });
+		Features::Section(imgui, Features::Movement, [&](bool greyed) { Movement::Instance().Render(imgui, greyed); });
 	}
 
 	void RenderPlayer_Teleport(IModLoaderImGui* imgui)

@@ -1,20 +1,19 @@
 #include "player_movement.h"
-#include "server_link.h"
-#include "map_fields.h"
-#include "plugin_helpers.h"
-#include "plugin_config.h"
-#include "cheat_menu.h"
+#include "Chimera_classes.hpp"
+#include "movement_fields.h"
+#include "map_field_macros.h"
+#include "player_fields.h"
+#include "plugin_log.h"
+#include "plugin_presets.h"
+#include "module_host.h"
+#include "session_store.h"
 #include "keybind_picker.h"
-#include "game_context.h"
-#include "session_config.h"
 #include "ui_widgets.h"
 #include "attribute_compose.h"
 #include "cheat_math.h"
 #include "player_lookup.h"
 #include "game_thread.h"
 #include "object_ref.h"
-
-#include "Chimera_classes.hpp"
 
 #include <atomic>
 #include <cmath>
@@ -43,6 +42,20 @@ namespace BetterCheats::Panels::Movement
 {
 	namespace
 	{
+		// The host the module was given in Init, null before and after. Keybind
+		// callbacks and the render thread read it into a local first, because a
+		// reload can end it between two reads.
+		std::atomic<ModuleHost*> g_host{ nullptr };
+
+		// Stands in for the host's store while there is no host: never initialised,
+		// so it holds nothing and writes nothing.
+		SessionStore& Session()
+		{
+			static SessionStore inert{ "" };
+			ModuleHost*         host = g_host.load();
+			return host ? host->Session() : inert;
+		}
+
 		constexpr float kDefaultFlySpeedMultiplier = 3.0f;
 		constexpr float kMinFlySpeedMultiplier     = 1.0f;
 		constexpr float kMaxFlySpeedMultiplier     = 25.0f;
@@ -199,7 +212,8 @@ namespace BetterCheats::Panels::Movement
 			// where the player stopped steering.
 			move->BrakingDecelerationFlying = maxSpeed * 4.0f;
 
-			if (CheatMenu::IsOpen() || !IsGameForeground()) return;
+			ModuleHost* host = g_host.load();
+			if ((host && host->IsMenuOpen()) || !IsGameForeground()) return;
 
 			float vertical = 0.0f;
 			if (IsKeyHeld(VK_SPACE)) vertical += 1.0f;
@@ -252,15 +266,19 @@ namespace BetterCheats::Panels::Movement
 		// runs movement. Turning it off always works.
 		void SetNoClipWanted(bool wanted)
 		{
-			if (!wanted || ServerLink::RouteOf(ServerLink::Op::Move) != ServerLink::Route::Checking) g_noClipWanted.store(wanted);
+			ModuleHost*       host = g_host.load();
+			ModuleServerLink* link = host ? host->ServerLink() : nullptr;
+			if (!wanted || !(link && link->Checking())) g_noClipWanted.store(wanted);
 		}
 
 		void OnNoClipKeyPressed(EModKey /*key*/, EModKeyEvent /*event*/)
 		{
-			if (!GameContext::IsInChimeraMain() || !GameContext::AreCheatsAllowed() || !Features::Usable(Features::Movement)) return;
+			ModuleHost* host = g_host.load();
+			if (!host || !host->MayAct() || !host->FeatureUsable(Features::Movement)) return;
 
-			if (const auto server = ServerLink::ServerMovement())
-				ServerLink::Queue(ServerLink::Op::Move, ServerProtocol::FlyFields(!server->fly));
+			ModuleServerLink* link = host->ServerLink();
+			if (const auto server = link ? link->Flight() : std::nullopt)
+				link->RequestFly(!server->fly);
 			else
 				SetNoClipWanted(!g_noClipWanted.load());
 		}
@@ -271,7 +289,9 @@ namespace BetterCheats::Panels::Movement
 		// rebound from the loader's own config UI in the meantime.
 		void ApplyNoClipKey(const char* combo)
 		{
-			IPluginSelf* self = GetSelf();
+			ModuleHost* host = g_host.load();
+			if (!host) return;
+			IPluginSelf* self = host->Self();
 			if (!self || !self->hooks || !self->hooks->Input || !combo || !*combo) return;
 
 			char previous[64];
@@ -286,7 +306,7 @@ namespace BetterCheats::Panels::Movement
 			if (previous[0]) self->hooks->Input->UnregisterKeybindByName(previous, EModKeyEvent::Pressed, &OnNoClipKeyPressed);
 
 			self->hooks->Input->RegisterKeybindByName(combo, EModKeyEvent::Pressed, &OnNoClipKeyPressed);
-			BetterCheatsConfig::Config::SetNoClipKey(combo);
+			host->SetNoClipKey(combo);
 
 			LOG_INFO("Movement: no-clip keybind is now %s.", combo);
 		}
@@ -808,8 +828,8 @@ namespace BetterCheats::Panels::Movement
 			g_rawBaselineReady.store(true);
 
 			for (int r = 0; r < kRawCount; ++r)
-				SessionConfig::Set(RawBaselineKey(kRaws[r].key), g_rawBaseline[r].load());
-			SessionConfig::Set("playerMovement.baselineCaptured", true);
+				Session().Set(RawBaselineKey(kRaws[r].key), g_rawBaseline[r].load());
+			Session().Set("playerMovement.baselineCaptured", true);
 
 			LOG_INFO("Movement: captured stock baseline for %d raw fields.", kRawCount);
 		}
@@ -1080,12 +1100,12 @@ namespace BetterCheats::Panels::Movement
 			for (int a = 0; a < kAttrCount; ++a)
 			{
 				g_attrValues[a].store(kAttrs[a].defaultValue);
-				SessionConfig::Set(AttrConfigKey(kAttrs[a].key), kAttrs[a].defaultValue);
+				Session().Set(AttrConfigKey(kAttrs[a].key), kAttrs[a].defaultValue);
 			}
 			for (int r = 0; r < kRawCount; ++r)
 			{
 				g_rawValues[r].store(1.0f);
-				SessionConfig::Set(RawConfigKey(kRaws[r].key), 1.0f);
+				Session().Set(RawConfigKey(kRaws[r].key), 1.0f);
 				g_rawRestoreWanted[r].store(true); // put the stock value back, not just stop writing
 			}
 		}
@@ -1110,7 +1130,7 @@ namespace BetterCheats::Panels::Movement
 				if (v < kRaws[r].minValue) v = kRaws[r].minValue;
 				if (v > kRaws[r].maxValue) v = kRaws[r].maxValue;
 				g_rawValues[r].store(v);
-				SessionConfig::Set(RawConfigKey(kRaws[r].key), v);
+				Session().Set(RawConfigKey(kRaws[r].key), v);
 				// Back at 1.0 the row stops writing, which would leave our last value
 				// in the field -- put the stock value back, as the row's own reset does.
 				if (!BetterCheats::DiffersFromDefault(v, 1.0f)) g_rawRestoreWanted[r].store(true);
@@ -1131,13 +1151,13 @@ namespace BetterCheats::Panels::Movement
 			{
 				if (v.attr < 0) break;
 				g_attrValues[v.attr].store(v.value);
-				SessionConfig::Set(AttrConfigKey(kAttrs[v.attr].key), v.value);
+				Session().Set(AttrConfigKey(kAttrs[v.attr].key), v.value);
 			}
 			for (const PresetRaw& r : preset.raws)
 			{
 				if (r.raw < 0) break;
 				g_rawValues[r.raw].store(r.value);
-				SessionConfig::Set(RawConfigKey(kRaws[r.raw].key), r.value);
+				Session().Set(RawConfigKey(kRaws[r.raw].key), r.value);
 			}
 			LOG_INFO("Movement: applied preset '%s'.", preset.label);
 		}
@@ -1180,12 +1200,12 @@ namespace BetterCheats::Panels::Movement
 			for (int a = 0; a < kAttrCount && a < count; ++a)
 			{
 				g_attrValues[a].store(fields[a].value);
-				SessionConfig::Set(AttrConfigKey(kAttrs[a].key), fields[a].value);
+				Session().Set(AttrConfigKey(kAttrs[a].key), fields[a].value);
 			}
 			for (int r = 0; r < kRawCount && (kAttrCount + r) < count; ++r)
 			{
 				g_rawValues[r].store(fields[kAttrCount + r].value);
-				SessionConfig::Set(RawConfigKey(kRaws[r].key), fields[kAttrCount + r].value);
+				Session().Set(RawConfigKey(kRaws[r].key), fields[kAttrCount + r].value);
 			}
 			LOG_INFO("Movement: applied a saved preset.");
 		}
@@ -1290,7 +1310,7 @@ namespace BetterCheats::Panels::Movement
 			if (BetterCheats::UI::BuildRow(imgui, spec).changed)
 			{
 				g_attrValues[attr].store(value);
-				SessionConfig::Set(AttrConfigKey(def.key), value);
+				Session().Set(AttrConfigKey(def.key), value);
 				CascadeAttr(attr, value);
 			}
 
@@ -1353,7 +1373,7 @@ namespace BetterCheats::Panels::Movement
 			if (result.changed)
 			{
 				g_rawValues[raw].store(value);
-				SessionConfig::Set(RawConfigKey(def.key), value);
+				Session().Set(RawConfigKey(def.key), value);
 				if (result.resetClicked) g_rawRestoreWanted[raw].store(true);
 			}
 
@@ -1539,19 +1559,57 @@ namespace BetterCheats::Panels::Movement
 
 	}
 
-	void Initialize()
+	namespace
 	{
+		class MovementModule final : public Module
+		{
+		public:
+			const char* Name() const override { return "Movement"; }
+
+			bool ResolveRows(IPluginHookScanner* scanner, IPluginSelf* self) override
+			{
+				return BetterCheats::Fields::ResolveMovement(self, scanner);
+			}
+
+			void Init(ModuleHost& host) override;
+			void OnDisabled() override { ReleaseValues(true); }
+			void Tick(float deltaSeconds) override;
+			void ApplySaved() override;
+			void ForgetWorld() override;
+			void ForgetWish() override { g_noClipWanted.store(false); }
+			void Render(IModLoaderImGui* imgui, bool greyed) override;
+			void Shutdown() override;
+
+		private:
+			// Puts back what no-clip and the attribute overrides changed, without
+			// unregistering anything. Shutdown ends with it (restoreRaw false);
+			// OnDisabled calls it with restoreRaw true, which also writes the stock
+			// values back into the raw component and actor fields.
+			void ReleaseValues(bool restoreRaw);
+		};
+	}
+
+	Module& Instance()
+	{
+		static MovementModule module;
+		return module;
+	}
+
+	void MovementModule::Init(ModuleHost& host)
+	{
+		g_host.store(&host);
+
 		// Seed before the panel or the tick is registered. Left to the lazy callers, Tick
 		// and RenderImGui can race the once-check and one of them reads zeroed values.
 		EnsureAttrDefaults();
 		EnsureRawDefaults();
 
-		IPluginSelf* self = GetSelf();
+		IPluginSelf* self = host.Self();
 		if (!self || !self->hooks || !self->hooks->Input) return;
 
 		{
 			std::lock_guard<std::mutex> lock(g_keyMutex);
-			snprintf(g_noClipKey, sizeof(g_noClipKey), "%s", BetterCheatsConfig::Config::GetNoClipKey());
+			snprintf(g_noClipKey, sizeof(g_noClipKey), "%s", host.NoClipKey());
 		}
 
 		char combo[64];
@@ -1560,9 +1618,10 @@ namespace BetterCheats::Panels::Movement
 		self->hooks->Input->RegisterKeybindByName(combo, EModKeyEvent::Pressed, &OnNoClipKeyPressed);
 	}
 
-	void Shutdown()
+	void MovementModule::Shutdown()
 	{
-		IPluginSelf* self = GetSelf();
+		ModuleHost*  host = g_host.exchange(nullptr);
+		IPluginSelf* self = host ? host->Self() : nullptr;
 		if (self && self->hooks && self->hooks->Input)
 		{
 			char combo[64];
@@ -1574,7 +1633,7 @@ namespace BetterCheats::Panels::Movement
 		// The loader's own RELOAD button runs PluginShutdown from its D3D Present
 		// hook, not the game thread Tick() recorded -- GetLocalCharacter() and
 		// every UObject touch below intermittently crash there (see player_lookup.h).
-		// Forget instead of Release: SessionConfig still has whatever RestoreIfStale
+		// Forget instead of Release: the session store still has whatever RestoreIfStale
 		// needs to undo a leftover write on the next activation, off-thread or not.
 		if (!BetterCheats::IsGameThread())
 		{
@@ -1587,10 +1646,10 @@ namespace BetterCheats::Panels::Movement
 		}
 
 		ReleaseValues(false);
-		ForgetNoClipWish();
+		ForgetWish();
 	}
 
-	void ForgetWorld()
+	void MovementModule::ForgetWorld()
 	{
 		for (int a = 0; a < kAttrCount; ++a)
 			g_composedAttrs[a].Forget();
@@ -1599,7 +1658,7 @@ namespace BetterCheats::Panels::Movement
 		g_noClipWanted.store(false);
 	}
 
-	void ReleaseValues(bool restoreRaw)
+	void MovementModule::ReleaseValues(bool restoreRaw)
 	{
 		// Leaving a character permanently non-colliding would outlive the plugin,
 		// so put it back, unless it is gone or another character has replaced it.
@@ -1673,14 +1732,13 @@ namespace BetterCheats::Panels::Movement
 		ForgetAltered();
 	}
 
-	void ForgetNoClipWish()
-	{
-		g_noClipWanted.store(false);
-	}
-
-	void Tick(float /*deltaSeconds*/)
+	void MovementModule::Tick(float /*deltaSeconds*/)
 	{
 		BetterCheats::RecordGameThread();
+
+		ModuleHost* host = g_host.load();
+		if (!host) return;
+		ModuleServerLink* link = host->ServerLink();
 
 		EnsureAttrDefaults();
 		EnsureRawDefaults();
@@ -1695,7 +1753,7 @@ namespace BetterCheats::Panels::Movement
 			if (character != s_reportedFor)
 			{
 				s_reportedFor = character;
-				ServerLink::ForgetMovement();
+				if (link) link->ForgetFlight();
 			}
 
 			// Respawn or a world change replaces the pawn. No local character is
@@ -1721,7 +1779,7 @@ namespace BetterCheats::Panels::Movement
 			// fly speed it reports. The choice made here is dropped, so flight
 			// doesn't start again by itself afterwards, and the saved settings stay
 			// as they are.
-			const auto server = ServerLink::ServerMovement();
+			const auto server = link ? link->Flight() : std::nullopt;
 			if (server) g_noClipWanted.store(false);
 			const bool  wanted     = server ? server->fly : g_noClipWanted.load();
 			const float multiplier = server ? server->speed : g_flySpeedMultiplier.load();
@@ -1759,22 +1817,22 @@ namespace BetterCheats::Panels::Movement
 		}
 	}
 
-	void ApplySavedConfig()
+	void MovementModule::ApplySaved()
 	{
-		if (!SessionConfig::IsLoaded()) return;
+		if (!Session().IsLoaded()) return;
 
-		float speed = SessionConfig::Get("playerMovement.flySpeedMultiplier", kDefaultFlySpeedMultiplier);
+		float speed = Session().Get("playerMovement.flySpeedMultiplier", kDefaultFlySpeedMultiplier);
 		if (speed < kMinFlySpeedMultiplier) speed = kMinFlySpeedMultiplier;
 		if (speed > kMaxFlySpeedMultiplier) speed = kMaxFlySpeedMultiplier;
 
 		g_flySpeedMultiplier.store(speed);
-		g_passThroughWalls.store(SessionConfig::Get("playerMovement.passThroughWalls", true));
+		g_passThroughWalls.store(Session().Get("playerMovement.passThroughWalls", true));
 
 		EnsureAttrDefaults();
 		EnsureRawDefaults();
 		for (int a = 0; a < kAttrCount; ++a)
 		{
-			float value = SessionConfig::Get(AttrConfigKey(kAttrs[a].key), kAttrs[a].defaultValue);
+			float value = Session().Get(AttrConfigKey(kAttrs[a].key), kAttrs[a].defaultValue);
 			if (value < kAttrs[a].minValue) value = kAttrs[a].minValue;
 			if (value > kAttrs[a].maxValue) value = kAttrs[a].maxValue;
 			g_attrValues[a].store(value);
@@ -1784,24 +1842,27 @@ namespace BetterCheats::Panels::Movement
 		// baseline is what stops a plugin hot-reload re-reading an already-cheated
 		// component and calling those values "stock".
 		EnsureRawDefaults();
-		const bool haveBaseline = SessionConfig::Get("playerMovement.baselineCaptured", false);
+		const bool haveBaseline = Session().Get("playerMovement.baselineCaptured", false);
 		for (int r = 0; r < kRawCount; ++r)
 		{
-			float value = SessionConfig::Get(RawConfigKey(kRaws[r].key), 1.0f);
+			float value = Session().Get(RawConfigKey(kRaws[r].key), 1.0f);
 			if (value < kRaws[r].minValue) value = kRaws[r].minValue;
 			if (value > kRaws[r].maxValue) value = kRaws[r].maxValue;
 			g_rawValues[r].store(value);
 
-			g_rawBaseline[r].store(SessionConfig::Get(RawBaselineKey(kRaws[r].key), 0.0f));
+			g_rawBaseline[r].store(Session().Get(RawBaselineKey(kRaws[r].key), 0.0f));
 		}
 		g_rawBaselineReady.store(haveBaseline);
 
-		LOG_INFO("Movement: applied saved config for session '%s' (baseline %s).", SessionConfig::GetSessionName().c_str(),
+		LOG_INFO("Movement: applied saved config for session '%s' (baseline %s).", Session().GetSessionName().c_str(),
 		         haveBaseline ? "restored" : "not yet captured");
 	}
 
-	void RenderImGui(IModLoaderImGui* imgui, bool greyed)
+	void MovementModule::Render(IModLoaderImGui* imgui, bool greyed)
 	{
+		ModuleHost*       host = g_host.load();
+		ModuleServerLink* link = host ? host->ServerLink() : nullptr;
+
 		// A greyed page draws every control, with no values from the game and
 		// none of the saved settings.
 		MovementSnapshot snap;
@@ -1834,7 +1895,7 @@ namespace BetterCheats::Panels::Movement
 		char currentKey[64] = "-";
 		if (!greyed) ReadNoClipKey(currentKey, sizeof(currentKey));
 
-		const auto server = greyed ? std::nullopt : ServerLink::ServerMovement();
+		const auto server = greyed || !link ? std::nullopt : link->Flight();
 
 		// Fly Speed while the server runs it: the value being dragged, asked for
 		// once when it is let go. Render thread only.
@@ -1863,7 +1924,7 @@ namespace BetterCheats::Panels::Movement
 			if (imgui->Checkbox("Active##noclip", &noClip))
 			{
 				if (server)
-					ServerLink::Queue(ServerLink::Op::Move, ServerProtocol::FlyFields(noClip));
+					link->RequestFly(noClip);
 				else
 					SetNoClipWanted(noClip);
 			}
@@ -1878,7 +1939,7 @@ namespace BetterCheats::Panels::Movement
 			if (imgui->SmallButton("Reset##key"))
 			{
 				Keybind::CancelCapture();
-				ApplyNoClipKey(BetterCheatsConfig::kDefaultNoClipKey);
+				if (host) ApplyNoClipKey(host->DefaultNoClipKey());
 			}
 
 			// Row 2: Pass through walls (clipping)
@@ -1893,7 +1954,7 @@ namespace BetterCheats::Panels::Movement
 			if (imgui->Checkbox("Enabled##passwalls", &ghost))
 			{
 				g_passThroughWalls.store(ghost);
-				SessionConfig::Set("playerMovement.passThroughWalls", ghost);
+				Session().Set("playerMovement.passThroughWalls", ghost);
 			}
 
 			// Row 3: Fly Speed
@@ -1907,18 +1968,15 @@ namespace BetterCheats::Panels::Movement
 				imgui->SliderFloat("##fly_speed", &speed, kMinFlySpeedMultiplier, kMaxFlySpeedMultiplier, greyed ? "-" : "%.1fx");
 			if (server)
 			{
-				if (speedChanged) s_speedEdit = { speed, ServerLink::Connection() };
-				if (s_speedEdit && imgui->IsItemDeactivatedAfterEdit() && s_speedEdit->second == ServerLink::Connection())
-				{
-					if (auto fields = ServerProtocol::FlySpeedFields(s_speedEdit->first))
-						ServerLink::Queue(ServerLink::Op::Move, std::move(*fields));
-				}
+				if (speedChanged) s_speedEdit = { speed, link->Connection() };
+				if (s_speedEdit && imgui->IsItemDeactivatedAfterEdit() && s_speedEdit->second == link->Connection())
+					link->RequestFlySpeed(s_speedEdit->first);
 				if (!imgui->IsItemActive()) s_speedEdit.reset();
 			}
 			else if (speedChanged)
 			{
 				g_flySpeedMultiplier.store(speed);
-				SessionConfig::Set("playerMovement.flySpeedMultiplier", speed);
+				Session().Set("playerMovement.flySpeedMultiplier", speed);
 			}
 
 			imgui->EndTable();
@@ -1926,8 +1984,8 @@ namespace BetterCheats::Panels::Movement
 
 		if (server)
 		{
-			const std::string result = ServerLink::LastResult(ServerLink::Op::Move).text;
-			if (!result.empty()) ServerLink::Say(imgui, result);
+			const std::string result = link->LastResult();
+			if (!result.empty()) link->Say(imgui, result);
 		}
 
 		imgui->Spacing();
@@ -1995,14 +2053,14 @@ namespace BetterCheats::Panels::Movement
 		}
 
 		imgui->Spacing();
-		if (greyed)
+		if (greyed || !host)
 		{
 			BetterCheats::UI::UnavailablePresetRow(imgui, "movement_saved_presets", kMovementPresetGroup);
 		}
 		else
 		{
 			PluginPresets::Field fields[kMovementFieldCount];
-			PluginPresets::RenderSavedRow(imgui, BetterCheats::g_presets, "movement_saved_presets", kMovementPresetGroup, fields,
+			PluginPresets::RenderSavedRow(imgui, host->Presets(), "movement_saved_presets", kMovementPresetGroup, fields,
 			                              kMovementFieldCount, &GetLiveMovementFields, &ApplyMovementFields, &IsBuiltinMovementName,
 			                              &ComputeMovementSuggestedBase, s_movementPresetRow);
 		}

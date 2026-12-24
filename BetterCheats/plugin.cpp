@@ -14,8 +14,7 @@
 #include "player_inventory.h"
 #include "player_items.h"
 #include "../modules/best_movement/player_movement.h"
-#include "module.h"
-#include "module_host.h"
+#include "module_host_bc.h"
 #include "player_skills.h"
 #include "player_tools.h"
 #include "player_weapons.h"
@@ -109,8 +108,9 @@ static void SeedWasOn()
 // or world callbacks, so neither its tick nor an edge may touch it. `released` takes
 // back what the section wrote when the flag goes off; `rearm` applies the session's
 // saved settings once the flag is back on and the session config is the current
-// world's. Either may be null. Returns whether the section should tick.
-static bool FollowFlag(bool initRan, bool now, FlagEdge& edge, void (*released)(), void (*rearm)())
+// world's; `enabled` runs on the edge to on. Any may be null. Returns whether the
+// section should tick.
+static bool FollowFlag(bool initRan, bool now, FlagEdge& edge, void (*released)(), void (*rearm)(), void (*enabled)() = nullptr)
 {
 	if (!initRan) return false;
 
@@ -120,6 +120,7 @@ static bool FollowFlag(bool initRan, bool now, FlagEdge& edge, void (*released)(
 		if (now)
 		{
 			edge.pending = true;
+			if (enabled) enabled();
 		}
 		else
 		{
@@ -159,9 +160,9 @@ static void ReleaseForShutGate()
 	Panels::Building::ForgetSettings();
 	FollowFlag(g_initRan.Inventory, false, g_wasOn.Inventory, &Panels::Inventory::ReleaseValues, nullptr);
 	FollowFlag(g_initRan.StackSize, false, g_wasOn.StackSize, &Panels::Inventory::ReleaseStackSizes, nullptr);
-	FollowFlag(g_initRan.Movement, false, g_wasOn.Movement, [] { Panels::Movement::ReleaseValues(true); }, nullptr);
+	FollowFlag(g_initRan.Movement, false, g_wasOn.Movement, [] { Panels::Movement::Instance().OnDisabled(); }, nullptr);
 	// A denied section keeps the no-clip choice; a shut gate does not.
-	Panels::Movement::ForgetNoClipWish();
+	Panels::Movement::Instance().ForgetWish();
 	FollowFlag(g_initRan.Mining, false, g_wasOn.Mining, nullptr, nullptr);
 	if (g_initRan.Mining) Panels::Tools::ForgetSettings();
 	FollowFlag(g_initRan.Weapons, false, g_wasOn.Weapons, &Panels::Weapons::ReleaseValues, nullptr);
@@ -247,7 +248,7 @@ static void OnExperienceLoadComplete()
 	if (g_initRan.StackSize && BetterCheats::Features::Usable(BetterCheats::Features::StackSize))
 		BetterCheats::Panels::Inventory::ApplySavedStackConfig();
 	if (g_initRan.Movement && BetterCheats::Features::Usable(BetterCheats::Features::Movement))
-		BetterCheats::Panels::Movement::ApplySavedConfig();
+		BetterCheats::Panels::Movement::Instance().ApplySaved();
 	if (g_initRan.Mining && BetterCheats::Features::Usable(BetterCheats::Features::Mining)) BetterCheats::Panels::Tools::ApplySavedConfig();
 	if (g_initRan.Weapons && BetterCheats::Features::Usable(BetterCheats::Features::Weapons))
 		BetterCheats::Panels::Weapons::ApplySavedConfig();
@@ -280,8 +281,8 @@ static void ForgetWorldSettings()
 	if (g_initRan.StackSize) Panels::Inventory::ApplySavedStackConfig();
 	if (g_initRan.Movement)
 	{
-		Panels::Movement::ForgetWorld();
-		Panels::Movement::ApplySavedConfig();
+		Panels::Movement::Instance().ForgetWorld();
+		Panels::Movement::Instance().ApplySaved();
 	}
 	if (g_initRan.Mining) Panels::Tools::ApplySavedConfig();
 	if (g_initRan.Weapons) Panels::Weapons::ApplySavedConfig();
@@ -446,9 +447,10 @@ static void OnEngineTick(float deltaSeconds)
 		               &Panels::Inventory::ApplySavedStackConfig))
 			Panels::Inventory::TickStackSizes();
 		if (FollowFlag(
-				g_initRan.Movement, Features::Usable(Features::Movement), g_wasOn.Movement, [] { Panels::Movement::ReleaseValues(true); },
-				&Panels::Movement::ApplySavedConfig))
-			Panels::Movement::Tick(deltaSeconds);
+				g_initRan.Movement, Features::Usable(Features::Movement), g_wasOn.Movement,
+				[] { Panels::Movement::Instance().OnDisabled(); }, [] { Panels::Movement::Instance().ApplySaved(); },
+				[] { Panels::Movement::Instance().OnEnabled(); }))
+			Panels::Movement::Instance().Tick(deltaSeconds);
 		if (Features::Usable(Features::Skills))
 			Panels::Skills::Tick(deltaSeconds);
 		else
@@ -510,7 +512,7 @@ extern "C"
 		BetterCheats::Features::Declare(self, scanner);
 		BetterCheats::AOB::ResolveAll(self, scanner);
 		BetterCheats::Fields::Resolve(self, scanner);
-		BetterCheats::Fields::ResolveMovement(self, scanner);
+		BetterCheats::Panels::Movement::Instance().ResolveRows(scanner, self);
 		BetterCheats::Features::ResolveSlotSize(self, scanner);
 		BetterCheats::Features::RecordBuilt();
 	}
@@ -575,7 +577,7 @@ extern "C"
 		LOG_INFO("Initializing Movement panel...");
 		if (BetterCheats::Features::Built(BetterCheats::Features::Movement))
 		{
-			BetterCheats::Panels::Movement::Initialize();
+			BetterCheats::Panels::Movement::Instance().Init(BetterCheats::BcHost());
 			g_initRan.Movement = true;
 		}
 
@@ -717,7 +719,7 @@ extern "C"
 		if (g_initRan.Items) BetterCheats::Panels::Items::Shutdown();
 		if (g_initRan.Inventory) BetterCheats::Panels::Inventory::Shutdown();
 		if (g_initRan.StackSize) BetterCheats::Panels::Inventory::ShutdownStackSizes();
-		if (g_initRan.Movement) BetterCheats::Panels::Movement::Shutdown();
+		if (g_initRan.Movement) BetterCheats::Panels::Movement::Instance().Shutdown();
 		if (g_initRan.Weapons) BetterCheats::Panels::Weapons::Shutdown();
 		if (g_initRan.Wave) BetterCheats::Panels::Wave::Shutdown();
 		if (g_initRan.WindMute) BetterCheats::Panels::Wind::Shutdown();
