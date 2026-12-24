@@ -1,5 +1,5 @@
 // Checks BetterCheats/server_protocol.h without the game.
-//   cl /nologo /std:c++20 /EHsc /W4 tests\server_protocol_test.cpp && server_protocol_test.exe
+//   Built and run by tools\Build.ps1 as part of BetterCheatsTests.vcxproj.
 
 #include "../BetterCheats/server_protocol.h"
 
@@ -28,7 +28,7 @@ static std::optional<Reply> Parse(const std::string& text)
 	return ParseReply(reinterpret_cast<const uint8_t*>(wire.data()), wire.size());
 }
 
-int main()
+int RunServerProtocolTest()
 {
 	CHECK(BuildRequest(42, "cheat.give", { { "item", "DA_IronOre" }, { "count", "500" } })
 		== Wire("req|1|42|cheat.give|item=DA_IronOre|count=500"));

@@ -1072,7 +1072,7 @@ namespace BetterCheats::Panels::Movement
 		// ---------------------------------------------------------------------
 
 		constexpr const char* kMovementPresetGroup = "Movement";
-		constexpr int         kMovementFieldCount  = kAttrCount + kRawCount;
+		constexpr int         kMovementFieldCount  = static_cast<int>(kAttrCount) + static_cast<int>(kRawCount);
 
 		// kAttrs[kAttrSprintSpeed].key and kRaws[kRawSprintSpeed].key are both
 		// the bare string "sprintSpeed" (the GAS multiplier and the raw

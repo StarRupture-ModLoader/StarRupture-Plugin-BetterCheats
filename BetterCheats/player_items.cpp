@@ -212,7 +212,7 @@ namespace BetterCheats::Panels::Items
 
 					int unresolvedCount = 0;
 					int noIconCount     = 0;
-					constexpr int kMaxVerboseLogs = 25;
+					[[maybe_unused]] constexpr int kMaxVerboseLogs = 25;
 					for (int i = 0; i < rawCount; ++i)
 					{
 #ifdef _DEBUG

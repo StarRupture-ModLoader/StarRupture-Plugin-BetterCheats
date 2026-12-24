@@ -1,5 +1,5 @@
 // Checks BetterCheats/building_ids.h without the game.
-//   cl /nologo /std:c++20 /EHsc /W4 tests\building_ids_test.cpp && building_ids_test.exe
+//   Built and run by tools\Build.ps1 as part of BetterCheatsTests.vcxproj.
 
 #include "../BetterCheats/building_ids.h"
 
@@ -28,7 +28,7 @@ static auto Game(int64_t first, const char* gone = "")
 	};
 }
 
-int main()
+int RunBuildingIdsTest()
 {
 	// Nothing matches before the names are read, zero included.
 	{

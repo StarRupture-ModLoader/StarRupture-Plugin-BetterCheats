@@ -85,6 +85,20 @@
       <ModuleDefinitionFile>$(ProjectDir)BetterCheats.def</ModuleDefinitionFile>
     </Link>
   </ItemDefinitionGroup>
+  <!-- ===== Strict warnings (opt-in, tools\Build.ps1 -Mode Strict) =====
+       /p:BetterCheatsStrict=report  Level4 on this plugin's own files; the warnings are reported.
+       /p:BetterCheatsStrict=1       the same, and a warning fails the build.
+       The SDK sources and include folders are not ours and stay quiet. Without the property nothing here applies. -->
+  <PropertyGroup Condition="'$(BetterCheatsStrict)' != '' And '$(Configuration)|$(Platform)'=='Client Release|x64'">
+    <ExternalIncludePath>$(StarRuptureSDKConfigDir);$(PluginSDKInclude);$(ExternalIncludePath)</ExternalIncludePath>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(BetterCheatsStrict)' != '' And '$(Configuration)|$(Platform)'=='Client Release|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
+      <TreatWarningAsError Condition="'$(BetterCheatsStrict)' == '1'">true</TreatWarningAsError>
+    </ClCompile>
+  </ItemDefinitionGroup>
   <!-- ===== Source files ===== -->
   <ItemGroup>
     <ClCompile Include="$(StarRuptureSDKSourceDir)Basic.cpp">
@@ -139,6 +153,12 @@
     <ClCompile Include="plugin.cpp" />
     <ClCompile Include="plugin_config.cpp" />
     <ClCompile Include="session_config.cpp" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(BetterCheatsStrict)' != '' And '$(Configuration)|$(Platform)'=='Client Release|x64'">
+    <ClCompile Update="$(StarRuptureSDKSourceDir)*.cpp">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="aob_patterns.h" />

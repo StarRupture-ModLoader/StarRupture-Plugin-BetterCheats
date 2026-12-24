@@ -1,5 +1,5 @@
 // Checks BetterCheats/cdo_retry.h without the game.
-//   cl /nologo /std:c++20 /EHsc /W4 tests\cdo_retry_test.cpp && cdo_retry_test.exe
+//   Built and run by tools\Build.ps1 as part of BetterCheatsTests.vcxproj.
 
 #include "../BetterCheats/cdo_retry.h"
 
@@ -17,7 +17,7 @@ static bool Step(CdoRetry& retry, CdoLookupGate& gate, float deltaSeconds)
 	return retry.Due(deltaSeconds, gate);
 }
 
-int main()
+int RunCdoRetryTest()
 {
 	// Due at once, then 5, 10, 20, 30 and 30 seconds apart.
 	{

@@ -1,0 +1,33 @@
+// Runs the console tests for the BetterCheats code that has no game types. Each test file
+// exposes one Run function that prints its failures and returns non-zero when a check failed.
+// The exit code is non-zero when any file fails.
+
+#include <cstdio>
+
+int RunBuildingIdsTest();
+int RunCdoRetryTest();
+int RunServerProtocolTest();
+
+int main()
+{
+	struct Test
+	{
+		const char* name;
+		int (*run)();
+	};
+	const Test tests[] = {
+		{ "building_ids_test", &RunBuildingIdsTest },
+		{ "cdo_retry_test", &RunCdoRetryTest },
+		{ "server_protocol_test", &RunServerProtocolTest },
+	};
+
+	int failedFiles = 0;
+	for (const Test& t : tests)
+	{
+		std::printf("== %s\n", t.name);
+		if (t.run() != 0) ++failedFiles;
+	}
+
+	std::printf("test files: %zu, failed: %d\n", sizeof(tests) / sizeof(tests[0]), failedFiles);
+	return failedFiles == 0 ? 0 : 1;
+}

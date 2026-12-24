@@ -586,7 +586,7 @@ namespace BetterCheats::Panels::Tools
 			}
 		}
 
-		void RemoveHook(HookHandle* handle, void** original, const char* name)
+		void RemoveHook(HookHandle* handle, void** original, [[maybe_unused]] const char* name)
 		{
 			IPluginHookUtils* hooks = GetHooks() ? GetHooks()->Hooks : nullptr;
 			if (hooks && *handle)
