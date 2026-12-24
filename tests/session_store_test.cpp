@@ -32,7 +32,7 @@ static void WriteAll(const fs::path& path, const std::string& text)
 
 int RunSessionStoreTest()
 {
-	const fs::path base = fs::temp_directory_path() / "bettercheats_session_store_test";
+	const fs::path  base = fs::temp_directory_path() / "bettercheats_session_store_test";
 	std::error_code ec;
 	fs::remove_all(base, ec);
 	fs::create_directories(base, ec);

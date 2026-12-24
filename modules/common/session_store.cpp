@@ -72,9 +72,7 @@ namespace BetterCheats
 		}
 	}
 
-	SessionStore::SessionStore(std::string folderName) : m_folderName(std::move(folderName))
-	{
-	}
+	SessionStore::SessionStore(std::string folderName) : m_folderName(std::move(folderName)) {}
 
 	void SessionStore::SetLogger(LogFn log)
 	{
