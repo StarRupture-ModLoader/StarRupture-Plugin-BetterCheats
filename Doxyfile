@@ -18,7 +18,6 @@ EXCLUDE                = "StarRupture SDK" \
                          build \
                          docs \
                          tools \
-                         templates \
                          nexus \
                          images \
                          .git

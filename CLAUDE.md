@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Build
 
-This is a Visual Studio 2022 C++ project (no CLI build/test/lint tooling — build via MSBuild or the IDE).
+This is a Visual Studio 2022 C++ project (build via MSBuild, the IDE or `tools\Build.ps1`).
 
 - Solution: `StarRupture-Plugin-BetterCheats.sln`, project: `BetterCheats/BetterCheats.vcxproj`
 - Configurations: `Client Debug|x64` and `Client Release|x64` (this is a client-only plugin — `MODLOADER_CLIENT_BUILD` is defined)
@@ -16,8 +16,8 @@ This is a Visual Studio 2022 C++ project (no CLI build/test/lint tooling — bui
   ```
 - Output DLL lands in `build/Client Release/Plugins/BetterCheats.dll`
 - `Shared.props` resolves SDK include paths relative to the repo: `StarRupture-Plugin-SDK` must sit beside this repo in the same parent folder (clone both with `--recursive`); the game SDK comes from this repo's own `StarRupture SDK` submodule when it has one, otherwise from the Plugin SDK's; `/p:PluginSDKInclude=...` and `/p:GameSDKRoot=...` override both
-- To run/test: copy the built DLL into `<game_dir>\Plugins\` alongside `dwmapi.dll` (the modloader runtime) and launch StarRupture. There are no automated tests; verification is manual in-game.
-- CI release workflow (`.github/workflows/release.yml`, templated from `templates/release.yml`) builds `Client Release` and publishes a GitHub release on push to `main`.
+- To run/test: copy the built DLL into `<game_dir>\Plugins\` alongside `dwmapi.dll` (the modloader runtime) and launch StarRupture. Unit tests live in `tests\` (project `tests\BetterCheatsTests.vcxproj`); `tools\Build.ps1 -Mode Dev|Strict|Release` builds the plugin and runs them. Behaviour in the game is verified by hand.
+- CI release workflow (`.github/workflows/release.yml`) is started by hand (`workflow_dispatch`): it builds `Client Release` and publishes a GitHub release. Its `dry_run` input only builds and packages.
 
 ## Architecture
 
