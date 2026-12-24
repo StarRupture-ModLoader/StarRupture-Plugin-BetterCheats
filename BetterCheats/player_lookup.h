@@ -15,8 +15,14 @@ namespace BetterCheats
 	inline SDK::ACrCharacterPlayerBase* FindLocalCharacter()
 	{
 		SDK::UWorld* world = nullptr;
-		try { world = PluginSdkRuntime::GetWorld(); }
-		catch (...) { return nullptr; }
+		try
+		{
+			world = PluginSdkRuntime::GetWorld();
+		}
+		catch (...)
+		{
+			return nullptr;
+		}
 		if (!world) return nullptr;
 
 		SDK::APlayerController* pc = SDK::UGameplayStatics::GetPlayerController(world, 0);
@@ -40,7 +46,7 @@ namespace BetterCheats
 	public:
 		LocalCharacterScope() { s_active = this; }
 		~LocalCharacterScope() { s_active = nullptr; }
-		LocalCharacterScope(const LocalCharacterScope&) = delete;
+		LocalCharacterScope(const LocalCharacterScope&)            = delete;
 		LocalCharacterScope& operator=(const LocalCharacterScope&) = delete;
 
 		static LocalCharacterScope* Active() { return s_active; }
@@ -49,8 +55,7 @@ namespace BetterCheats
 		{
 			// A character destroyed since the lookup is looked up again.
 			SDK::ACrCharacterPlayerBase* character = m_character.Get();
-			if (character || m_none)
-				return character;
+			if (character || m_none) return character;
 
 			character = FindLocalCharacter();
 			m_character.Set(character);
@@ -62,7 +67,7 @@ namespace BetterCheats
 		static inline thread_local LocalCharacterScope* s_active = nullptr;
 
 		ObjectRef<SDK::ACrCharacterPlayerBase> m_character;
-		bool m_none = false;
+		bool                                   m_none = false;
 	};
 
 	inline SDK::ACrCharacterPlayerBase* GetLocalCharacter()

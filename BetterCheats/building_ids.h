@@ -12,8 +12,8 @@ namespace BetterCheats::BuildingIds
 	// The habitat machines, placed into wall slots like windows but not
 	// custom buildings. Personal storage is a module too, but it is a
 	// custom building and registers on the slot, so it is left out.
-	inline constexpr const char* kBenches[10] = { "Analyzer", "Armory", "CloningBed", "FoodProcessor", "ItemPrinter",
-		"RecipeTable", "Recycler", "ResearchTerminal", "SuitWorkshop", "UpgradeStation" };
+	inline constexpr const char* kBenches[10] = { "Analyzer",    "Armory",   "CloningBed",       "FoodProcessor", "ItemPrinter",
+	                                              "RecipeTable", "Recycler", "ResearchTerminal", "SuitWorkshop",  "UpgradeStation" };
 
 	inline constexpr const char* kHabitats[3] = { "HabitatBig", "HabitatSmall", "Hub" };
 
@@ -30,8 +30,7 @@ namespace BetterCheats::BuildingIds
 			m_known = true;
 			for (size_t i = 0; i < N; ++i)
 			{
-				if (lookup(names[i], m_values[i]))
-					continue;
+				if (lookup(names[i], m_values[i])) continue;
 				m_known = false;
 				missing += missing.empty() ? "" : ", ";
 				missing += names[i];
@@ -42,16 +41,14 @@ namespace BetterCheats::BuildingIds
 
 		bool Has(int64_t value) const
 		{
-			if (!m_known)
-				return false;
+			if (!m_known) return false;
 			for (const int64_t entry : m_values)
-				if (entry == value)
-					return true;
+				if (entry == value) return true;
 			return false;
 		}
 
 	private:
 		int64_t m_values[N] = {};
-		bool    m_known = false;
+		bool    m_known     = false;
 	};
 }

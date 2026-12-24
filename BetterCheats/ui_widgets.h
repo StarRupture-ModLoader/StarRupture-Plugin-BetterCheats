@@ -23,13 +23,17 @@ namespace BetterCheats::UI
 	inline void UnavailablePresetRow(IModLoaderImGui* imgui, const char* idScope, const char* group)
 	{
 		static PluginPresets::Store none;
-		PluginPresets::RowState state;
-		state.pickedNone = true;
+		PluginPresets::RowState     state;
+		state.pickedNone               = true;
 		PluginPresets::Field unused[1] = {};
-		PluginPresets::RenderSavedRow(imgui, none, idScope, group, unused, 0,
-			[](PluginPresets::Field*) {}, [](const PluginPresets::Field*, int) {},
+		PluginPresets::RenderSavedRow(
+			imgui, none, idScope, group, unused, 0, [](PluginPresets::Field*) {}, [](const PluginPresets::Field*, int) {},
 			[](const char*) { return false; },
-			[](char* out, int cap) { if (cap > 0) out[0] = 0; }, state);
+			[](char* out, int cap)
+			{
+				if (cap > 0) out[0] = 0;
+			},
+			state);
 	}
 
 	// A greyed-out checkbox: unticked, because nothing is being applied.
@@ -48,8 +52,7 @@ namespace BetterCheats::UI
 	// target's InvisibleButton id, same as before.
 	inline bool ResetButton(IModLoaderImGui* imgui, const char* id, float size = 0.0f)
 	{
-		if (size <= 0.0f)
-			size = imgui->GetFrameHeight ? imgui->GetFrameHeight() : 18.0f;
+		if (size <= 0.0f) size = imgui->GetFrameHeight ? imgui->GetFrameHeight() : 18.0f;
 
 		float x = 0.0f, y = 0.0f;
 		imgui->GetCursorScreenPos(&x, &y);
@@ -64,8 +67,7 @@ namespace BetterCheats::UI
 		const unsigned int col   = imgui->GetColorU32FromVec4(shade, shade, shade, 1.0f);
 
 		PluginDrawList dl = imgui->GetWindowDrawList();
-		if (!dl)
-			return pressed;
+		if (!dl) return pressed;
 
 		// The arrow is drawn from primitives on the replay glyph's own 24-unit
 		// design grid (Material Icons U+E042, MaterialIcons.md) instead of placing
@@ -86,12 +88,9 @@ namespace BetterCheats::UI
 		const float ox = x + size * 0.5f - 12.0f * u;
 		const float oy = y + size * 0.5f - 11.0f * u;
 
-		imgui->DL_AddTriangleFilled(dl, ox + 12.0f * u, oy + 1.0f * u,
-		                                ox +  7.0f * u, oy + 6.0f * u,
-		                                ox + 12.0f * u, oy + 11.0f * u, col);
+		imgui->DL_AddTriangleFilled(dl, ox + 12.0f * u, oy + 1.0f * u, ox + 7.0f * u, oy + 6.0f * u, ox + 12.0f * u, oy + 11.0f * u, col);
 		imgui->DL_PathClear(dl);
-		imgui->DL_PathArcTo(dl, ox + 12.0f * u, oy + 13.0f * u, 7.0f * u,
-		                    -1.5707964f, 3.1415927f, 0);
+		imgui->DL_PathArcTo(dl, ox + 12.0f * u, oy + 13.0f * u, 7.0f * u, -1.5707964f, 3.1415927f, 0);
 		imgui->DL_PathStroke(dl, col, 0, 2.0f * u);
 
 		return pressed;
@@ -140,9 +139,9 @@ namespace BetterCheats::UI
 	{
 		switch (mode)
 		{
-		case ComposedAttribute::Mode::Multiply: snprintf(out, outSize, "x%.2f",     amount); break;
-		case ComposedAttribute::Mode::Add:      snprintf(out, outSize, "%+.0f",    amount); break;
-		case ComposedAttribute::Mode::Absolute: snprintf(out, outSize, "set to %.0f", amount); break;
+			case ComposedAttribute::Mode::Multiply: snprintf(out, outSize, "x%.2f", amount); break;
+			case ComposedAttribute::Mode::Add: snprintf(out, outSize, "%+.0f", amount); break;
+			case ComposedAttribute::Mode::Absolute: snprintf(out, outSize, "set to %.0f", amount); break;
 		}
 	}
 
@@ -150,9 +149,9 @@ namespace BetterCheats::UI
 	// RenderLiveValue draws. The blue is Dear ImGui's own stock accent (its
 	// default dark style's CheckMark/TextLink), the same one the Item
 	// Spawner's selected row uses.
-	constexpr int   kColText         = 0;   // ImGuiCol_Text
-	constexpr float kLiveBlue[3]     = { 0.26f,  0.59f,  0.98f  };
-	constexpr float kMismatchRed[3]  = { 0.878f, 0.282f, 0.282f };   // #E04848
+	constexpr int   kColText        = 0; // ImGuiCol_Text
+	constexpr float kLiveBlue[3]    = { 0.26f, 0.59f, 0.98f };
+	constexpr float kMismatchRed[3] = { 0.878f, 0.282f, 0.282f }; // #E04848
 
 	// Draws one number: the live game value in blue while it matches what the
 	// row intends, in red while it doesn't, plus a "+<tagWord>" note in accent
@@ -204,11 +203,9 @@ namespace BetterCheats::UI
 	// feed `base`/`unmodified`/`ours` from the last mods this row saw while
 	// it WAS live, so the breakdown still adds up, just without a fresh game
 	// read to confirm it against.
-	inline void RenderLiveValue(IModLoaderImGui* imgui, float expected, float game,
-	                             bool active, bool hasBase, float base, float unmodified,
-	                             const char* changeDesc, const char* tagWord, const char* baseLabel,
-	                             bool hasOurs = false, float ours = 0.0f, bool estimate = false,
-	                             const char* estimateNote = "Estimated -- equip this weapon to see live values.")
+	inline void RenderLiveValue(IModLoaderImGui* imgui, float expected, float game, bool active, bool hasBase, float base, float unmodified,
+	                            const char* changeDesc, const char* tagWord, const char* baseLabel, bool hasOurs = false, float ours = 0.0f,
+	                            bool estimate = false, const char* estimateNote = "Estimated -- equip this weapon to see live values.")
 	{
 		const bool showTag = hasBase && !LiveValuesMatch(base, unmodified);
 
@@ -233,7 +230,7 @@ namespace BetterCheats::UI
 			char tag[16];
 			snprintf(tag, sizeof(tag), "+%s", tagWord);
 			imgui->SameLine(0.0f, 8.0f);
-			imgui->TextColored(0.910f, 0.639f, 0.239f, 1.0f, tag);   // accent orange, ~#E8A33D
+			imgui->TextColored(0.910f, 0.639f, 0.239f, 1.0f, tag); // accent orange, ~#E8A33D
 		}
 		imgui->EndGroup();
 
@@ -257,9 +254,11 @@ namespace BetterCheats::UI
 				// mismatch against `expected` (post floor/clamp) is exactly the case
 				// worth calling out once `ours` is in the picture (hasOurs below).
 				const float modsAndBuffs = unmodified - base;
-				char modsStr[32];
-				if (LiveValuesMatch(modsAndBuffs, 0.0f)) snprintf(modsStr, sizeof(modsStr), "none");
-				else                                     FormatSignedLiveValue(modsStr, sizeof(modsStr), modsAndBuffs);
+				char        modsStr[32];
+				if (LiveValuesMatch(modsAndBuffs, 0.0f))
+					snprintf(modsStr, sizeof(modsStr), "none");
+				else
+					FormatSignedLiveValue(modsStr, sizeof(modsStr), modsAndBuffs);
 				n += snprintf(tip + n, sizeof(tip) - n, "\nMods & buffs: %s", modsStr);
 			}
 			else
@@ -272,14 +271,15 @@ namespace BetterCheats::UI
 			if (hasOurs)
 			{
 				char oursStr[32];
-				if (LiveValuesMatch(ours, 0.0f)) snprintf(oursStr, sizeof(oursStr), "none");
-				else                             FormatSignedLiveValue(oursStr, sizeof(oursStr), ours);
+				if (LiveValuesMatch(ours, 0.0f))
+					snprintf(oursStr, sizeof(oursStr), "none");
+				else
+					FormatSignedLiveValue(oursStr, sizeof(oursStr), ours);
 				n += snprintf(tip + n, sizeof(tip) - n, "\nOurs: %s", oursStr);
 
-				const float rawSum = unmodified + ours;
+				const float rawSum   = unmodified + ours;
 				const bool  adjusted = !LiveValuesMatch(rawSum, expected);
-				n += snprintf(tip + n, sizeof(tip) - n, "\nResult: %s%s", expectedStr,
-					adjusted ? " (floor/clamp applied)" : "");
+				n += snprintf(tip + n, sizeof(tip) - n, "\nResult: %s%s", expectedStr, adjusted ? " (floor/clamp applied)" : "");
 			}
 			else
 			{
@@ -333,7 +333,7 @@ namespace BetterCheats::UI
 	{
 		float readoutW = 0.0f, tagW = 0.0f, h = 0.0f;
 		imgui->CalcTextSize("-888.88", &readoutW, &h, false, -1.0f);
-		imgui->CalcTextSize(" +mods", &tagW, &h, false, -1.0f);   // same width as " +buff"
+		imgui->CalcTextSize(" +mods", &tagW, &h, false, -1.0f); // same width as " +buff"
 		return labelReserve + readoutW + tagW + imgui->GetFrameHeight() * 0.5f;
 	}
 
@@ -363,30 +363,30 @@ namespace BetterCheats::UI
 		float       resetValue;
 		bool        active         = true;
 		bool        disableSlider  = false;
-		float       sliderWidthCap = 0.0f;   // 0 = GetSliderWidthCap(imgui)
-		bool        wholeNumbers   = false;  // round a typed value too, not just the slider's
+		float       sliderWidthCap = 0.0f;  // 0 = GetSliderWidthCap(imgui)
+		bool        wholeNumbers   = false; // round a typed value too, not just the slider's
 
 		// Disclosure arrow / indent (Movement only -- weapons leaves these at
 		// their defaults, which draws a flat, unindented row).
-		int         depth       = 0;
-		bool*       openFlag    = nullptr;   // non-null draws a disclosure arrow
-		bool        padForArrow = false;     // indent non-arrow rows to match sibling arrow rows
+		int   depth       = 0;
+		bool* openFlag    = nullptr; // non-null draws a disclosure arrow
+		bool  padForArrow = false;   // indent non-arrow rows to match sibling arrow rows
 
 		// Live-or-estimated readout -- see RenderLiveValue for the full contract.
-		bool        showLive    = false;
-		bool        estimate    = false;     // no live game read available -- dim/disabled colour, no "Live in game" line
+		bool        showLive = false;
+		bool        estimate = false; // no live game read available -- dim/disabled colour, no "Live in game" line
 		float       expected = 0.0f, game = 0.0f;
-		bool        composing   = false;     // are we actually overriding this row right now (tooltip's "Our change")
-		bool        hasBase     = false;     // GAS rows only: enables the +tag and the tooltip's Base line
+		bool        composing = false; // are we actually overriding this row right now (tooltip's "Our change")
+		bool        hasBase   = false; // GAS rows only: enables the +tag and the tooltip's Base line
 		float       base = 0.0f, unmodified = 0.0f;
-		bool        hasOurs     = false;     // Multiply rows with a real base: full Base/Mods & buffs/Ours/Result breakdown
-		float       ours        = 0.0f;      // baseValue * (amount - 1) -- see RenderLiveValue
-		const char* changeDesc  = nullptr;
-		const char* tagWord     = "buff";
-		const char* baseLabel   = "Base (no LEMs/buffs)";
+		bool        hasOurs      = false; // Multiply rows with a real base: full Base/Mods & buffs/Ours/Result breakdown
+		float       ours         = 0.0f;  // baseValue * (amount - 1) -- see RenderLiveValue
+		const char* changeDesc   = nullptr;
+		const char* tagWord      = "buff";
+		const char* baseLabel    = "Base (no LEMs/buffs)";
 		const char* estimateNote = "Estimated -- equip this weapon to see live values.";
 		float       labelReserve = 0.0f;
-		bool        greyed       = false;    // a greyed-out page: "-" for every value
+		bool        greyed       = false; // a greyed-out page: "-" for every value
 
 		const char* resetTooltip = "Reset to the game default (turns this row off).";
 	};
@@ -408,18 +408,18 @@ namespace BetterCheats::UI
 	struct MultiplyReadout
 	{
 		bool  live       = false;
-		float base       = 1.0f;   // live only
-		float unmodified = 1.0f;   // live only
-		float game       = 1.0f;   // live only
-		float cachedMods = 0.0f;   // not live only
-		float amount     = 1.0f;   // the row's slider value
-		bool  active     = false;  // is the row applied (amount differs from its default)
-		float realBase   = 0.0f;   // the stat's real base; 0 = none known, stay a bare multiplier
+		float base       = 1.0f;  // live only
+		float unmodified = 1.0f;  // live only
+		float game       = 1.0f;  // live only
+		float cachedMods = 0.0f;  // not live only
+		float amount     = 1.0f;  // the row's slider value
+		bool  active     = false; // is the row applied (amount differs from its default)
+		float realBase   = 0.0f;  // the stat's real base; 0 = none known, stay a bare multiplier
 	};
 
 	inline void SetMultiplyReadout(RowSpec& spec, const MultiplyReadout& r)
 	{
-		const float base       = r.live ? r.base       : 1.0f;
+		const float base       = r.live ? r.base : 1.0f;
 		const float unmodified = r.live ? r.unmodified : (1.0f + r.cachedMods);
 		const float oursDelta  = r.active ? (r.amount - 1.0f) : 0.0f;
 		const float expected   = unmodified + base * oursDelta;
@@ -438,13 +438,13 @@ namespace BetterCheats::UI
 
 	struct RowResult
 	{
-		bool changed      = false;   // slider, number box, or reset
-		bool resetClicked = false;   // reset specifically -- some callers need to react only to this
+		bool changed      = false; // slider, number box, or reset
+		bool resetClicked = false; // reset specifically -- some callers need to react only to this
 	};
 
 	inline RowResult BuildRow(IModLoaderImGui* imgui, const RowSpec& spec)
 	{
-		RowResult result;
+		RowResult   result;
 		const float frameH = imgui->GetFrameHeight();
 
 		imgui->TableSetColumnIndex(0);
@@ -454,24 +454,24 @@ namespace BetterCheats::UI
 		// their text.
 		imgui->AlignTextToFramePadding();
 
-		if (spec.depth > 0)
-			imgui->Indent(frameH * static_cast<float>(spec.depth));
+		if (spec.depth > 0) imgui->Indent(frameH * static_cast<float>(spec.depth));
 
 		if (spec.openFlag)
 		{
-			if (imgui->ArrowButton("##expand", *spec.openFlag ? 3 : 1))   // 3 = Down, 1 = Right
+			if (imgui->ArrowButton("##expand", *spec.openFlag ? 3 : 1)) // 3 = Down, 1 = Right
 				*spec.openFlag = !*spec.openFlag;
 			imgui->SameLine(0.0f, -1.0f);
 		}
 		else if (spec.padForArrow)
 		{
-			imgui->Indent(frameH);   // keep labels aligned with the arrowed rows
+			imgui->Indent(frameH); // keep labels aligned with the arrowed rows
 		}
 
-		if (spec.active) imgui->Text(spec.label);
-		else              imgui->TextDisabled(spec.label);
-		if (spec.tooltip && imgui->IsItemHovered())
-			imgui->SetTooltip(spec.tooltip);
+		if (spec.active)
+			imgui->Text(spec.label);
+		else
+			imgui->TextDisabled(spec.label);
+		if (spec.tooltip && imgui->IsItemHovered()) imgui->SetTooltip(spec.tooltip);
 
 		if (spec.showLive)
 		{
@@ -479,21 +479,17 @@ namespace BetterCheats::UI
 			if (spec.greyed)
 				imgui->Text("-");
 			else
-				RenderLiveValue(imgui, spec.expected, spec.game, spec.composing, spec.hasBase,
-					spec.base, spec.unmodified, spec.changeDesc, spec.tagWord, spec.baseLabel,
-					spec.hasOurs, spec.ours, spec.estimate, spec.estimateNote);
+				RenderLiveValue(imgui, spec.expected, spec.game, spec.composing, spec.hasBase, spec.base, spec.unmodified, spec.changeDesc,
+				                spec.tagWord, spec.baseLabel, spec.hasOurs, spec.ours, spec.estimate, spec.estimateNote);
 		}
 
-		if (!spec.openFlag && spec.padForArrow)
-			imgui->Unindent(frameH);
-		if (spec.depth > 0)
-			imgui->Unindent(frameH * static_cast<float>(spec.depth));
+		if (!spec.openFlag && spec.padForArrow) imgui->Unindent(frameH);
+		if (spec.depth > 0) imgui->Unindent(frameH * static_cast<float>(spec.depth));
 
 		// Slider for feel, typed box on the right for precision. Zero spacing
 		// between them so they read as one joined control.
 		imgui->TableSetColumnIndex(1);
-		if (spec.disableSlider)
-			imgui->BeginDisabled(true);
+		if (spec.disableSlider) imgui->BeginDisabled(true);
 
 		float availX = 0.0f, availY = 0.0f;
 		imgui->GetContentRegionAvail(&availX, &availY);
@@ -513,19 +509,17 @@ namespace BetterCheats::UI
 
 		const float numBoxW = textW + (frameH * 2.0f) + (frameH * 0.9f); // text + 2 steppers + padding
 		const float cap     = (spec.sliderWidthCap > 0.0f) ? spec.sliderWidthCap : GetSliderWidthCap(imgui);
-		float sliderW = (availX > numBoxW + frameH * 2.0f) ? (availX - numBoxW) : (availX * 0.55f);
+		float       sliderW = (availX > numBoxW + frameH * 2.0f) ? (availX - numBoxW) : (availX * 0.55f);
 		if (sliderW > cap) sliderW = cap;
 
-		const char* shown = spec.greyed ? "-" : spec.format;
-		bool changed = false;
+		const char* shown   = spec.greyed ? "-" : spec.format;
+		bool        changed = false;
 		imgui->SetNextItemWidth(sliderW);
-		if (imgui->SliderFloat("##slider", spec.value, spec.minValue, spec.maxValue, shown))
-			changed = true;
+		if (imgui->SliderFloat("##slider", spec.value, spec.minValue, spec.maxValue, shown)) changed = true;
 
 		imgui->SameLine(0.0f, 0.0f);
 		imgui->SetNextItemWidth(numBoxW);
-		if (imgui->InputFloat("##num", spec.value, spec.step, spec.step * 10.0f, shown))
-			changed = true;
+		if (imgui->InputFloat("##num", spec.value, spec.step, spec.step * 10.0f, shown)) changed = true;
 
 		if (changed)
 		{
@@ -534,20 +528,17 @@ namespace BetterCheats::UI
 			if (*spec.value > spec.maxValue) *spec.value = spec.maxValue;
 			result.changed = true;
 		}
-		if (spec.disableSlider)
-			imgui->EndDisabled();
+		if (spec.disableSlider) imgui->EndDisabled();
 
 		imgui->TableSetColumnIndex(2);
 		if (ResetButton(imgui, "##reset"))
 		{
-			*spec.value = spec.resetValue;
+			*spec.value         = spec.resetValue;
 			result.changed      = true;
 			result.resetClicked = true;
 		}
-		if (imgui->IsItemHovered())
-			imgui->SetTooltip(spec.resetTooltip);
+		if (imgui->IsItemHovered()) imgui->SetTooltip(spec.resetTooltip);
 
 		return result;
 	}
 }
-

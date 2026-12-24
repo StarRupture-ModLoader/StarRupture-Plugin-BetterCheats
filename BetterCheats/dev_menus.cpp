@@ -51,7 +51,7 @@ namespace BetterCheats::Panels::DevMenus
 		// before running anything, which is precisely what this request creates.
 		std::atomic<bool> g_createCheatManagerRequested{ false };
 
-		using InitCheatManagerFn = void(__fastcall*)(SDK::UCheatManager*);
+		using InitCheatManagerFn              = void(__fastcall*)(SDK::UCheatManager*);
 		InitCheatManagerFn g_initCheatManager = nullptr;
 
 		// Mirrored into the panel so the dispatch outcome is visible without going to
@@ -77,8 +77,14 @@ namespace BetterCheats::Panels::DevMenus
 		SDK::ACrPlayerControllerBase* GetLocalController()
 		{
 			SDK::UWorld* world = nullptr;
-			try { world = PluginSdkRuntime::GetWorld(); }
-			catch (...) { return nullptr; }
+			try
+			{
+				world = PluginSdkRuntime::GetWorld();
+			}
+			catch (...)
+			{
+				return nullptr;
+			}
 			if (!world) return nullptr;
 
 			SDK::APlayerController* pc = SDK::UGameplayStatics::GetPlayerController(world, 0);
@@ -129,10 +135,16 @@ namespace BetterCheats::Panels::DevMenus
 						snap.outerIsController = (mgr->Outer == static_cast<SDK::UObject*>(pc));
 
 						SDK::UClass* cheatClass = SDK::UCrCheatManager::StaticClass();
-						snap.isCrCheatManager = cheatClass && mgr->IsA(cheatClass);
+						snap.isCrCheatManager   = cheatClass && mgr->IsA(cheatClass);
 
-						try { snap.worldResolved = PluginSdkRuntime::GetWorld() != nullptr; }
-						catch (...) { snap.worldResolved = false; }
+						try
+						{
+							snap.worldResolved = PluginSdkRuntime::GetWorld() != nullptr;
+						}
+						catch (...)
+						{
+							snap.worldResolved = false;
+						}
 					}
 				}
 			}
@@ -155,13 +167,18 @@ namespace BetterCheats::Panels::DevMenus
 			}
 
 			SDK::UCrCheatManager* mgr = nullptr;
-			try { mgr = GetCheatManager(); }
-			catch (...) { mgr = nullptr; }
+			try
+			{
+				mgr = GetCheatManager();
+			}
+			catch (...)
+			{
+				mgr = nullptr;
+			}
 
 			if (!mgr)
 			{
-				LOG_WARN("DevMenus: dropping %zu queued cheat action(s) - no UCrCheatManager on the local controller.",
-					actions.size());
+				LOG_WARN("DevMenus: dropping %zu queued cheat action(s) - no UCrCheatManager on the local controller.", actions.size());
 				SetStatus("DROPPED '" + std::string(actions.front().name) + "' - no UCrCheatManager resolved");
 				return;
 			}
@@ -191,8 +208,7 @@ namespace BetterCheats::Panels::DevMenus
 		// StaticConstructObject on ClientRestart.
 		void ServiceCreateCheatManagerRequest()
 		{
-			if (!g_createCheatManagerRequested.exchange(false))
-				return;
+			if (!g_createCheatManagerRequested.exchange(false)) return;
 
 			try
 			{
@@ -215,11 +231,9 @@ namespace BetterCheats::Panels::DevMenus
 				SDK::UClass* crCheatClass = SDK::UCrCheatManager::StaticClass();
 				SDK::UClass* cheatClass   = pc->CheatClass;
 
-				LOG_INFO("DevMenus: controller CheatClass is %s.",
-					cheatClass ? cheatClass->GetName().c_str() : "<null>");
+				LOG_INFO("DevMenus: controller CheatClass is %s.", cheatClass ? cheatClass->GetName().c_str() : "<null>");
 
-				if (!cheatClass || !crCheatClass || !cheatClass->IsSubclassOf(crCheatClass))
-					cheatClass = crCheatClass;
+				if (!cheatClass || !crCheatClass || !cheatClass->IsSubclassOf(crCheatClass)) cheatClass = crCheatClass;
 
 				if (!cheatClass)
 				{
@@ -235,9 +249,8 @@ namespace BetterCheats::Panels::DevMenus
 				}
 
 				pc->CheatManager = static_cast<SDK::UCheatManager*>(created);
-				LOG_INFO("DevMenus: constructed %s (outer '%s') and attached it to the player controller.",
-					cheatClass->GetName().c_str(),
-					created->Outer ? created->Outer->GetName().c_str() : "<null>");
+				LOG_INFO("DevMenus: constructed %s (outer '%s') and attached it to the player controller.", cheatClass->GetName().c_str(),
+				         created->Outer ? created->Outer->GetName().c_str() : "<null>");
 
 				// UCheatManager::GetWorld() resolves through Outer, so a manager whose
 				// outer is not the controller leaves every cheat exec dead on arrival.
@@ -266,7 +279,7 @@ namespace BetterCheats::Panels::DevMenus
 					{
 						pc->CheatManager->ReceiveInitCheatManager();
 						LOG_INFO("DevMenus: ReceiveInitCheatManager dispatched (InitCheatManager unavailable, "
-							"OnCheatManagerCreatedDelegate was NOT broadcast).");
+						         "OnCheatManagerCreatedDelegate was NOT broadcast).");
 					}
 					catch (...)
 					{
@@ -307,22 +320,19 @@ namespace BetterCheats::Panels::DevMenus
 
 		void Tooltip(IModLoaderImGui* imgui, const char* text)
 		{
-			if (text && imgui->IsItemHovered())
-				imgui->SetTooltip(text);
+			if (text && imgui->IsItemHovered()) imgui->SetTooltip(text);
 		}
 
-		void CheatButton(IModLoaderImGui* imgui, const char* label, const char* tooltip,
-			std::function<void(SDK::UCrCheatManager*)> action)
+		void CheatButton(IModLoaderImGui* imgui, const char* label, const char* tooltip, std::function<void(SDK::UCrCheatManager*)> action)
 		{
-			if (imgui->Button(label))
-				Enqueue(label, std::move(action));
+			if (imgui->Button(label)) Enqueue(label, std::move(action));
 			Tooltip(imgui, tooltip);
 		}
 
 		// Exec toggles that take an "Enabled" int rather than a bool — the checkbox
 		// state is UI-side only, since the game exposes no getter to read it back.
-		void CheatToggleInt(IModLoaderImGui* imgui, const char* label, const char* tooltip,
-			bool* state, std::function<void(SDK::UCrCheatManager*, int32_t)> action)
+		void CheatToggleInt(IModLoaderImGui* imgui, const char* label, const char* tooltip, bool* state,
+		                    std::function<void(SDK::UCrCheatManager*, int32_t)> action)
 		{
 			if (imgui->Checkbox(label, state))
 			{
@@ -332,8 +342,8 @@ namespace BetterCheats::Panels::DevMenus
 			Tooltip(imgui, tooltip);
 		}
 
-		void CheatToggleBool(IModLoaderImGui* imgui, const char* label, const char* tooltip,
-			bool* state, std::function<void(SDK::UCrCheatManager*, bool)> action)
+		void CheatToggleBool(IModLoaderImGui* imgui, const char* label, const char* tooltip, bool* state,
+		                     std::function<void(SDK::UCrCheatManager*, bool)> action)
 		{
 			if (imgui->Checkbox(label, state))
 			{
@@ -350,37 +360,36 @@ namespace BetterCheats::Panels::DevMenus
 		{
 			imgui->SeparatorText("Native Developer Menus");
 
-			imgui->TextWrapped(
-				"These broadcast the cheat manager's menu delegates. Nothing native subscribes "
-				"to them - the listener is the Blueprint side of ChimeraUI.CrUW_CheatMenu - so a "
-				"manager we constructed ourselves has no subscribers and these are expected to "
-				"be no-ops. Showing that menu means building the widget directly.");
+			imgui->TextWrapped("These broadcast the cheat manager's menu delegates. Nothing native subscribes "
+			                   "to them - the listener is the Blueprint side of ChimeraUI.CrUW_CheatMenu - so a "
+			                   "manager we constructed ourselves has no subscribers and these are expected to "
+			                   "be no-ops. Showing that menu means building the widget directly.");
 			imgui->Spacing();
 
 			CheatButton(imgui, "Open Dev Cheat Menu", "UCrCheatManager::CheatMenu - broadcasts OnCheatMenuDelegate.",
-				[](SDK::UCrCheatManager* mgr) { mgr->CheatMenu(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->CheatMenu(); });
 
 			imgui->SameLine(0.0f, 8.0f);
 			CheatButton(imgui, "Open Profession Selection",
-				"UCrCheatManager::CheatProfessionSelectionMenu - broadcasts OnProfessionSelectionMenuDelegate.",
-				[](SDK::UCrCheatManager* mgr) { mgr->CheatProfessionSelectionMenu(); });
+			            "UCrCheatManager::CheatProfessionSelectionMenu - broadcasts OnProfessionSelectionMenuDelegate.",
+			            [](SDK::UCrCheatManager* mgr) { mgr->CheatProfessionSelectionMenu(); });
 
 			imgui->Spacing();
 
 			static bool waveTimer = false;
-			CheatToggleBool(imgui, "Show Wave Timer", "Broadcasts OnCheatShowWaveTimerDelegate.",
-				&waveTimer, [](SDK::UCrCheatManager* mgr, bool v) { mgr->ShowWaveTimer(v); });
+			CheatToggleBool(imgui, "Show Wave Timer", "Broadcasts OnCheatShowWaveTimerDelegate.", &waveTimer,
+			                [](SDK::UCrCheatManager* mgr, bool v) { mgr->ShowWaveTimer(v); });
 
 			static bool mapBorder = false;
-			CheatToggleBool(imgui, "Show Debug Map Border Texture", "Broadcasts OnCheatShowDebugMapBorderTextureDelegate.",
-				&mapBorder, [](SDK::UCrCheatManager* mgr, bool v) { mgr->ShowDebugMapBorderTexture(v); });
+			CheatToggleBool(imgui, "Show Debug Map Border Texture", "Broadcasts OnCheatShowDebugMapBorderTextureDelegate.", &mapBorder,
+			                [](SDK::UCrCheatManager* mgr, bool v) { mgr->ShowDebugMapBorderTexture(v); });
 
 			static int fogValue = 1;
 			imgui->SetNextItemWidth(120.0f);
 			imgui->InputInt("##fog_value", &fogValue, 1, 10);
 			imgui->SameLine(0.0f, 8.0f);
 			CheatButton(imgui, "Clear Fog Of War", "Broadcasts OnCheatClearFogOfWarDelegate with the value on the left.",
-				[value = fogValue](SDK::UCrCheatManager* mgr) { mgr->ClearFogOfWar(value); });
+			            [value = fogValue](SDK::UCrCheatManager* mgr) { mgr->ClearFogOfWar(value); });
 		}
 
 		void RenderCameraAndView(IModLoaderImGui* imgui)
@@ -388,24 +397,24 @@ namespace BetterCheats::Panels::DevMenus
 			if (!imgui->CollapsingHeader("Camera & Rendering")) return;
 
 			CheatButton(imgui, "Cycle Debug Cameras", "UCrCheatManager::CycleDebugCameras.",
-				[](SDK::UCrCheatManager* mgr) { mgr->CycleDebugCameras(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->CycleDebugCameras(); });
 			imgui->SameLine(0.0f, 8.0f);
 			CheatButton(imgui, "Toggle Fixed Camera", "UCrCheatManager::ToggleFixedCamera.",
-				[](SDK::UCrCheatManager* mgr) { mgr->ToggleFixedCamera(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->ToggleFixedCamera(); });
 
 			CheatButton(imgui, "Cycle Ability System Debug", "Steps the GAS debug HUD through its categories.",
-				[](SDK::UCrCheatManager* mgr) { mgr->CycleAbilitySystemDebug(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->CycleAbilitySystemDebug(); });
 			imgui->SameLine(0.0f, 8.0f);
 			CheatButton(imgui, "Disable Watermark", "UCrCheatManager::DisableWatermark - clears the build watermark overlay.",
-				[](SDK::UCrCheatManager* mgr) { mgr->DisableWatermark(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->DisableWatermark(); });
 
 			static bool noCameraEffects = false;
-			CheatToggleInt(imgui, "Disable Camera Effects", "UCrCheatManager::DebugDisableCameraEffects.",
-				&noCameraEffects, [](SDK::UCrCheatManager* mgr, int32_t v) { mgr->DebugDisableCameraEffects(v); });
+			CheatToggleInt(imgui, "Disable Camera Effects", "UCrCheatManager::DebugDisableCameraEffects.", &noCameraEffects,
+			               [](SDK::UCrCheatManager* mgr, int32_t v) { mgr->DebugDisableCameraEffects(v); });
 
 			static bool flashlightShadow = false;
-			CheatToggleInt(imgui, "Flashlight Shadow", "UCrCheatManager::FlashlightShadow.",
-				&flashlightShadow, [](SDK::UCrCheatManager* mgr, int32_t v) { mgr->FlashlightShadow(v); });
+			CheatToggleInt(imgui, "Flashlight Shadow", "UCrCheatManager::FlashlightShadow.", &flashlightShadow,
+			               [](SDK::UCrCheatManager* mgr, int32_t v) { mgr->FlashlightShadow(v); });
 		}
 
 		void RenderProgression(IModLoaderImGui* imgui)
@@ -413,28 +422,28 @@ namespace BetterCheats::Panels::DevMenus
 			if (!imgui->CollapsingHeader("Progression & Unlocks")) return;
 
 			CheatButton(imgui, "Unlock All Features", "UCrCheatManager::CheatUnlockAllFeatures.",
-				[](SDK::UCrCheatManager* mgr) { mgr->CheatUnlockAllFeatures(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->CheatUnlockAllFeatures(); });
 			imgui->SameLine(0.0f, 8.0f);
 			CheatButton(imgui, "Unlock All Recipes", "UCrCheatManager::CheatUnlockAllRecipes(true).",
-				[](SDK::UCrCheatManager* mgr) { mgr->CheatUnlockAllRecipes(true); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->CheatUnlockAllRecipes(true); });
 
 			CheatButton(imgui, "Unlock All Buildings", "UCrCheatManager::CheatUnlockAllBuildings(true).",
-				[](SDK::UCrCheatManager* mgr) { mgr->CheatUnlockAllBuildings(true); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->CheatUnlockAllBuildings(true); });
 			imgui->SameLine(0.0f, 8.0f);
 			CheatButton(imgui, "Unlock Upgradeable Buildings", "UCrCheatManager::CheatUnlockAllUpgradeableBuildings.",
-				[](SDK::UCrCheatManager* mgr) { mgr->CheatUnlockAllUpgradeableBuildings(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->CheatUnlockAllUpgradeableBuildings(); });
 
 			CheatButton(imgui, "Unlock Post Forgotten Engine", "UCrCheatManager::CheatUnlockPostForgottenEngine.",
-				[](SDK::UCrCheatManager* mgr) { mgr->CheatUnlockPostForgottenEngine(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->CheatUnlockPostForgottenEngine(); });
 			imgui->SameLine(0.0f, 8.0f);
 			CheatButton(imgui, "Max All Corporations", "UCrCheatManager::CheatMaxAllCorporations.",
-				[](SDK::UCrCheatManager* mgr) { mgr->CheatMaxAllCorporations(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->CheatMaxAllCorporations(); });
 
 			CheatButton(imgui, "Max All Skills", "UCrCheatManager::CheatMaxAllSkills.",
-				[](SDK::UCrCheatManager* mgr) { mgr->CheatMaxAllSkills(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->CheatMaxAllSkills(); });
 			imgui->SameLine(0.0f, 8.0f);
 			CheatButton(imgui, "Unconditional Base Core Upgrade", "UCrCheatManager::CheatUnconditionalBaseCoreUpgrade(true).",
-				[](SDK::UCrCheatManager* mgr) { mgr->CheatUnconditionalBaseCoreUpgrade(true); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->CheatUnconditionalBaseCoreUpgrade(true); });
 
 			imgui->Spacing();
 
@@ -443,17 +452,17 @@ namespace BetterCheats::Panels::DevMenus
 			imgui->InputInt("##skill_level", &skillLevel, 1, 5);
 			imgui->SameLine(0.0f, 8.0f);
 			CheatButton(imgui, "Set All Skills Level", "UCrCheatManager::CheatSetAllSkillsLevel.",
-				[value = skillLevel](SDK::UCrCheatManager* mgr) { mgr->CheatSetAllSkillsLevel(value); });
+			            [value = skillLevel](SDK::UCrCheatManager* mgr) { mgr->CheatSetAllSkillsLevel(value); });
 
 			static int dataPoints = 1000;
 			imgui->SetNextItemWidth(120.0f);
 			imgui->InputInt("##data_points", &dataPoints, 100, 1000);
 			imgui->SameLine(0.0f, 8.0f);
 			CheatButton(imgui, "Add Data Points", "UCrCheatManager::CheatAddDataPoints.",
-				[value = dataPoints](SDK::UCrCheatManager* mgr) { mgr->CheatAddDataPoints(value); });
+			            [value = dataPoints](SDK::UCrCheatManager* mgr) { mgr->CheatAddDataPoints(value); });
 			imgui->SameLine(0.0f, 8.0f);
 			CheatButton(imgui, "Set Data Points", "UCrCheatManager::CheatSetDataPoints.",
-				[value = dataPoints](SDK::UCrCheatManager* mgr) { mgr->CheatSetDataPoints(value); });
+			            [value = dataPoints](SDK::UCrCheatManager* mgr) { mgr->CheatSetDataPoints(value); });
 		}
 
 		void RenderFlowAndObjectives(IModLoaderImGui* imgui)
@@ -461,25 +470,25 @@ namespace BetterCheats::Panels::DevMenus
 			if (!imgui->CollapsingHeader("Objectives, Tutorial & Flow")) return;
 
 			CheatButton(imgui, "Tutorial Start", "UCrCheatManager::DebugTutorialStart.",
-				[](SDK::UCrCheatManager* mgr) { mgr->DebugTutorialStart(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->DebugTutorialStart(); });
 			imgui->SameLine(0.0f, 8.0f);
 			CheatButton(imgui, "Tutorial Skip", "UCrCheatManager::DebugTutorialSkip.",
-				[](SDK::UCrCheatManager* mgr) { mgr->DebugTutorialSkip(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->DebugTutorialSkip(); });
 
 			CheatButton(imgui, "Complete Current Objective", "UCrCheatManager::ObjectivesCompleteCurrent.",
-				[](SDK::UCrCheatManager* mgr) { mgr->ObjectivesCompleteCurrent(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->ObjectivesCompleteCurrent(); });
 			imgui->SameLine(0.0f, 8.0f);
 			CheatButton(imgui, "Reset Current Objective", "UCrCheatManager::ObjectivesResetCurrent.",
-				[](SDK::UCrCheatManager* mgr) { mgr->ObjectivesResetCurrent(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->ObjectivesResetCurrent(); });
 
 			CheatButton(imgui, "Deactivate All Objectives", "UCrCheatManager::ObjectivesDeactivateAll.",
-				[](SDK::UCrCheatManager* mgr) { mgr->ObjectivesDeactivateAll(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->ObjectivesDeactivateAll(); });
 			imgui->SameLine(0.0f, 8.0f);
 			CheatButton(imgui, "Skip Next Loading Screen", "UCrCheatManager::SkipNextLoadingScreen.",
-				[](SDK::UCrCheatManager* mgr) { mgr->SkipNextLoadingScreen(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->SkipNextLoadingScreen(); });
 
 			CheatButton(imgui, "Run FE Main Engine", "UCrCheatManager::RunFEMainEngine.",
-				[](SDK::UCrCheatManager* mgr) { mgr->RunFEMainEngine(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->RunFEMainEngine(); });
 
 			imgui->Spacing();
 
@@ -488,26 +497,26 @@ namespace BetterCheats::Panels::DevMenus
 			imgui->InputText("##objective_name", objectiveName, sizeof(objectiveName));
 			imgui->SameLine(0.0f, 8.0f);
 			CheatButton(imgui, "Activate Objective", "UCrCheatManager::ObjectivesActivate with the name on the left.",
-				[name = Widen(objectiveName)](SDK::UCrCheatManager* mgr)
-				{
-					if (name.empty()) return;
-					// SDK::FString aliases the buffer it is handed rather than copying,
-					// so the captured string has to outlive the ProcessEvent call.
-					SDK::FString arg(name.c_str());
-					mgr->ObjectivesActivate(arg);
-				});
+			            [name = Widen(objectiveName)](SDK::UCrCheatManager* mgr)
+			            {
+							if (name.empty()) return;
+							// SDK::FString aliases the buffer it is handed rather than copying,
+							// so the captured string has to outlive the ProcessEvent call.
+							SDK::FString arg(name.c_str());
+							mgr->ObjectivesActivate(arg);
+						});
 
 			static char flowName[128] = {};
 			imgui->SetNextItemWidth(220.0f);
 			imgui->InputText("##flow_name", flowName, sizeof(flowName));
 			imgui->SameLine(0.0f, 8.0f);
 			CheatButton(imgui, "Exec Flow", "UCrCheatManager::DebugExecFlow with the name on the left.",
-				[name = Widen(flowName)](SDK::UCrCheatManager* mgr)
-				{
-					if (name.empty()) return;
-					SDK::FString arg(name.c_str());
-					mgr->DebugExecFlow(arg);
-				});
+			            [name = Widen(flowName)](SDK::UCrCheatManager* mgr)
+			            {
+							if (name.empty()) return;
+							SDK::FString arg(name.c_str());
+							mgr->DebugExecFlow(arg);
+						});
 		}
 
 		void RenderDebugToggles(IModLoaderImGui* imgui)
@@ -515,43 +524,43 @@ namespace BetterCheats::Panels::DevMenus
 			if (!imgui->CollapsingHeader("Debug Toggles & Visualisation")) return;
 
 			CheatButton(imgui, "Toggle Player Progression EXP Info", "UCrCheatManager::DebugTogglePlayerProgressionExpInfo.",
-				[](SDK::UCrCheatManager* mgr) { mgr->DebugTogglePlayerProgressionExpInfo(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->DebugTogglePlayerProgressionExpInfo(); });
 			CheatButton(imgui, "Toggle Co-op HUD Health Info", "UCrCheatManager::DebugToggleCoopHudHealthInfo.",
-				[](SDK::UCrCheatManager* mgr) { mgr->DebugToggleCoopHudHealthInfo(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->DebugToggleCoopHudHealthInfo(); });
 			CheatButton(imgui, "Toggle Harvester No Damage", "UCrCheatManager::DebugToggleHarvesterNoDamage.",
-				[](SDK::UCrCheatManager* mgr) { mgr->DebugToggleHarvesterNoDamage(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->DebugToggleHarvesterNoDamage(); });
 			CheatButton(imgui, "Toggle Mining Resource Durations", "UCrCheatManager::DebugToggleShowMiningResourceDurations.",
-				[](SDK::UCrCheatManager* mgr) { mgr->DebugToggleShowMiningResourceDurations(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->DebugToggleShowMiningResourceDurations(); });
 			CheatButton(imgui, "Toggle Gatherable Plant Visualisation", "UCrCheatManager::DebugToggleGatherablePlantRegularVisualisation.",
-				[](SDK::UCrCheatManager* mgr) { mgr->DebugToggleGatherablePlantRegularVisualisation(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->DebugToggleGatherablePlantRegularVisualisation(); });
 			CheatButton(imgui, "Toggle PCG Gatherables Generation", "UCrCheatManager::DebugTogglePCGGatherablesGenerationEnabled.",
-				[](SDK::UCrCheatManager* mgr) { mgr->DebugTogglePCGGatherablesGenerationEnabled(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->DebugTogglePCGGatherablesGenerationEnabled(); });
 			CheatButton(imgui, "Toggle Single-Bullet Reload Debug", "UCrCheatManager::DebugToggleReloadSingleBulletPrintDebugInfo.",
-				[](SDK::UCrCheatManager* mgr) { mgr->DebugToggleReloadSingleBulletPrintDebugInfo(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->DebugToggleReloadSingleBulletPrintDebugInfo(); });
 			CheatButton(imgui, "Show Zipline Connections", "UCrCheatManager::CheatShowZiplineConnections.",
-				[](SDK::UCrCheatManager* mgr) { mgr->CheatShowZiplineConnections(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->CheatShowZiplineConnections(); });
 
 			imgui->Spacing();
 
 			static bool baseCoreRange = false;
-			CheatToggleBool(imgui, "Show Base Core Range", "UCrCheatManager::CheatShowBaseCoreRange.",
-				&baseCoreRange, [](SDK::UCrCheatManager* mgr, bool v) { mgr->CheatShowBaseCoreRange(v); });
+			CheatToggleBool(imgui, "Show Base Core Range", "UCrCheatManager::CheatShowBaseCoreRange.", &baseCoreRange,
+			                [](SDK::UCrCheatManager* mgr, bool v) { mgr->CheatShowBaseCoreRange(v); });
 
 			static bool hints = false;
-			CheatToggleInt(imgui, "Hints", "UCrCheatManager::Hints.",
-				&hints, [](SDK::UCrCheatManager* mgr, int32_t v) { mgr->Hints(v); });
+			CheatToggleInt(imgui, "Hints", "UCrCheatManager::Hints.", &hints, [](SDK::UCrCheatManager* mgr, int32_t v) { mgr->Hints(v); });
 
 			static bool blockProgressionNotify = false;
 			CheatToggleBool(imgui, "Block Progression Notifications", "UCrCheatManager::CheatSetBlockProgressionNotification.",
-				&blockProgressionNotify, [](SDK::UCrCheatManager* mgr, bool v) { mgr->CheatSetBlockProgressionNotification(v); });
+			                &blockProgressionNotify,
+			                [](SDK::UCrCheatManager* mgr, bool v) { mgr->CheatSetBlockProgressionNotification(v); });
 
 			static bool ignoreBaseCore = false;
-			CheatToggleBool(imgui, "Ignore Base Core", "UCrCheatManager::CheatIgnoreBaseCore.",
-				&ignoreBaseCore, [](SDK::UCrCheatManager* mgr, bool v) { mgr->CheatIgnoreBaseCore(v); });
+			CheatToggleBool(imgui, "Ignore Base Core", "UCrCheatManager::CheatIgnoreBaseCore.", &ignoreBaseCore,
+			                [](SDK::UCrCheatManager* mgr, bool v) { mgr->CheatIgnoreBaseCore(v); });
 
 			static bool ignoreBuildCost = false;
-			CheatToggleInt(imgui, "Ignore Building Cost", "UCrCheatManager::CheatIgnoreBuildingCost.",
-				&ignoreBuildCost, [](SDK::UCrCheatManager* mgr, int32_t v) { mgr->CheatIgnoreBuildingCost(v); });
+			CheatToggleInt(imgui, "Ignore Building Cost", "UCrCheatManager::CheatIgnoreBuildingCost.", &ignoreBuildCost,
+			               [](SDK::UCrCheatManager* mgr, int32_t v) { mgr->CheatIgnoreBuildingCost(v); });
 		}
 
 		void RenderWaveAndWorld(IModLoaderImGui* imgui)
@@ -559,16 +568,16 @@ namespace BetterCheats::Panels::DevMenus
 			if (!imgui->CollapsingHeader("Heat Wave & World")) return;
 
 			CheatButton(imgui, "Start Heat Wave", "UCrCheatManager::CheatStartHeatWave.",
-				[](SDK::UCrCheatManager* mgr) { mgr->CheatStartHeatWave(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->CheatStartHeatWave(); });
 			imgui->SameLine(0.0f, 8.0f);
 			CheatButton(imgui, "Start Pre-Heat Wave", "UCrCheatManager::CheatStartPreHeatWave.",
-				[](SDK::UCrCheatManager* mgr) { mgr->CheatStartPreHeatWave(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->CheatStartPreHeatWave(); });
 			imgui->SameLine(0.0f, 8.0f);
 			CheatButton(imgui, "Pause Heat Wave", "UCrCheatManager::CheatPauseHeatWave.",
-				[](SDK::UCrCheatManager* mgr) { mgr->CheatPauseHeatWave(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->CheatPauseHeatWave(); });
 
 			CheatButton(imgui, "Uncover Map POIs", "UCrCheatManager::MapMenuUncoverPOI.",
-				[](SDK::UCrCheatManager* mgr) { mgr->MapMenuUncoverPOI(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->MapMenuUncoverPOI(); });
 
 			imgui->Spacing();
 
@@ -577,7 +586,7 @@ namespace BetterCheats::Panels::DevMenus
 			imgui->InputInt("##radiation_borders", &radiationBorders, 1, 5);
 			imgui->SameLine(0.0f, 8.0f);
 			CheatButton(imgui, "Set Radiation Borders Level", "UCrCheatManager::SetRadiationBordersLevel.",
-				[value = radiationBorders](SDK::UCrCheatManager* mgr) { mgr->SetRadiationBordersLevel(value); });
+			            [value = radiationBorders](SDK::UCrCheatManager* mgr) { mgr->SetRadiationBordersLevel(value); });
 		}
 
 		void RenderSelf(IModLoaderImGui* imgui)
@@ -585,58 +594,56 @@ namespace BetterCheats::Panels::DevMenus
 			if (!imgui->CollapsingHeader("Self & Loadout")) return;
 
 			CheatButton(imgui, "Give Default Weapons", "UCrCheatManager::CheatGiveDefaultWeapons.",
-				[](SDK::UCrCheatManager* mgr) { mgr->CheatGiveDefaultWeapons(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->CheatGiveDefaultWeapons(); });
 			imgui->SameLine(0.0f, 8.0f);
 			CheatButton(imgui, "Quick Add Items", "UCrCheatManager::CheatQuickAddItems.",
-				[](SDK::UCrCheatManager* mgr) { mgr->CheatQuickAddItems(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->CheatQuickAddItems(); });
 			imgui->SameLine(0.0f, 8.0f);
 			CheatButton(imgui, "Quick Add Ammo", "UCrCheatManager::CheatQuickAddAmmo.",
-				[](SDK::UCrCheatManager* mgr) { mgr->CheatQuickAddAmmo(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->CheatQuickAddAmmo(); });
 
-			CheatButton(imgui, "Immortal", "UCrCheatManager::Immortal.",
-				[](SDK::UCrCheatManager* mgr) { mgr->Immortal(); });
+			CheatButton(imgui, "Immortal", "UCrCheatManager::Immortal.", [](SDK::UCrCheatManager* mgr) { mgr->Immortal(); });
 			imgui->SameLine(0.0f, 8.0f);
-			CheatButton(imgui, "Has All Keys", "UCrCheatManager::HasAllKeys.",
-				[](SDK::UCrCheatManager* mgr) { mgr->HasAllKeys(); });
+			CheatButton(imgui, "Has All Keys", "UCrCheatManager::HasAllKeys.", [](SDK::UCrCheatManager* mgr) { mgr->HasAllKeys(); });
 			imgui->SameLine(0.0f, 8.0f);
 			CheatButton(imgui, "Cancel Activated Abilities", "UCrCheatManager::CancelActivatedAbilities.",
-				[](SDK::UCrCheatManager* mgr) { mgr->CancelActivatedAbilities(); });
+			            [](SDK::UCrCheatManager* mgr) { mgr->CancelActivatedAbilities(); });
 
 			imgui->Spacing();
 
 			static bool unlimitedHealth = false;
 			CheatToggleInt(imgui, "Unlimited Health", nullptr, &unlimitedHealth,
-				[](SDK::UCrCheatManager* mgr, int32_t v) { mgr->UnlimitedHealth(v); });
+			               [](SDK::UCrCheatManager* mgr, int32_t v) { mgr->UnlimitedHealth(v); });
 			static bool unlimitedShield = false;
 			CheatToggleInt(imgui, "Unlimited Shield", nullptr, &unlimitedShield,
-				[](SDK::UCrCheatManager* mgr, int32_t v) { mgr->UnlimitedShield(v); });
+			               [](SDK::UCrCheatManager* mgr, int32_t v) { mgr->UnlimitedShield(v); });
 			static bool unlimitedAmmo = false;
 			CheatToggleInt(imgui, "Unlimited Ammo", nullptr, &unlimitedAmmo,
-				[](SDK::UCrCheatManager* mgr, int32_t v) { mgr->UnlimitedAmmo(v); });
+			               [](SDK::UCrCheatManager* mgr, int32_t v) { mgr->UnlimitedAmmo(v); });
 			static bool unlimitedGrenades = false;
 			CheatToggleInt(imgui, "Unlimited Grenades", nullptr, &unlimitedGrenades,
-				[](SDK::UCrCheatManager* mgr, int32_t v) { mgr->UnlimitedGrenades(v); });
+			               [](SDK::UCrCheatManager* mgr, int32_t v) { mgr->UnlimitedGrenades(v); });
 			static bool unlimitedEnergy = false;
 			CheatToggleInt(imgui, "Unlimited Energy", nullptr, &unlimitedEnergy,
-				[](SDK::UCrCheatManager* mgr, int32_t v) { mgr->UnlimitedEnergy(v); });
+			               [](SDK::UCrCheatManager* mgr, int32_t v) { mgr->UnlimitedEnergy(v); });
 			static bool unlimitedOxygen = false;
 			CheatToggleInt(imgui, "Unlimited Oxygen", nullptr, &unlimitedOxygen,
-				[](SDK::UCrCheatManager* mgr, int32_t v) { mgr->UnlimitedOxygen(v); });
+			               [](SDK::UCrCheatManager* mgr, int32_t v) { mgr->UnlimitedOxygen(v); });
 			static bool unlimitedCalories = false;
 			CheatToggleInt(imgui, "Unlimited Calories", nullptr, &unlimitedCalories,
-				[](SDK::UCrCheatManager* mgr, int32_t v) { mgr->UnlimitedCalories(v); });
+			               [](SDK::UCrCheatManager* mgr, int32_t v) { mgr->UnlimitedCalories(v); });
 			static bool unlimitedHydration = false;
 			CheatToggleInt(imgui, "Unlimited Hydration", nullptr, &unlimitedHydration,
-				[](SDK::UCrCheatManager* mgr, int32_t v) { mgr->UnlimitedHydration(v); });
+			               [](SDK::UCrCheatManager* mgr, int32_t v) { mgr->UnlimitedHydration(v); });
 			static bool unlimitedMedTool = false;
 			CheatToggleInt(imgui, "Unlimited Med Tool", nullptr, &unlimitedMedTool,
-				[](SDK::UCrCheatManager* mgr, int32_t v) { mgr->UnlimitedMedTool(v); });
+			               [](SDK::UCrCheatManager* mgr, int32_t v) { mgr->UnlimitedMedTool(v); });
 			static bool unlimitedWeaponHeat = false;
 			CheatToggleInt(imgui, "Unlimited Weapon Heat", nullptr, &unlimitedWeaponHeat,
-				[](SDK::UCrCheatManager* mgr, int32_t v) { mgr->UnlimitedWeaponHeat(v); });
+			               [](SDK::UCrCheatManager* mgr, int32_t v) { mgr->UnlimitedWeaponHeat(v); });
 			static bool superSpeed = false;
 			CheatToggleInt(imgui, "Super Speed", "UCrCheatManager::CheatSuperSpeed.", &superSpeed,
-				[](SDK::UCrCheatManager* mgr, int32_t v) { mgr->CheatSuperSpeed(v); });
+			               [](SDK::UCrCheatManager* mgr, int32_t v) { mgr->CheatSuperSpeed(v); });
 		}
 	}
 
@@ -683,16 +690,16 @@ namespace BetterCheats::Panels::DevMenus
 		if (!snap.cheatManagerFound)
 		{
 			imgui->TextColored(1.0f, 0.4f, 0.4f, 1.0f, "PlayerController->CheatManager is null.");
-			imgui->TextWrapped(
-				"This build never populates it on its own. Construct one and attach it to "
-				"the local player controller to unlock the cheat execs below.");
+			imgui->TextWrapped("This build never populates it on its own. Construct one and attach it to "
+			                   "the local player controller to unlock the cheat execs below.");
 			imgui->Spacing();
 			if (imgui->Button("Create Cheat Manager"))
 			{
 				LOG_INFO("DevMenus: requesting cheat manager creation.");
 				g_createCheatManagerRequested.store(true);
 			}
-			Tooltip(imgui, "Constructs a UCrCheatManager via UGameplayStatics::SpawnObject and assigns it to PlayerController->CheatManager.");
+			Tooltip(imgui,
+			        "Constructs a UCrCheatManager via UGameplayStatics::SpawnObject and assigns it to PlayerController->CheatManager.");
 			return;
 		}
 
@@ -703,7 +710,7 @@ namespace BetterCheats::Panels::DevMenus
 		if (!snap.outerIsController)
 		{
 			imgui->TextColored(1.0f, 0.4f, 0.4f, 1.0f,
-				"Outer is not the player controller - GetWorld() will fail and every exec is a no-op.");
+			                   "Outer is not the player controller - GetWorld() will fail and every exec is a no-op.");
 		}
 		if (!snap.worldResolved)
 		{
@@ -712,8 +719,7 @@ namespace BetterCheats::Panels::DevMenus
 
 		if (!snap.isCrCheatManager)
 		{
-			imgui->TextColored(1.0f, 0.4f, 0.4f, 1.0f,
-				"Not a UCrCheatManager - the Chimera cheat execs are unavailable.");
+			imgui->TextColored(1.0f, 0.4f, 0.4f, 1.0f, "Not a UCrCheatManager - the Chimera cheat execs are unavailable.");
 			return;
 		}
 
@@ -728,11 +734,10 @@ namespace BetterCheats::Panels::DevMenus
 
 		imgui->Spacing();
 		imgui->SeparatorText("Probes");
-		imgui->TextWrapped(
-			"These two are the only cheats whose full native body is visible in the IDA dump, "
-			"so they are the honest test of whether dispatch works. SetRadiationBordersLevel "
-			"writes a LogCrCheat warning when its subsystem is missing, so it produces evidence "
-			"either way.");
+		imgui->TextWrapped("These two are the only cheats whose full native body is visible in the IDA dump, "
+		                   "so they are the honest test of whether dispatch works. SetRadiationBordersLevel "
+		                   "writes a LogCrCheat warning when its subsystem is missing, so it produces evidence "
+		                   "either way.");
 		imgui->Spacing();
 
 		static int probeRadiation = 1;
@@ -740,13 +745,12 @@ namespace BetterCheats::Panels::DevMenus
 		imgui->InputInt("##probe_radiation", &probeRadiation, 1, 5);
 		imgui->SameLine(0.0f, 8.0f);
 		CheatButton(imgui, "Probe: SetRadiationBordersLevel",
-			"Confirmed real body: resolves UCrRadiationBordersSubsystem and calls SetRadiationLevel.",
-			[value = probeRadiation](SDK::UCrCheatManager* mgr) { mgr->SetRadiationBordersLevel(value); });
+		            "Confirmed real body: resolves UCrRadiationBordersSubsystem and calls SetRadiationLevel.",
+		            [value = probeRadiation](SDK::UCrCheatManager* mgr) { mgr->SetRadiationBordersLevel(value); });
 
 		static bool probeHints = false;
-		CheatToggleInt(imgui, "Probe: Hints",
-			"Confirmed real body: resolves UCrHintsSubsystem.",
-			&probeHints, [](SDK::UCrCheatManager* mgr, int32_t v) { mgr->Hints(v); });
+		CheatToggleInt(imgui, "Probe: Hints", "Confirmed real body: resolves UCrHintsSubsystem.", &probeHints,
+		               [](SDK::UCrCheatManager* mgr, int32_t v) { mgr->Hints(v); });
 
 		imgui->Spacing();
 		RenderNativeMenus(imgui);

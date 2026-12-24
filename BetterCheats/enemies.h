@@ -2,7 +2,10 @@
 
 #include "plugin_interface.h"
 
-namespace SDK { class AActor; }
+namespace SDK
+{
+	class AActor;
+}
 
 namespace BetterCheats::Panels::Enemies
 {

@@ -30,8 +30,8 @@ static std::optional<Reply> Parse(const std::string& text)
 
 int RunServerProtocolTest()
 {
-	CHECK(BuildRequest(42, "cheat.give", { { "item", "DA_IronOre" }, { "count", "500" } })
-		== Wire("req|1|42|cheat.give|item=DA_IronOre|count=500"));
+	CHECK(BuildRequest(42, "cheat.give", { { "item", "DA_IronOre" }, { "count", "500" } }) ==
+	      Wire("req|1|42|cheat.give|item=DA_IronOre|count=500"));
 	CHECK(BuildRequest(41, "cap", {}) == Wire("req|1|41|cap"));
 	CHECK(!BuildRequest(0, "cap", {}));
 	CHECK(!BuildRequest(1, "cap", { { "a", Wire("x|y") } }));
@@ -48,8 +48,8 @@ int RunServerProtocolTest()
 	CHECK(Parse("res|1|7|refused|" + std::string(500, 'a'))->reason.size() == kMaxReason);
 	CHECK(Clip("ab\xC3\xA9", 3) == "ab");
 
-	for (const char* bad : { "", "res|1|7|ok", "req|1|7|ok|x", "res|2|7|ok|x", "res|1|0|ok|x",
-		"res|1|-7|ok|x", "res|1|2147483648|ok|x", "res|1|99999999999999999999|ok|x", "res|1|7|ok|a\nb" })
+	for (const char* bad : { "", "res|1|7|ok", "req|1|7|ok|x", "res|2|7|ok|x", "res|1|0|ok|x", "res|1|-7|ok|x", "res|1|2147483648|ok|x",
+	                         "res|1|99999999999999999999|ok|x", "res|1|7|ok|a\nb" })
 		CHECK(!Parse(bad));
 	CHECK(!Parse("res|1|7|ok|" + std::string(kMaxMessage, 'a')));
 	CHECK(!ParseReply(nullptr, 4));
@@ -73,17 +73,17 @@ int RunServerProtocolTest()
 	};
 	for (const char* rule : { "free", "anywhere", "unlock" })
 	{
-		CHECK(ruled("|cheat.build=1,on", rule).on);          // an older server: no list
+		CHECK(ruled("|cheat.build=1,on", rule).on); // an older server: no list
 		CHECK(ruled("|cheat.build=1,on|build.rules=free,anywhere,unlock", rule).on);
 		CHECK(!ruled("|cheat.build=1,off|build.rules=free,anywhere,unlock", rule).on);
 		CHECK(ruled("|build.rules=free,anywhere,unlock", rule).version == 0);
 		for (const char* none : { "|cheat.build=1,on|build.rules=", "|cheat.build=1,on|build.rules=none",
-			"|cheat.build=1,on|build.rules=,,,", "|cheat.build=1,on|build.rules=teleport,FREE, unlock,anywhere " })
+		                          "|cheat.build=1,on|build.rules=,,,", "|cheat.build=1,on|build.rules=teleport,FREE, unlock,anywhere " })
 			CHECK(!ruled(none, rule).on && ruled(none, rule).version == 1);
 	}
 	const char* const some = "|cheat.build=1,on|build.rules=later,unlock,unlock|later=on";
 	CHECK(ruled(some, "unlock").on && !ruled(some, "free").on && !ruled(some, "anywhere").on);
-	CHECK(ruled(some, nullptr).on);                              // an op with no rule
+	CHECK(ruled(some, nullptr).on); // an op with no rule
 	CHECK(!ruled(("|cheat.build=1,on|build.rules=" + std::string(900, 'f')).c_str(), "free").on);
 
 	CHECK(IsLoaderTagTooOld("v1.27.3") && IsLoaderTagTooOld("1.23.2-gss.4") && !IsLoaderTagTooOld("1.28.0-rc.6"));
@@ -96,7 +96,7 @@ int RunServerProtocolTest()
 	for (int result : { 0, -1, -2, -3, 99 })
 		CHECK(SendFailureText(result) && *SendFailureText(result));
 
-	Waiting<int> waiting;
+	Waiting<int>       waiting;
 	std::set<uint32_t> ids;
 	for (int i = 0; i < static_cast<int>(kMaxWaiting); ++i)
 		ids.insert(waiting.Add(i, 1000 + i));
@@ -116,42 +116,46 @@ int RunServerProtocolTest()
 
 	// Sender, receiver and timer on their own threads under the owner's lock:
 	// every request ends exactly once.
-	Waiting<int> shared;
-	std::mutex lock;
-	int sent = 0, answered = 0, timedOut = 0;
-	bool done = false;
+	Waiting<int>          shared;
+	std::mutex            lock;
+	int                   sent = 0, answered = 0, timedOut = 0;
+	bool                  done = false;
 	std::vector<uint32_t> replies;
-	std::thread sender([&] {
-		while (sent < 2000)
+	std::thread           sender(
+		[&]
 		{
-			std::lock_guard<std::mutex> hold(lock);
-			if (const uint32_t id = shared.Add(sent, 0))
+			while (sent < 2000)
 			{
-				++sent;
-				if (id % 3)
-					replies.push_back(id);
+				std::lock_guard<std::mutex> hold(lock);
+				if (const uint32_t id = shared.Add(sent, 0))
+				{
+					++sent;
+					if (id % 3) replies.push_back(id);
+				}
 			}
-		}
-	});
-	std::thread receiver([&] {
-		for (bool stop = false; !stop;)
+		});
+	std::thread receiver(
+		[&]
 		{
-			std::lock_guard<std::mutex> hold(lock);
-			for (uint32_t id : replies)
-				answered += shared.Take(id).has_value() + shared.Take(id).has_value();
-			replies.clear();
-			stop = done;
-		}
-	});
-	std::thread timer([&] {
-		for (bool stop = false; !stop;)
+			for (bool stop = false; !stop;)
+			{
+				std::lock_guard<std::mutex> hold(lock);
+				for (uint32_t id : replies)
+					answered += shared.Take(id).has_value() + shared.Take(id).has_value();
+				replies.clear();
+				stop = done;
+			}
+		});
+	std::thread timer(
+		[&]
 		{
-			std::lock_guard<std::mutex> hold(lock);
-			if (shared.Full() && replies.empty())
-				timedOut += static_cast<int>(shared.Expire(kTimeoutMs).size());
-			stop = done;
-		}
-	});
+			for (bool stop = false; !stop;)
+			{
+				std::lock_guard<std::mutex> hold(lock);
+				if (shared.Full() && replies.empty()) timedOut += static_cast<int>(shared.Expire(kTimeoutMs).size());
+				stop = done;
+			}
+		});
 	sender.join();
 	{
 		std::lock_guard<std::mutex> hold(lock);
@@ -174,12 +178,12 @@ int RunServerProtocolTest()
 		const auto reply = Parse(std::string("res|1|1|ok|State.") + fields);
 		return reply ? HeldFields(*reply, what) : Fields{ { "unparsed", "" } };
 	};
-	const Held all[] = { Held::Stack, Held::Wave, Held::Power, Held::Corp, Held::Enemy, Held::Weapon,
-		Held::Grid, Held::Plant, Held::Mine, Held::Stat, Held::BuildParts, Held::BuildUnlock, Held::Move };
+	const Held all[] = { Held::Stack, Held::Wave, Held::Power, Held::Corp,       Held::Enemy,       Held::Weapon, Held::Grid,
+	                     Held::Plant, Held::Mine, Held::Stat,  Held::BuildParts, Held::BuildUnlock, Held::Move };
 	for (Held what : all)
-		CHECK(held("", what).empty());                    // missing keys
+		CHECK(held("", what).empty()); // missing keys
 	for (Held what : all)
-		CHECK(held("|later=on", what).empty());           // unknown keys
+		CHECK(held("|later=on", what).empty()); // unknown keys
 
 	CHECK((held("|stack=250", Held::Stack) == Fields{ { "size", "250" } }));
 	CHECK((held("|stack=off", Held::Stack) == Fields{ { "size", "0" } }));
@@ -197,8 +201,7 @@ int RunServerProtocolTest()
 	for (const char* bad : { "|weapon=2", "|weapon=2,9", "|weapon=26,1", "|weapon=2,1,1", "|weapon=," })
 		CHECK(held(bad, Held::Weapon).empty());
 	CHECK((held("|grid=10x12", Held::Grid) == Fields{ { "cols", "10" }, { "rows", "12" } }));
-	CHECK(held("|grid=7x12", Held::Grid).empty() && held("|grid=10x41", Held::Grid).empty()
-		&& held("|grid=off", Held::Grid).empty());
+	CHECK(held("|grid=7x12", Held::Grid).empty() && held("|grid=10x41", Held::Grid).empty() && held("|grid=off", Held::Grid).empty());
 	CHECK((held("|plant=3", Held::Plant) == Fields{ { "mult", "3" } }));
 	CHECK((held("|plant=off", Held::Plant) == Fields{ { "mult", "1" } }));
 	CHECK(held("|plant=6", Held::Plant).empty());
@@ -208,7 +211,7 @@ int RunServerProtocolTest()
 	for (const char* stat : kStats)
 		every += (every.empty() ? "" : ",") + std::string(stat);
 	CHECK(every == "health,energy,shield,hydration,calories,oxygen,toxicity,radiation,heat,drain,"
-		"corrosion,infection,temperature");
+	               "corrosion,infection,temperature");
 	CHECK((held(("|lock=" + every).c_str(), Held::Stat) == Fields{ { "locks", every } }));
 	CHECK((held("|lock=none", Held::Stat) == Fields{ { "locks", "" } }));
 	// Keys that follow the list in the same reply stay out of it.
@@ -216,8 +219,8 @@ int RunServerProtocolTest()
 	CHECK((held("|lock=none|fly=off|speed=off", Held::Stat) == Fields{ { "locks", "" } }));
 	CHECK(held("|fly=off|speed=off", Held::Stat).empty());
 	CHECK((held("|lock=drain,mana,health,drain,", Held::Stat) == Fields{ { "locks", "health,drain" } }));
-	for (const char* bad : { "|lock=", "|lock=,", "|lock=mana", "|lock=on", "|lock=Health", "|lock= health",
-		"|lock=healthy,heal", "|lock=health;drain", "|lock=%s%n", "|locks=health", "|lock" })
+	for (const char* bad : { "|lock=", "|lock=,", "|lock=mana", "|lock=on", "|lock=Health", "|lock= health", "|lock=healthy,heal",
+	                         "|lock=health;drain", "|lock=%s%n", "|locks=health", "|lock" })
 		CHECK(held(bad, Held::Stat).empty());
 	CHECK(held(("|lock=" + std::string(900, 'h')).c_str(), Held::Stat).empty());
 	CHECK((held(("|lock=" + std::string(900, ',') + "heat").c_str(), Held::Stat) == Fields{ { "locks", "heat" } }));
@@ -235,7 +238,7 @@ int RunServerProtocolTest()
 	CHECK((StatValueFields("temperature", -12.5f) == Fields{ { "stat", "temperature" }, { "value", "-12.50" } }));
 	CHECK((StatValueFields("heat", 1.0e9f) == Fields{ { "stat", "heat" }, { "value", "1000000000.00" } }));
 	for (float bad : { std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity(),
-		-std::numeric_limits<float>::infinity(), 1.0e10f, -1.0e10f })
+	                   -std::numeric_limits<float>::infinity(), 1.0e10f, -1.0e10f })
 		CHECK(!StatValueFields("health", bad));
 	std::setlocale(LC_ALL, "de-DE");
 	CHECK((StatValueFields("health", 2.5f) == Fields{ { "stat", "health" }, { "value", "2.50" } }));
@@ -250,13 +253,13 @@ int RunServerProtocolTest()
 	};
 	const PowerList two = listed("|count=2|b0=DA_Wind~wind~500~100|b1=DA_Solar~~2.5~2.5");
 	CHECK(two.entries.size() == 2 && !two.more);
-	CHECK(two.entries.size() == 2 && two.entries[0].asset == "DA_Wind" && two.entries[0].value == 500.0f
-		&& two.entries[0].normal == 100.0f && two.entries[1].asset == "DA_Solar" && two.entries[1].value == 2.5f);
+	CHECK(two.entries.size() == 2 && two.entries[0].asset == "DA_Wind" && two.entries[0].value == 500.0f &&
+	      two.entries[0].normal == 100.0f && two.entries[1].asset == "DA_Solar" && two.entries[1].value == 2.5f);
 	CHECK(listed("|count=0").entries.empty());
 	CHECK(listed("|b0=DA_Wind~wind~1~1|more=1").more && !listed("|more=0").more);
-	for (const char* bad : { "|b0=DA_Wind~wind~1", "|b0=DA_Wind~wind~1~1~1", "|b0=~wind~1~1",
-		"|b0=DA_Wind~wind~x~1", "|b0=DA_Wind~wind~1~-1", "|b0=DA_Wind~wind~inf~1", "|b0=DA_Wind~wind~1e10~1",
-		"|b=DA_Wind~wind~1~1", "|bx=DA_Wind~wind~1~1", "|x0=DA_Wind~wind~1~1" })
+	for (const char* bad :
+	     { "|b0=DA_Wind~wind~1", "|b0=DA_Wind~wind~1~1~1", "|b0=~wind~1~1", "|b0=DA_Wind~wind~x~1", "|b0=DA_Wind~wind~1~-1",
+	       "|b0=DA_Wind~wind~inf~1", "|b0=DA_Wind~wind~1e10~1", "|b=DA_Wind~wind~1~1", "|bx=DA_Wind~wind~1~1", "|x0=DA_Wind~wind~1~1" })
 		CHECK(listed(bad).entries.empty());
 	CHECK(listed("|b0=" + std::string(kMaxPowerAsset, 'a') + "~t~1~1").entries.size() == 1);
 	CHECK(listed("|b0=" + std::string(kMaxPowerAsset + 1, 'a') + "~t~1~1").entries.empty());
@@ -268,11 +271,11 @@ int RunServerProtocolTest()
 	state.Want();
 	CHECK(state.Due(100000));
 	state.Sent(1, 100000);
-	CHECK(!state.Due(200000));                                  // answered, or still waiting
+	CHECK(!state.Due(200000)); // answered, or still waiting
 	state.Want();
 	CHECK(!state.Due(100000 + kStateSpacingMs - 1) && state.Due(100000 + kStateSpacingMs));
 	state.Sent(2, 101000);
-	state.Unanswered(1);                                        // an older one no longer matters
+	state.Unanswered(1); // an older one no longer matters
 	CHECK(!state.Due(101000 + kStateRetryMs));
 	state.Unanswered(2);
 	CHECK(!state.Due(101000 + kStateRetryMs - 1) && state.Due(101000 + kStateRetryMs));
@@ -287,7 +290,7 @@ int RunServerProtocolTest()
 	CHECK(!state.WatchDue(200000 + kStateWatchMs - 1) && state.WatchDue(200000 + kStateWatchMs));
 	state.Watched(205000);
 	CHECK(!state.WatchDue(205000 + kStateWatchMs - 1) && state.WatchDue(205000 + kStateWatchMs));
-	state.Unanswered(3);                                        // the retry comes first
+	state.Unanswered(3); // the retry comes first
 	CHECK(!state.WatchDue(300000) && state.Due(205000 + kStateRetryMs));
 	state.Drop();
 	state.Want();

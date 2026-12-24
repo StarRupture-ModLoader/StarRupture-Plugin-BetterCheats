@@ -21,18 +21,17 @@ namespace BetterCheats::AOB
 		// Optional is a label on the report line, not a lighter verdict: a miss
 		// refuses the plugin either way. It marks the addresses the feature
 		// modules genuinely null-check.
-		void ResolveFunction(IPluginSelf* self, IPluginHookScanner* scanner,
-			uintptr_t& out, const char* hookName, const char* pattern, int32_t followRel32At = -1)
+		void ResolveFunction(IPluginSelf* self, IPluginHookScanner* scanner, uintptr_t& out, const char* hookName, const char* pattern,
+		                     int32_t followRel32At = -1)
 		{
 			out = PluginMap::Function(scanner, self, hookName, pattern, PLUGIN_SCAN_FUNCTION_START,
-				PLUGIN_SCAN_FLAG_OPTIONAL | (followRel32At >= 0 ? PLUGIN_SCAN_FLAG_FOLLOW_REL32 : 0u),
-				0, followRel32At >= 0 ? followRel32At : 0);
-			if (!out)
-				LOG_WARN("AOB: %s did not resolve - the feature using it will be unavailable.", hookName);
+			                          PLUGIN_SCAN_FLAG_OPTIONAL | (followRel32At >= 0 ? PLUGIN_SCAN_FLAG_FOLLOW_REL32 : 0u), 0,
+			                          followRel32At >= 0 ? followRel32At : 0);
+			if (!out) LOG_WARN("AOB: %s did not resolve - the feature using it will be unavailable.", hookName);
 		}
 
-		void ResolveFunction(IPluginSelf* self, IPluginHookScanner* scanner,
-			uintptr_t& out, const char* hookName, const FunctionPattern& function)
+		void ResolveFunction(IPluginSelf* self, IPluginHookScanner* scanner, uintptr_t& out, const char* hookName,
+		                     const FunctionPattern& function)
 		{
 			ResolveFunction(self, scanner, out, hookName, function.pattern, function.followRel32At);
 		}
@@ -43,17 +42,16 @@ namespace BetterCheats::AOB
 		// no unwind data covers addr.
 		uintptr_t OwningFunctionStart(uintptr_t addr)
 		{
-			DWORD64 imageBase = 0;
-			PRUNTIME_FUNCTION entry = RtlLookupFunctionEntry(addr, &imageBase, nullptr);
+			DWORD64           imageBase = 0;
+			PRUNTIME_FUNCTION entry     = RtlLookupFunctionEntry(addr, &imageBase, nullptr);
 			for (int depth = 0; entry && depth < 32; ++depth)
 			{
 				const auto* unwind = reinterpret_cast<const uint8_t*>(imageBase + entry->UnwindData);
-				if (((unwind[0] >> 3) & UNW_FLAG_CHAININFO) == 0)
-					return static_cast<uintptr_t>(imageBase + entry->BeginAddress);
+				if (((unwind[0] >> 3) & UNW_FLAG_CHAININFO) == 0) return static_cast<uintptr_t>(imageBase + entry->BeginAddress);
 
 				// The parent entry follows the unwind codes, padded to an even count.
 				const size_t codeSlots = (unwind[2] + 1u) & ~1u;
-				entry = reinterpret_cast<PRUNTIME_FUNCTION>(const_cast<uint8_t*>(unwind) + 4 + codeSlots * 2);
+				entry                  = reinterpret_cast<PRUNTIME_FUNCTION>(const_cast<uint8_t*>(unwind) + 4 + codeSlots * 2);
 			}
 			return 0;
 		}
@@ -76,15 +74,12 @@ namespace BetterCheats::AOB
 		// be an E8/E9 and its target the function entry.
 		uintptr_t FindFunction(IPluginSelf* self, IPluginHookScanner* scanner, const FunctionPattern& candidate)
 		{
-			if (candidate.followRel32At < 0)
-				return FindFunction(self, scanner, candidate.pattern);
+			if (candidate.followRel32At < 0) return FindFunction(self, scanner, candidate.pattern);
 
 			const uintptr_t match = FindUnique(self, scanner, candidate.pattern);
-			if (!match)
-				return 0;
+			if (!match) return 0;
 			const auto* code = reinterpret_cast<const uint8_t*>(match + candidate.followRel32At);
-			if (code[0] != 0xE8 && code[0] != 0xE9)
-				return 0;
+			if (code[0] != 0xE8 && code[0] != 0xE9) return 0;
 			const uintptr_t target = reinterpret_cast<uintptr_t>(code) + 5 + *reinterpret_cast<const int32_t*>(code + 1);
 			return OwningFunctionStart(target) == target ? target : 0;
 		}
@@ -95,8 +90,8 @@ namespace BetterCheats::AOB
 		// through; when no pattern passes it, the first is resolved, which is what
 		// a single pattern would have done.
 		template <size_t N>
-		void ResolveFunction(IPluginSelf* self, IPluginHookScanner* scanner,
-			uintptr_t& out, const char* hookName, const FunctionPattern (&patterns)[N])
+		void ResolveFunction(IPluginSelf* self, IPluginHookScanner* scanner, uintptr_t& out, const char* hookName,
+		                     const FunctionPattern (&patterns)[N])
 		{
 			const FunctionPattern* pick = &patterns[0];
 			if constexpr (N > 1)
@@ -125,22 +120,22 @@ namespace BetterCheats::AOB
 		void ResolveDeconstructWindows(IPluginSelf* self, IPluginHookScanner* scanner)
 		{
 			const uintptr_t function = PluginMap::Function(scanner, self, "ACrPlayerControllerBase::FindDeconstructibleTarget",
-				FindDeconstructibleTarget, PLUGIN_SCAN_FUNCTION_START);
+			                                               FindDeconstructibleTarget, PLUGIN_SCAN_FUNCTION_START);
 			const uintptr_t match    = FindUnique(self, scanner, FindDeconstructibleTarget_HeatGate);
 
 			bool ok = function && match && OwningFunctionStart(match) == function;
 			if (ok)
 			{
-				const auto* code = reinterpret_cast<const uint8_t*>(match);
+				const auto*     code       = reinterpret_cast<const uint8_t*>(match);
 				const uintptr_t nullPath   = match + 9 + *reinterpret_cast<const int32_t*>(code + 5);
 				const uintptr_t gateTarget = match + kHeatGateJumpOffset + 2 + static_cast<int8_t>(code[kHeatGateJumpOffset + 1]);
-				ok = gateTarget == nullPath;
+				ok                         = gateTarget == nullPath;
 			}
 
 			if (!ok)
 			{
 				LOG_WARN("AOB: ACrPlayerControllerBase::FindDeconstructibleTarget or its heat gate did not resolve - "
-					"Deconstruct Windows During Waves stays off.");
+				         "Deconstruct Windows During Waves stays off.");
 				return;
 			}
 			g_resolved.FindDeconstructibleTarget          = function;
@@ -153,14 +148,14 @@ namespace BetterCheats::AOB
 		// "build-anywhere" feature off (Features::BuildAnywhere).
 		void ResolveBuildWindowsAnywhere(IPluginSelf* self, IPluginHookScanner* scanner)
 		{
-			const uintptr_t mainMesh = PluginMap::Function(scanner, self, "ACrAPHelperActorCustom::CheckMainMeshCollision",
-				nullptr, PLUGIN_SCAN_FUNCTION_START);
-			const uintptr_t box      = PluginMap::Function(scanner, self, "ACrAPHelper::GetBoxCollisionResult",
-				nullptr, PLUGIN_SCAN_FUNCTION_START);
+			const uintptr_t mainMesh =
+				PluginMap::Function(scanner, self, "ACrAPHelperActorCustom::CheckMainMeshCollision", nullptr, PLUGIN_SCAN_FUNCTION_START);
+			const uintptr_t box =
+				PluginMap::Function(scanner, self, "ACrAPHelper::GetBoxCollisionResult", nullptr, PLUGIN_SCAN_FUNCTION_START);
 			if (!mainMesh || !box)
 			{
 				LOG_WARN("AOB: ACrAPHelperActorCustom::CheckMainMeshCollision or ACrAPHelper::GetBoxCollisionResult "
-					"did not resolve - Build Windows Anywhere will do nothing.");
+				         "did not resolve - Build Windows Anywhere will do nothing.");
 				return;
 			}
 			g_resolved.CheckMainMeshCollision_Custom = mainMesh;
@@ -172,14 +167,14 @@ namespace BetterCheats::AOB
 		// keys of the loader's map, like the two above.
 		void ResolveBuildBenchesAnywhere(IPluginSelf* self, IPluginHookScanner* scanner)
 		{
-			const uintptr_t snapped    = PluginMap::Function(scanner, self, "UCrSocketSnapPlacementMethod::GetSnappedSocket",
-				nullptr, PLUGIN_SCAN_FUNCTION_START);
-			const uintptr_t socketFree = PluginMap::Function(scanner, self, "UCrBuildingStabilitySubsystem::IsSocketFree",
-				nullptr, PLUGIN_SCAN_FUNCTION_START);
+			const uintptr_t snapped =
+				PluginMap::Function(scanner, self, "UCrSocketSnapPlacementMethod::GetSnappedSocket", nullptr, PLUGIN_SCAN_FUNCTION_START);
+			const uintptr_t socketFree =
+				PluginMap::Function(scanner, self, "UCrBuildingStabilitySubsystem::IsSocketFree", nullptr, PLUGIN_SCAN_FUNCTION_START);
 			if (!snapped || !socketFree)
 			{
 				LOG_WARN("AOB: UCrSocketSnapPlacementMethod::GetSnappedSocket or UCrBuildingStabilitySubsystem::IsSocketFree "
-					"did not resolve - Build Benches Anywhere will do nothing.");
+				         "did not resolve - Build Benches Anywhere will do nothing.");
 				return;
 			}
 			g_resolved.GetSnappedSocket = snapped;
@@ -196,12 +191,12 @@ namespace BetterCheats::AOB
 		// UCheatManager* in RCX safe.
 		void ResolveInitCheatManager(IPluginSelf* self, IPluginHookScanner* scanner)
 		{
-			const uintptr_t addr = PluginMap::Function(scanner, self, "UCheatManager::InitCheatManager",
-				CheatManager_InitCheatManager, PLUGIN_SCAN_FUNCTION_START, PLUGIN_SCAN_FLAG_OPTIONAL);
+			const uintptr_t addr = PluginMap::Function(scanner, self, "UCheatManager::InitCheatManager", CheatManager_InitCheatManager,
+			                                           PLUGIN_SCAN_FUNCTION_START, PLUGIN_SCAN_FLAG_OPTIONAL);
 			if (!addr)
 			{
 				LOG_WARN("DevMenus: UCheatManager::InitCheatManager unresolved - "
-					"falling back to ReceiveInitCheatManager only.");
+				         "falling back to ReceiveInitCheatManager only.");
 				return;
 			}
 
@@ -209,61 +204,59 @@ namespace BetterCheats::AOB
 
 			const uintptr_t base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
 			LOG_INFO("DevMenus: resolved UCheatManager::InitCheatManager at RVA 0x%llX (expected 0x47BA90 for the dumped build).",
-				static_cast<unsigned long long>(addr - base));
+			         static_cast<unsigned long long>(addr - base));
 		}
 #endif
 	}
 
-	const ResolvedAddresses& Resolved() { return g_resolved; }
+	const ResolvedAddresses& Resolved()
+	{
+		return g_resolved;
+	}
 
 	void ResolveAll(IPluginSelf* self, IPluginHookScanner* scanner)
 	{
-		if (!self || !scanner)
-			return;
+		if (!self || !scanner) return;
 
-		ResolveFunction(self, scanner, g_resolved.HealthHud_SetupProgressBar,
-			"UCrUW_HealthHud::SetupProgressBar", HealthHud_SetupProgressBar);
+		ResolveFunction(self, scanner, g_resolved.HealthHud_SetupProgressBar, "UCrUW_HealthHud::SetupProgressBar",
+		                HealthHud_SetupProgressBar);
 
 		ResolveFunction(self, scanner, g_resolved.GetPlacementResourceConditionResult,
-			"UCrBuildingComponent::GetPlacementResourceConditionResult", GetPlacementResourceConditionResult);
-		ResolveFunction(self, scanner, g_resolved.CheckAvailableBuildings,
-			"ACrTechnologyKeeper::CheckAvailableBuildings", CheckAvailableBuildings);
-		ResolveFunction(self, scanner, g_resolved.IsRecipeUnlocked,
-			"ACrCraftingRecipeOwner::IsRecipeUnlocked", IsRecipeUnlocked);
-		ResolveFunction(self, scanner, g_resolved.CheckStability_Custom,
-			"ACrAPHelperActorCustom::CheckStability", CheckStability_Custom);
-		ResolveFunction(self, scanner, g_resolved.CheckStability_DynamicPillar,
-			"ACrAPHelperDynamicPillar::CheckStability", CheckStability_DynamicPillar);
+		                "UCrBuildingComponent::GetPlacementResourceConditionResult", GetPlacementResourceConditionResult);
+		ResolveFunction(self, scanner, g_resolved.CheckAvailableBuildings, "ACrTechnologyKeeper::CheckAvailableBuildings",
+		                CheckAvailableBuildings);
+		ResolveFunction(self, scanner, g_resolved.IsRecipeUnlocked, "ACrCraftingRecipeOwner::IsRecipeUnlocked", IsRecipeUnlocked);
+		ResolveFunction(self, scanner, g_resolved.CheckStability_Custom, "ACrAPHelperActorCustom::CheckStability", CheckStability_Custom);
+		ResolveFunction(self, scanner, g_resolved.CheckStability_DynamicPillar, "ACrAPHelperDynamicPillar::CheckStability",
+		                CheckStability_DynamicPillar);
 
 		ResolveDeconstructWindows(self, scanner);
 		ResolveBuildWindowsAnywhere(self, scanner);
 		ResolveBuildBenchesAnywhere(self, scanner);
 
-		ResolveFunction(self, scanner, g_resolved.GetMiningDamage,
-			"UCrMiningToolComponent::GetMiningDamage", GetMiningDamage);
+		ResolveFunction(self, scanner, g_resolved.GetMiningDamage, "UCrMiningToolComponent::GetMiningDamage", GetMiningDamage);
 
-		ResolveFunction(self, scanner, g_resolved.AddNewItem,
-			"UAuItemsComponent::AddNewItem", AddNewItem);
-		ResolveFunction(self, scanner, g_resolved.InventoryContainer_InitInventorySlots,
-			"UCrUW_InventoryContainer::InitInventorySlots", InventoryContainer_InitInventorySlots);
+		ResolveFunction(self, scanner, g_resolved.AddNewItem, "UAuItemsComponent::AddNewItem", AddNewItem);
+		ResolveFunction(self, scanner, g_resolved.InventoryContainer_InitInventorySlots, "UCrUW_InventoryContainer::InitInventorySlots",
+		                InventoryContainer_InitInventorySlots);
 
-		ResolveFunction(self, scanner, g_resolved.FMassEntityConfig_DestroyEntityTemplate,
-			"FMassEntityConfig::DestroyEntityTemplate", FMassEntityConfig_DestroyEntityTemplate);
+		ResolveFunction(self, scanner, g_resolved.FMassEntityConfig_DestroyEntityTemplate, "FMassEntityConfig::DestroyEntityTemplate",
+		                FMassEntityConfig_DestroyEntityTemplate);
 		ResolveFunction(self, scanner, g_resolved.FMassEntityConfig_GetOrCreateEntityTemplate,
-			"FMassEntityConfig::GetOrCreateEntityTemplate", FMassEntityConfig_GetOrCreateEntityTemplate);
-		ResolveFunction(self, scanner, g_resolved.UWorld_GetMassEntitySubsystem,
-			"UWorld::GetSubsystem<UMassEntitySubsystem>", UWorld_GetMassEntitySubsystem);
+		                "FMassEntityConfig::GetOrCreateEntityTemplate", FMassEntityConfig_GetOrCreateEntityTemplate);
+		ResolveFunction(self, scanner, g_resolved.UWorld_GetMassEntitySubsystem, "UWorld::GetSubsystem<UMassEntitySubsystem>",
+		                UWorld_GetMassEntitySubsystem);
 		ResolveFunction(self, scanner, g_resolved.FMassEntityManager_ConstSharedFragments_FindOrAdd,
-			"TSharedFragmentsContainer<FConstSharedStruct>::FindOrAdd", FMassEntityManager_ConstSharedFragments_FindOrAdd);
-		ResolveFunction(self, scanner, g_resolved.StructUtils_GetStructInstanceCrc32,
-			"UE::StructUtils::GetStructInstanceCrc32", StructUtils_GetStructInstanceCrc32);
+		                "TSharedFragmentsContainer<FConstSharedStruct>::FindOrAdd", FMassEntityManager_ConstSharedFragments_FindOrAdd);
+		ResolveFunction(self, scanner, g_resolved.StructUtils_GetStructInstanceCrc32, "UE::StructUtils::GetStructInstanceCrc32",
+		                StructUtils_GetStructInstanceCrc32);
 
-		ResolveFunction(self, scanner, g_resolved.FWeakObjectPtr_AssignFObjectPtr,
-			"FWeakObjectPtr::operator=(FObjectPtr)", FWeakObjectPtr_AssignFObjectPtr);
+		ResolveFunction(self, scanner, g_resolved.FWeakObjectPtr_AssignFObjectPtr, "FWeakObjectPtr::operator=(FObjectPtr)",
+		                FWeakObjectPtr_AssignFObjectPtr);
 		ResolveFunction(self, scanner, g_resolved.UMassActorSubsystem_GetEntityHandleFromActor,
-			"UMassActorSubsystem::GetEntityHandleFromActor", UMassActorSubsystem_GetEntityHandleFromActor);
+		                "UMassActorSubsystem::GetEntityHandleFromActor", UMassActorSubsystem_GetEntityHandleFromActor);
 		ResolveFunction(self, scanner, g_resolved.FMassEntityManager_InternalGetFragmentDataPtr,
-			"FMassEntityManager::InternalGetFragmentDataPtr", FMassEntityManager_InternalGetFragmentDataPtr);
+		                "FMassEntityManager::InternalGetFragmentDataPtr", FMassEntityManager_InternalGetFragmentDataPtr);
 
 #if BETTERCHEATS_DEV_BUILD
 		ResolveInitCheatManager(self, scanner);

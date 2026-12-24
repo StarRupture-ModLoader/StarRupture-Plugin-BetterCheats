@@ -26,12 +26,12 @@ namespace BetterCheats::Panels::Wave
 		// -------------------------------------------------------------------------
 		static ObjectRef<SDK::UCrEnviroWaveSubsystem>      g_waveSubsys;
 		static ObjectRef<SDK::UCrEnviroWaveTimerSubsystem> g_timerSubsys;
-		static bool                                        g_scanned     = false;
+		static bool                                        g_scanned = false;
 
 		// The configured calm length. The game assigns NextWaveTimer from its
 		// WaitingDuration and the cheat only ever writes it back, so the largest
 		// value seen between waves is that length. Zero until one is seen.
-		static float                             g_calmLength  = 0.0f;
+		static float g_calmLength = 0.0f;
 
 		// The subsystems don't necessarily exist on the first tick after world begin
 		// play, and giving up after a single miss left the panel dead for the rest of
@@ -111,7 +111,7 @@ namespace BetterCheats::Panels::Wave
 			if (g_scanAttempts >= kMaxScanAttempts)
 			{
 				g_scanned = true;
-				if (!haveWave)  LOG_INFO("Wave: UCrEnviroWaveSubsystem isn't available in this world.");
+				if (!haveWave) LOG_INFO("Wave: UCrEnviroWaveSubsystem isn't available in this world.");
 				if (!haveTimer) LOG_INFO("Wave: UCrEnviroWaveTimerSubsystem isn't available in this world.");
 			}
 		}
@@ -122,12 +122,12 @@ namespace BetterCheats::Panels::Wave
 		// -------------------------------------------------------------------------
 		struct WaveSnapshot
 		{
-			bool subsysFound = false;
-			bool inProgress  = false;
-			bool isPaused    = false;
-			SDK::EEnviroWave      waveType  = SDK::EEnviroWave::None;
-			SDK::EEnviroWaveStage waveStage = SDK::EEnviroWaveStage::None;
-			float                 progress  = 0.0f;
+			bool                  subsysFound = false;
+			bool                  inProgress  = false;
+			bool                  isPaused    = false;
+			SDK::EEnviroWave      waveType    = SDK::EEnviroWave::None;
+			SDK::EEnviroWaveStage waveStage   = SDK::EEnviroWaveStage::None;
+			float                 progress    = 0.0f;
 
 			// Countdown state from UCrEnviroWaveTimerSubsystem (see aob_patterns.h).
 			bool  timerFound         = false;
@@ -149,8 +149,7 @@ namespace BetterCheats::Panels::Wave
 		template <typename T>
 		void TimerWrite(const PluginField<T>& field, T value)
 		{
-			if (T* slot = field.In(g_timerSubsys.Get()))
-				*slot = value;
+			if (T* slot = field.In(g_timerSubsys.Get())) *slot = value;
 		}
 
 		// The game pushes the subsystem's bPause to the actor via
@@ -159,7 +158,8 @@ namespace BetterCheats::Panels::Wave
 		void WriteTimerPause(bool paused)
 		{
 			TimerWrite(BetterCheats::Fields::CrEnviroWaveTimerSubsystem_bPause, paused);
-			SDK::ACrWaveTimerActor* timerActor = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrEnviroWaveTimerSubsystem_TimerActor, g_timerSubsys.Get());
+			SDK::ACrWaveTimerActor* timerActor =
+				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrEnviroWaveTimerSubsystem_TimerActor, g_timerSubsys.Get());
 			BetterCheats::Fields::Store(BetterCheats::Fields::CrWaveTimerActor_bPause, timerActor, paused);
 		}
 
@@ -199,8 +199,7 @@ namespace BetterCheats::Panels::Wave
 					snap.timerPaused        = TimerRead(BetterCheats::Fields::CrEnviroWaveTimerSubsystem_bPause, false);
 					snap.stopWaves          = TimerRead(BetterCheats::Fields::CrEnviroWaveTimerSubsystem_bStopWaves, false);
 					snap.secondsRemaining   = TimerRead(BetterCheats::Fields::CrEnviroWaveTimerSubsystem_NextWaveTimer, 0.0f);
-					if (!snap.inProgress && snap.secondsRemaining > g_calmLength)
-						g_calmLength = snap.secondsRemaining;
+					if (!snap.inProgress && snap.secondsRemaining > g_calmLength) g_calmLength = snap.secondsRemaining;
 				}
 				catch (...)
 				{
@@ -215,7 +214,18 @@ namespace BetterCheats::Panels::Wave
 		// Pending action — queued from the ImGui render thread, applied on the
 		// game thread in Tick(). Last write wins within a single frame.
 		// -------------------------------------------------------------------------
-		enum class PendingAction : int { None, Pause, Resume, Cancel, SkipSegment, WavesOn, WavesOff, StartHeat, RestartTimer };
+		enum class PendingAction : int
+		{
+			None,
+			Pause,
+			Resume,
+			Cancel,
+			SkipSegment,
+			WavesOn,
+			WavesOff,
+			StartHeat,
+			RestartTimer
+		};
 
 		std::atomic<int> g_pendingAction{ static_cast<int>(PendingAction::None) };
 
@@ -229,8 +239,8 @@ namespace BetterCheats::Panels::Wave
 		std::atomic<bool> g_pauseWavesEnabled{ false };
 		static bool       g_pauseWritten = false;
 		// What the two pause flags read before the first write of ours.
-		static bool       g_earlierPause = false;
-		static bool       g_earlierActorPause = false;
+		static bool g_earlierPause      = false;
+		static bool g_earlierActorPause = false;
 		// The session config remembers that our pause is in, because the game
 		// saves it: a true read while this is set is ours, not an earlier value.
 		constexpr const char* kPauseMark = "wave.pauseWritten";
@@ -240,7 +250,7 @@ namespace BetterCheats::Panels::Wave
 		// Whether waves were running before the first Waves On/Off press, and what
 		// the last press set.
 		static std::optional<bool> g_wavesBefore;
-		static bool g_wavesSet = false;
+		static bool                g_wavesSet = false;
 
 		SDK::ACrWaveTimerActor* TimerActor()
 		{
@@ -255,22 +265,21 @@ namespace BetterCheats::Panels::Wave
 
 		void CaptureWavePause()
 		{
-			const bool ours = SessionConfig::Get(kPauseMark, false);
+			const bool  ours       = SessionConfig::Get(kPauseMark, false);
 			const bool* actorPause = BetterCheats::Fields::CrWaveTimerActor_bPause.In(TimerActor());
-			g_earlierPause      = !ours && TimerRead(BetterCheats::Fields::CrEnviroWaveTimerSubsystem_bPause, false);
-			g_earlierActorPause = !ours && actorPause && *actorPause;
+			g_earlierPause         = !ours && TimerRead(BetterCheats::Fields::CrEnviroWaveTimerSubsystem_bPause, false);
+			g_earlierActorPause    = !ours && actorPause && *actorPause;
 		}
 
 		// Hands each flag its earlier value, and only where it still reads as paused.
 		void ClearWavePause()
 		{
-			if (!g_pauseWritten)
-				return;
+			if (!g_pauseWritten) return;
 
 			if (TimerRead(BetterCheats::Fields::CrEnviroWaveTimerSubsystem_bPause, false))
 				TimerWrite(BetterCheats::Fields::CrEnviroWaveTimerSubsystem_bPause, g_earlierPause);
 			SDK::ACrWaveTimerActor* timerActor = TimerActor();
-			const bool* actorPause = BetterCheats::Fields::CrWaveTimerActor_bPause.In(timerActor);
+			const bool*             actorPause = BetterCheats::Fields::CrWaveTimerActor_bPause.In(timerActor);
 			if (actorPause && *actorPause)
 				BetterCheats::Fields::Store(BetterCheats::Fields::CrWaveTimerActor_bPause, timerActor, g_earlierActorPause);
 			MarkPauseWritten(false);
@@ -279,27 +288,23 @@ namespace BetterCheats::Panels::Wave
 		void SetWavesActive(SDK::UCrEnviroWaveTimerSubsystem* timer, bool active)
 		{
 			const bool* stopped = BetterCheats::Fields::CrEnviroWaveTimerSubsystem_bStopWaves.In(timer);
-			if (!g_wavesBefore && stopped)
-				g_wavesBefore = !*stopped;
+			if (!g_wavesBefore && stopped) g_wavesBefore = !*stopped;
 			g_wavesSet = active;
 			timer->WavesActive(active);
 		}
 
 		void EnforceWavePause()
 		{
-			if (!g_timerSubsys.Get())
-				return;
+			if (!g_timerSubsys.Get()) return;
 
 			try
 			{
 				if (g_pauseWavesEnabled.load())
 				{
 					const bool first = !g_pauseWritten;
-					if (first)
-						CaptureWavePause();
+					if (first) CaptureWavePause();
 					WriteTimerPause(true);
-					if (first)
-						MarkPauseWritten(true);
+					if (first) MarkPauseWritten(true);
 				}
 				else
 				{
@@ -319,28 +324,24 @@ namespace BetterCheats::Panels::Wave
 		void RearmTimer()
 		{
 			SDK::UCrEnviroWaveTimerSubsystem* timer = g_timerSubsys.Get();
-			if (!timer)
-				return;
+			if (!timer) return;
 
-			if (g_calmLength > 0.0f)
-				TimerWrite(BetterCheats::Fields::CrEnviroWaveTimerSubsystem_NextWaveTimer, g_calmLength);
+			if (g_calmLength > 0.0f) TimerWrite(BetterCheats::Fields::CrEnviroWaveTimerSubsystem_NextWaveTimer, g_calmLength);
 			// Sets bWaitingForNextWave, clears bStopWaves and re-arms the HUD's NextTime.
 			timer->WavesActive(true);
 			// A restarted timer stays restarted: there is nothing earlier to go back to.
 			g_wavesBefore.reset();
 			g_earlierPause = g_earlierActorPause = false;
-			const bool paused = g_pauseWavesEnabled.load();
+			const bool paused                    = g_pauseWavesEnabled.load();
 			WriteTimerPause(paused);
 			MarkPauseWritten(paused);
 		}
 
 		void ApplyPendingAction()
 		{
-			const auto action = static_cast<PendingAction>(
-				g_pendingAction.exchange(static_cast<int>(PendingAction::None)));
+			const auto action = static_cast<PendingAction>(g_pendingAction.exchange(static_cast<int>(PendingAction::None)));
 
-			if (action == PendingAction::None)
-				return;
+			if (action == PendingAction::None) return;
 
 			SDK::UCrEnviroWaveSubsystem*      wave  = g_waveSubsys.Get();
 			SDK::UCrEnviroWaveTimerSubsystem* timer = g_timerSubsys.Get();
@@ -370,10 +371,16 @@ namespace BetterCheats::Panels::Wave
 							RearmTimer();
 						}
 						break;
-					case PendingAction::RestartTimer: RearmTimer();                                      break;
-					case PendingAction::SkipSegment:  if (wave)  wave->ForceWaveStageProgress(1.0f);     break;
-					case PendingAction::WavesOn:      if (timer) SetWavesActive(timer, true);            break;
-					case PendingAction::WavesOff:     if (timer) SetWavesActive(timer, false);           break;
+					case PendingAction::RestartTimer: RearmTimer(); break;
+					case PendingAction::SkipSegment:
+						if (wave) wave->ForceWaveStageProgress(1.0f);
+						break;
+					case PendingAction::WavesOn:
+						if (timer) SetWavesActive(timer, true);
+						break;
+					case PendingAction::WavesOff:
+						if (timer) SetWavesActive(timer, false);
+						break;
 					case PendingAction::StartHeat:
 						if (wave)
 						{
@@ -400,16 +407,16 @@ namespace BetterCheats::Panels::Wave
 		void SetupWaveTableColumns(IModLoaderImGui* imgui)
 		{
 			imgui->TableSetupColumn("Property", kColumnFixed, 130.0f);
-			imgui->TableSetupColumn("Value",    0,            0.0f);
-			imgui->TableSetupColumn("Action",   kColumnFixed, 80.0f);
+			imgui->TableSetupColumn("Value", 0, 0.0f);
+			imgui->TableSetupColumn("Action", kColumnFixed, 80.0f);
 		}
 
 		const char* WaveTypeName(SDK::EEnviroWave t)
 		{
 			switch (t)
 			{
-			case SDK::EEnviroWave::Heat: return "Heat Wave";
-			default:                     return "None";
+				case SDK::EEnviroWave::Heat: return "Heat Wave";
+				default: return "None";
 			}
 		}
 
@@ -417,11 +424,11 @@ namespace BetterCheats::Panels::Wave
 		{
 			switch (s)
 			{
-			case SDK::EEnviroWaveStage::PreWave:  return "Pre-Wave";
-			case SDK::EEnviroWaveStage::Moving:   return "Moving";
-			case SDK::EEnviroWaveStage::Fadeout:  return "Fadeout";
-			case SDK::EEnviroWaveStage::Growback: return "Growback";
-			default:                              return "None";
+				case SDK::EEnviroWaveStage::PreWave: return "Pre-Wave";
+				case SDK::EEnviroWaveStage::Moving: return "Moving";
+				case SDK::EEnviroWaveStage::Fadeout: return "Fadeout";
+				case SDK::EEnviroWaveStage::Growback: return "Growback";
+				default: return "None";
 			}
 		}
 	}
@@ -438,9 +445,9 @@ namespace BetterCheats::Panels::Wave
 		{
 			g_waveSubsys.Reset();
 			g_timerSubsys.Reset();
-			g_calmLength     = 0.0f;
-			g_pauseWritten   = false;
-			g_wavePaused     = false;
+			g_calmLength   = 0.0f;
+			g_pauseWritten = false;
+			g_wavePaused   = false;
 			g_wavesBefore.reset();
 			g_scanned        = false;
 			g_scanRetryTimer = 0.0f;
@@ -465,12 +472,11 @@ namespace BetterCheats::Panels::Wave
 			self->hooks->World->UnregisterOnAfterWorldEndPlay(&OnWorldEndPlay);
 		}
 		// A pause this plugin wrote would outlive a reload.
-		if (BetterCheats::IsGameThread())
-			ReleaseValues();
+		if (BetterCheats::IsGameThread()) ReleaseValues();
 		g_waveSubsys.Reset();
 		g_timerSubsys.Reset();
-		g_pauseWritten   = false;
-		g_wavePaused     = false;
+		g_pauseWritten = false;
+		g_wavePaused   = false;
 		g_wavesBefore.reset();
 		g_scanned        = false;
 		g_scanRetryTimer = 0.0f;
@@ -489,25 +495,25 @@ namespace BetterCheats::Panels::Wave
 		try
 		{
 			SDK::UCrEnviroWaveSubsystem* wave = g_waveSubsys.Get();
-			if (g_wavePaused && wave && wave->IsWavePaused())
-				wave->ResumeCurrentWave();
+			if (g_wavePaused && wave && wave->IsWavePaused()) wave->ResumeCurrentWave();
 			g_wavePaused = false;
 
 			// The Pause Waves Entirely choice stays; only the write into the timer is
 			// undone, and Tick writes it again if the section comes back on.
 			SDK::UCrEnviroWaveTimerSubsystem* timer = g_timerSubsys.Get();
-			if (!timer)
-				return;
+			if (!timer) return;
 
 			// Only where the waves are still as the last press left them.
 			const bool* stopped = BetterCheats::Fields::CrEnviroWaveTimerSubsystem_bStopWaves.In(timer);
-			if (g_wavesBefore && stopped && !*stopped == g_wavesSet && *g_wavesBefore != g_wavesSet)
-				timer->WavesActive(*g_wavesBefore);
+			if (g_wavesBefore && stopped && !*stopped == g_wavesSet && *g_wavesBefore != g_wavesSet) timer->WavesActive(*g_wavesBefore);
 			g_wavesBefore.reset();
 
 			ClearWavePause();
 		}
-		catch (...) { LOG_WARN("Wave: exception handing back wave state."); }
+		catch (...)
+		{
+			LOG_WARN("Wave: exception handing back wave state.");
+		}
 	}
 
 	void Tick(float deltaSeconds)
@@ -568,30 +574,34 @@ namespace BetterCheats::Panels::Wave
 
 			// Type
 			imgui->TableNextRow(0, 0.0f);
-			imgui->TableSetColumnIndex(0); imgui->Text("Type");
-			imgui->TableSetColumnIndex(1); imgui->Text(greyed ? "-" : WaveTypeName(snap.waveType));
+			imgui->TableSetColumnIndex(0);
+			imgui->Text("Type");
+			imgui->TableSetColumnIndex(1);
+			imgui->Text(greyed ? "-" : WaveTypeName(snap.waveType));
 			imgui->TableSetColumnIndex(2);
 
 			// Stage
 			imgui->TableNextRow(0, 0.0f);
-			imgui->TableSetColumnIndex(0); imgui->Text("Stage");
-			imgui->TableSetColumnIndex(1); imgui->Text(greyed ? "-" : WaveStageName(snap.waveStage));
+			imgui->TableSetColumnIndex(0);
+			imgui->Text("Stage");
+			imgui->TableSetColumnIndex(1);
+			imgui->Text(greyed ? "-" : WaveStageName(snap.waveStage));
 			imgui->TableSetColumnIndex(2);
 			if (showWaveButtons)
 			{
-				if (imgui->SmallButton("Skip##stage"))
-					g_pendingAction.store(static_cast<int>(PendingAction::SkipSegment));
+				if (imgui->SmallButton("Skip##stage")) g_pendingAction.store(static_cast<int>(PendingAction::SkipSegment));
 				imgui->SetItemTooltip("Force-advance the current stage to 100%%, triggering the next stage.");
 			}
 
 			// Progress
 			imgui->TableNextRow(0, 0.0f);
-			imgui->TableSetColumnIndex(0); imgui->Text("Progress");
+			imgui->TableSetColumnIndex(0);
+			imgui->Text("Progress");
 			imgui->TableSetColumnIndex(1);
 			{
 				imgui->SetNextItemWidth(-1.0f);
 				float prog = snap.progress;
-				char fmt[16];
+				char  fmt[16];
 				if (greyed)
 					snprintf(fmt, sizeof(fmt), "-");
 				else
@@ -617,52 +627,58 @@ namespace BetterCheats::Panels::Wave
 
 			// Start Wave
 			imgui->TableNextRow(0, 0.0f);
-			imgui->TableSetColumnIndex(0); imgui->Text("Start Wave");
+			imgui->TableSetColumnIndex(0);
+			imgui->Text("Start Wave");
 			imgui->TableSetColumnIndex(1);
-			if (imgui->SmallButton("Heat"))
-				g_pendingAction.store(static_cast<int>(PendingAction::StartHeat));
+			if (imgui->SmallButton("Heat")) g_pendingAction.store(static_cast<int>(PendingAction::StartHeat));
 			imgui->TableSetColumnIndex(2);
 
 			// Pause / Resume
 			imgui->TableNextRow(0, 0.0f);
-			imgui->TableSetColumnIndex(0); imgui->Text("Pause");
+			imgui->TableSetColumnIndex(0);
+			imgui->Text("Pause");
 			imgui->TableSetColumnIndex(1);
-			if (greyed)             imgui->Text("-");
-			else if (!snap.inProgress) imgui->TextDisabled("Planet Stable");
-			else if (snap.isPaused) imgui->Text("Paused");
-			else                    imgui->Text("Running");
+			if (greyed)
+				imgui->Text("-");
+			else if (!snap.inProgress)
+				imgui->TextDisabled("Planet Stable");
+			else if (snap.isPaused)
+				imgui->Text("Paused");
+			else
+				imgui->Text("Running");
 			imgui->TableSetColumnIndex(2);
 			if (showWaveButtons)
 			{
 				if (snap.isPaused)
 				{
-					if (imgui->SmallButton("Resume"))
-						g_pendingAction.store(static_cast<int>(PendingAction::Resume));
+					if (imgui->SmallButton("Resume")) g_pendingAction.store(static_cast<int>(PendingAction::Resume));
 				}
 				else
 				{
-					if (imgui->SmallButton("Pause"))
-						g_pendingAction.store(static_cast<int>(PendingAction::Pause));
+					if (imgui->SmallButton("Pause")) g_pendingAction.store(static_cast<int>(PendingAction::Pause));
 				}
 			}
 
 			// Cancel
 			imgui->TableNextRow(0, 0.0f);
-			imgui->TableSetColumnIndex(0); imgui->Text("Cancel Wave");
-			imgui->TableSetColumnIndex(1); imgui->Text(greyed ? "-" : snap.inProgress ? "In Progress" : "Planet Stable");
+			imgui->TableSetColumnIndex(0);
+			imgui->Text("Cancel Wave");
+			imgui->TableSetColumnIndex(1);
+			imgui->Text(greyed ? "-" : snap.inProgress ? "In Progress" : "Planet Stable");
 			imgui->TableSetColumnIndex(2);
 			if (showWaveButtons)
 			{
-				if (imgui->SmallButton("Cancel"))
-					g_pendingAction.store(static_cast<int>(PendingAction::Cancel));
+				if (imgui->SmallButton("Cancel")) g_pendingAction.store(static_cast<int>(PendingAction::Cancel));
 			}
 
 			// Pause Waves Entirely
 			{
 				const bool pauseWaves = !greyed && g_pauseWavesEnabled.load();
 				imgui->TableNextRow(0, 0.0f);
-				imgui->TableSetColumnIndex(0); imgui->Text("Pause Waves");
-				imgui->TableSetColumnIndex(1); imgui->Text(greyed ? "-" : pauseWaves ? "Paused" : "Running");
+				imgui->TableSetColumnIndex(0);
+				imgui->Text("Pause Waves");
+				imgui->TableSetColumnIndex(1);
+				imgui->Text(greyed ? "-" : pauseWaves ? "Paused" : "Running");
 				imgui->TableSetColumnIndex(2);
 				if (imgui->SmallButton(pauseWaves ? "Unpause##wave_timer" : "Pause##wave_timer"))
 				{
@@ -670,7 +686,7 @@ namespace BetterCheats::Panels::Wave
 					SessionConfig::Set("wave.pauseWavesEnabled", !pauseWaves);
 				}
 				imgui->SetItemTooltip("Pins the wave timer so the next wave never arrives, "
-					"even while the menu is closed.");
+				                      "even while the menu is closed.");
 			}
 
 			imgui->EndTable();
@@ -694,7 +710,8 @@ namespace BetterCheats::Panels::Wave
 			const bool stalled = !snap.inProgress && !snap.waitingForNextWave && !snap.stopWaves;
 
 			imgui->TableNextRow(0, 0.0f);
-			imgui->TableSetColumnIndex(0); imgui->Text("Next Wave");
+			imgui->TableSetColumnIndex(0);
+			imgui->Text("Next Wave");
 			imgui->TableSetColumnIndex(1);
 			if (greyed)
 				imgui->Text("-");
@@ -707,29 +724,30 @@ namespace BetterCheats::Panels::Wave
 			else
 			{
 				const int total = static_cast<int>(snap.secondsRemaining > 0.0f ? snap.secondsRemaining : 0.0f);
-				char buf[32];
+				char      buf[32];
 				snprintf(buf, sizeof(buf), "%d:%02d%s", total / 60, total % 60, snap.timerPaused ? " (paused)" : "");
 				imgui->Text(buf);
 			}
 			imgui->TableSetColumnIndex(2);
-			if (imgui->SmallButton("Restart##wave_timer_restart"))
-				g_pendingAction.store(static_cast<int>(PendingAction::RestartTimer));
+			if (imgui->SmallButton("Restart##wave_timer_restart")) g_pendingAction.store(static_cast<int>(PendingAction::RestartTimer));
 			imgui->SetItemTooltip("Re-arms the countdown to a full waiting period and re-enables waves. "
-				"Use this if the rupture never arrives after loading a save.");
+			                      "Use this if the rupture never arrives after loading a save.");
 
 			imgui->TableNextRow(0, 0.0f);
-			imgui->TableSetColumnIndex(0); imgui->Text("Enable Waves");
-			imgui->TableSetColumnIndex(1); imgui->TextDisabled("Activates the wave spawn timer");
+			imgui->TableSetColumnIndex(0);
+			imgui->Text("Enable Waves");
+			imgui->TableSetColumnIndex(1);
+			imgui->TextDisabled("Activates the wave spawn timer");
 			imgui->TableSetColumnIndex(2);
-			if (imgui->SmallButton("Enable"))
-				g_pendingAction.store(static_cast<int>(PendingAction::WavesOn));
+			if (imgui->SmallButton("Enable")) g_pendingAction.store(static_cast<int>(PendingAction::WavesOn));
 
 			imgui->TableNextRow(0, 0.0f);
-			imgui->TableSetColumnIndex(0); imgui->Text("Disable Waves");
-			imgui->TableSetColumnIndex(1); imgui->TextDisabled("Stops new waves from spawning (saved with the game)");
+			imgui->TableSetColumnIndex(0);
+			imgui->Text("Disable Waves");
+			imgui->TableSetColumnIndex(1);
+			imgui->TextDisabled("Stops new waves from spawning (saved with the game)");
 			imgui->TableSetColumnIndex(2);
-			if (imgui->SmallButton("Disable"))
-				g_pendingAction.store(static_cast<int>(PendingAction::WavesOff));
+			if (imgui->SmallButton("Disable")) g_pendingAction.store(static_cast<int>(PendingAction::WavesOff));
 
 			imgui->EndTable();
 		}

@@ -30,8 +30,7 @@ namespace BetterCheats::ItemRegistry
 	// IAssetRegistry::GetAssetsByClass via ProcessEvent (bSearchSubClasses
 	// always true). Returns false on failure to resolve or invoke the
 	// UFUNCTION; outAssets is left untouched in that case.
-	bool GetAssetsByClass(SDK::IAssetRegistry* registry, const SDK::FTopLevelAssetPath& classPath,
-		SDK::TArray<SDK::FAssetData>& outAssets);
+	bool GetAssetsByClass(SDK::IAssetRegistry* registry, const SDK::FTopLevelAssetPath& classPath, SDK::TArray<SDK::FAssetData>& outAssets);
 
 	// Force-loads the Blueprint's package and resolves it down to the
 	// UAuItemDataBase CDO -- package -> generated "<AssetName>_C" class ->

@@ -34,7 +34,7 @@ namespace BetterCheats::SessionConfig
 		std::string    g_configDir;
 		std::string    g_sessionName;
 		nlohmann::json g_data;
-		bool           g_loaded = false;
+		bool           g_loaded     = false;
 		uint32_t       g_generation = 0;
 
 		// Set() only ever marks this; Commit() is the only thing that clears
@@ -42,7 +42,7 @@ namespace BetterCheats::SessionConfig
 		// as g_data -- the UI/render thread stages edits, the game-thread
 		// tick (and Shutdown/Reload, whichever thread they land on) flush
 		// them, and both sides must see one consistent view.
-		bool           g_dirty = false;
+		bool              g_dirty = false;
 		Clock::time_point g_lastCommit{};
 
 		// The plugin DLL's own directory — used as the base for the per-plugin
@@ -51,9 +51,8 @@ namespace BetterCheats::SessionConfig
 		std::string GetModuleDirectory()
 		{
 			HMODULE module = nullptr;
-			GetModuleHandleExA(
-				GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-				reinterpret_cast<LPCSTR>(&GetModuleDirectory), &module);
+			GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+			                   reinterpret_cast<LPCSTR>(&GetModuleDirectory), &module);
 
 			char path[MAX_PATH] = {};
 			GetModuleFileNameA(module, path, MAX_PATH);
@@ -70,12 +69,16 @@ namespace BetterCheats::SessionConfig
 			{
 				switch (c)
 				{
-					case '<': case '>': case ':': case '"':
-					case '/': case '\\': case '|': case '?': case '*':
-						c = '_';
-						break;
-					default:
-						break;
+					case '<':
+					case '>':
+					case ':':
+					case '"':
+					case '/':
+					case '\\':
+					case '|':
+					case '?':
+					case '*': c = '_'; break;
+					default: break;
 				}
 			}
 			return result.empty() ? "Default" : result;
@@ -113,8 +116,7 @@ namespace BetterCheats::SessionConfig
 				// (folded into the trailing padding bytes), but populated on load even
 				// for single-player sessions. Read through its map field.
 				const SDK::FString* serverSessionName = BetterCheats::Fields::CrGameInstance_ServerSessionName.In(gameInstance);
-				if (!serverSessionName)
-					return "";
+				if (!serverSessionName) return "";
 
 				std::string sessionName = serverSessionName->ToString();
 				LOG_DEBUG("SessionConfig: ResolveSessionName resolved '%s'.", sessionName.c_str());
@@ -148,8 +150,8 @@ namespace BetterCheats::SessionConfig
 	void Initialize(IPluginSelf* self)
 	{
 		const std::string pluginName = (self && self->name) ? self->name : "BetterCheats";
-		const std::string moduleDir = GetModuleDirectory();
-		g_configDir = moduleDir + "\\" + pluginName;
+		const std::string moduleDir  = GetModuleDirectory();
+		g_configDir                  = moduleDir + "\\" + pluginName;
 
 		LOG_DEBUG("SessionConfig: module directory '%s'.", moduleDir.c_str());
 		LOG_DEBUG("SessionConfig: config directory '%s'.", g_configDir.c_str());
@@ -174,8 +176,8 @@ namespace BetterCheats::SessionConfig
 		LOG_DEBUG("SessionConfig: shutting down — discarding session '%s'.", g_sessionName.c_str());
 		g_data.clear();
 		g_sessionName.clear();
-		g_loaded  = false;
-		g_dirty   = false;
+		g_loaded = false;
+		g_dirty  = false;
 	}
 
 	void StartUnsaved()
@@ -207,16 +209,15 @@ namespace BetterCheats::SessionConfig
 				std::lock_guard<std::mutex> lock(g_mutex);
 				unsaved = g_loaded && g_sessionName.empty();
 			}
-			if (!unsaved)
-				StartUnsaved();
+			if (!unsaved) StartUnsaved();
 			return;
 		}
 
 		std::lock_guard<std::mutex> lock(g_mutex);
 
 		g_sessionName = std::move(sessionName);
-		g_data  = nlohmann::json::object();
-		g_dirty = false;
+		g_data        = nlohmann::json::object();
+		g_dirty       = false;
 
 		const std::string configPath = GetConfigPath();
 		LOG_DEBUG("SessionConfig: resolved session name '%s'.", g_sessionName.c_str());
@@ -312,7 +313,7 @@ namespace BetterCheats::SessionConfig
 		}
 
 		g_data[pointer] = value;
-		g_dirty = true;
+		g_dirty         = true;
 
 		LOG_DEBUG("SessionConfig: staged '%s' = %s for the next commit.", path.c_str(), value.dump().c_str());
 	}
@@ -320,12 +321,10 @@ namespace BetterCheats::SessionConfig
 	void Remove(const std::string& path)
 	{
 		std::lock_guard<std::mutex> lock(g_mutex);
-		if (!g_loaded)
-			return;
+		if (!g_loaded) return;
 
 		const auto pointer = ToJsonPointer(path);
-		if (!g_data.contains(pointer))
-			return;
+		if (!g_data.contains(pointer)) return;
 
 		g_data[pointer.parent_pointer()].erase(pointer.back());
 		g_dirty = true;
@@ -336,14 +335,13 @@ namespace BetterCheats::SessionConfig
 	void Commit(bool force)
 	{
 		std::lock_guard<std::mutex> lock(g_mutex);
-		if (!g_loaded || !g_dirty || g_sessionName.empty())
-			return;
+		if (!g_loaded || !g_dirty || g_sessionName.empty()) return;
 
 		if (!force)
 		{
 			const Clock::time_point now = Clock::now();
 			if (g_lastCommit != Clock::time_point{} && now - g_lastCommit < kCommitDebounce)
-				return;   // still dirty -- the next tick (or a forced flush) will catch it
+				return; // still dirty -- the next tick (or a forced flush) will catch it
 		}
 
 		const std::string configPath = GetConfigPath();
@@ -353,7 +351,7 @@ namespace BetterCheats::SessionConfig
 		if (!file.is_open())
 		{
 			LOG_WARN("SessionConfig: Commit — failed to open temp file '%s'.", tempPath.c_str());
-			return;   // stays dirty, tries again next time
+			return; // stays dirty, tries again next time
 		}
 
 		file << g_data.dump(2);
@@ -373,7 +371,7 @@ namespace BetterCheats::SessionConfig
 		if (ec)
 		{
 			LOG_WARN("SessionConfig: Commit — replacing '%s' failed: %s", configPath.c_str(), ec.message().c_str());
-			return;   // stays dirty, tries again next time; tempPath is left for the next attempt to overwrite
+			return; // stays dirty, tries again next time; tempPath is left for the next attempt to overwrite
 		}
 
 		g_dirty      = false;

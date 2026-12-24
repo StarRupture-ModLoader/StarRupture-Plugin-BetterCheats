@@ -16,8 +16,7 @@ static auto Game(int64_t first, const char* gone = "")
 {
 	return [first, gone](const char* name, int64_t& value)
 	{
-		if (std::strcmp(name, gone) == 0)
-			return false;
+		if (std::strcmp(name, gone) == 0) return false;
 		for (int i = 0; i < 4; ++i)
 			if (std::strcmp(name, BuildingIds::kWindows[i]) == 0)
 			{
@@ -41,7 +40,7 @@ int RunBuildingIdsTest()
 	for (const int64_t first : { 360, 361 })
 	{
 		BuildingIds::Group<4> windows;
-		std::string missing;
+		std::string           missing;
 		windows.Read(BuildingIds::kWindows, Game(first), missing);
 		CHECK(windows.Known());
 		CHECK(missing.empty());
@@ -52,7 +51,7 @@ int RunBuildingIdsTest()
 	// One unknown name turns the whole group off and is named.
 	{
 		BuildingIds::Group<4> windows;
-		std::string missing;
+		std::string           missing;
 		windows.Read(BuildingIds::kWindows, Game(360, "ViewportRight"), missing);
 		CHECK(!windows.Known());
 		CHECK(!windows.Has(360));

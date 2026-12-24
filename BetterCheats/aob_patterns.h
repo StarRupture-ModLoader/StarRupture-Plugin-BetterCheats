@@ -67,8 +67,7 @@ namespace BetterCheats::AOB
 	// Formerly GetResourceConditionResult — renamed by the game, same contract.
 	// Found through its call site (the call at +3), which is the same on the
 	// current build and CL-128786; the function's own entry differs between them.
-	constexpr FunctionPattern GetPlacementResourceConditionResult =
-		{ "48 8B C8 E8 ?? ?? ?? ?? 0F B6 D8 88 9F ?? ?? 00 00", 3 };
+	constexpr FunctionPattern GetPlacementResourceConditionResult = { "48 8B C8 E8 ?? ?? ?? ?? 0F B6 D8 88 9F ?? ?? 00 00", 3 };
 
 	// Class::Function  ACrAPHelperActorCustom::CheckStability
 	// Parameters       (ACrAPHelperActorCustom* this, const UCrBuildingData* PlacementData) -> bool
@@ -96,7 +95,6 @@ namespace BetterCheats::AOB
 		{ "40 53 55 56 48 81 EC ?? ?? ?? ?? 48 8B DA 48 8B F1" },
 	};
 
-
 	// Class::Function  ACrAPHelperDynamicPillar::CheckStability
 	// Parameters       (ACrAPHelperDynamicPillar* this, const UCrBuildingData* PlacementData) -> bool
 	// Stability gate for the dynamic pillar helper used by the multi-point/zoop
@@ -118,20 +116,17 @@ namespace BetterCheats::AOB
 		{ "48 89 74 24 18 57 48 83 EC 60 48 8B F1 E8 ?? ?? ?? ?? 48 8B C8 E8 ?? ?? ?? ?? 48 83 BE ?? ?? ?? ?? 00" },
 	};
 
-
 	// Class::Function  ACrTechnologyKeeper::CheckAvailableBuildings
 	// Parameters       (ACrTechnologyKeeper* this, UCrCorporationData* Corporation, int64_t Reputation)
 	// Rebuilds AvailableBuildings from AllBuildings, filtering by research state.
 	// When bUnlockAllBuildings is true, Corporation/Reputation are unused — safe to pass nullptr/0.
-	constexpr const char* CheckAvailableBuildings =
-		"48 89 4C 24 ?? 55 56 48 8D 6C 24 ?? 48 81 EC ?? ?? ?? ?? 80 B9";
+	constexpr const char* CheckAvailableBuildings = "48 89 4C 24 ?? 55 56 48 8D 6C 24 ?? 48 81 EC ?? ?? ?? ?? 80 B9";
 
 	// Class::Function  ACrCraftingRecipeOwner::IsRecipeUnlocked
 	// Parameters       (ACrCraftingRecipeOwner* this, UCrItemRecipeData* InRecipe) -> bool
 	// Returns true if the given recipe has been unlocked for crafting.
 	// Hooked to always return true when unlock all recipes cheat is active.
-	constexpr const char* IsRecipeUnlocked =
-		"48 89 5C 24 ?? 57 48 83 EC ?? 80 B9 ?? ?? ?? ?? ?? 48 8B DA 48 8B F9 75 ?? 48 85 D2 0F 84";
+	constexpr const char* IsRecipeUnlocked = "48 89 5C 24 ?? 57 48 83 EC ?? 80 B9 ?? ?? ?? ?? ?? 48 8B DA 48 8B F9 75 ?? 48 85 D2 0F 84";
 
 	// -------------------------------------------------------------------------
 	// Deconstruct Windows During Waves
@@ -175,8 +170,7 @@ namespace BetterCheats::AOB
 
 	// Class::Function  UCrMiningComponent::GetMiningDamage
 	// Parameters       (UCrMiningComponent* this, bool IsHittingWeakSpot)
-	constexpr const char* GetMiningDamage =
-		"40 55 56 57 41 56 48 8D 6C 24 ?? 48 81 EC ?? ?? ?? ?? 48 8B B9";
+	constexpr const char* GetMiningDamage = "40 55 56 57 41 56 48 8D 6C 24 ?? 48 81 EC ?? ?? ?? ?? 48 8B B9";
 
 	// -------------------------------------------------------------------------
 	// Mass Entity Templates
@@ -188,8 +182,7 @@ namespace BetterCheats::AOB
 	// fragments, e.g. FCrElectricityParameters) for this config from the world's
 	// FMassEntityTemplateRegistry, so the next GetOrCreateEntityTemplate rebuilds
 	// it from the trait's current values.
-	constexpr const char* FMassEntityConfig_DestroyEntityTemplate =
-		"48 8B C4 48 89 58 ?? 48 89 70 ?? 57 48 83 EC ?? 33 FF 4C 8D 40";
+	constexpr const char* FMassEntityConfig_DestroyEntityTemplate = "48 8B C4 48 89 58 ?? 48 89 70 ?? 57 48 83 EC ?? 33 FF 4C 8D 40";
 
 	// Class::Function  FMassEntityConfig::GetOrCreateEntityTemplate
 	// Parameters       (FMassEntityConfig* self, const UWorld* world) -> const FMassEntityTemplate*
@@ -241,8 +234,7 @@ namespace BetterCheats::AOB
 	// are actually being replicated to a remote client — useless in single-player,
 	// where the local instance is the authority and most enemies' NetID is never
 	// populated.
-	constexpr const char* FWeakObjectPtr_AssignFObjectPtr =
-		"40 53 48 83 EC 20 ?? ?? ?? 48 8B D9 48 85 D2 74 ?? 8B 52";
+	constexpr const char* FWeakObjectPtr_AssignFObjectPtr = "40 53 48 83 EC 20 ?? ?? ?? 48 8B D9 48 85 D2 74 ?? 8B 52";
 
 	// Class::Function  UMassActorSubsystem::GetEntityHandleFromActor
 	// Parameters       (UMassActorSubsystem* this, FMassEntityHandle* result, TObjectKey<const AActor> Actor) -> FMassEntityHandle*
@@ -273,8 +265,7 @@ namespace BetterCheats::AOB
 	// inserts into OwnedItems, marks the array dirty for replication, and broadcasts
 	// OnItemAdded/OnItemAddedEx. Returns an empty array when the add was rejected
 	// (e.g. not enough inventory space, or not authority).
-	constexpr const char* AddNewItem =
-		"44 89 4C 24 ?? 4C 89 44 24 ?? 53 56 57 41 55 41 56 48 81 EC ?? ?? ?? ??";
+	constexpr const char* AddNewItem = "44 89 4C 24 ?? 4C 89 44 24 ?? 53 56 57 41 55 41 56 48 81 EC ?? ?? ?? ??";
 
 	// Class::Function  UCrUW_InventoryContainer::InitInventorySlots
 	// Parameters       (UCrUW_InventoryContainer* this)
@@ -284,8 +275,9 @@ namespace BetterCheats::AOB
 	// HandleOnInventorySizeChanged, so it runs each time the grid is drawn or
 	// rebuilt. Found through a tail call to it (the jmp at +24) in a caller that
 	// is the same on the current build and CL-128786.
-	constexpr FunctionPattern InventoryContainer_InitInventorySlots =
-		{ "48 8B 89 60 04 00 00 48 8B 01 FF 90 10 03 00 00 48 8B CB 48 83 C4 20 5B E9", 24 };
+	constexpr FunctionPattern InventoryContainer_InitInventorySlots = {
+		"48 8B 89 60 04 00 00 48 8B 01 FF 90 10 03 00 00 48 8B CB 48 83 C4 20 5B E9", 24
+	};
 
 	// Class::Function  UE::StructUtils::GetStructInstanceCrc32
 	// Parameters       (const UScriptStruct* ScriptStruct, const uint8* StructMemory, uint32 CRC) -> uint32
@@ -311,7 +303,6 @@ namespace BetterCheats::AOB
 	// This prologue is not especially distinctive, so the call site resolves it
 	// with FindAllPatternsInMainModule and refuses to use an ambiguous match -
 	// invoking the wrong function with a UCheatManager* in RCX would crash.
-	constexpr const char* CheatManager_InitCheatManager =
-		"48 89 5C 24 ?? 48 89 6C 24 ?? 56 57 41 56 48 83 EC ?? 48 8B 15";
+	constexpr const char* CheatManager_InitCheatManager = "48 89 5C 24 ?? 48 89 6C 24 ?? 56 57 41 56 48 83 EC ?? 48 8B 15";
 
 } // namespace BetterCheats::AOB

@@ -9,47 +9,15 @@ namespace BetterCheatsConfig
 	constexpr const char* kDefaultNoClipKey = "F9";
 
 	static const ConfigEntry CONFIG_ENTRIES[] = {
-		{
-			"General",
-			"Enabled",
-			ConfigValueType::Boolean,
-			"true",
-			"Enable or disable BetterCheats"
-		},
-		{
-			"General",
-			"EnableCheatsInMultiplayer",
-			ConfigValueType::Boolean,
-			"false",
-			"Bypasses the single-player check so the menu opens in multiplayer. Cheats are NOT supported in multiplayer and may cause crashes or other undesired effects."
-		},
-		{
-			"Menu",
-			"ToggleKey",
-			ConfigValueType::Keybind,
-			"F10",
-			"Key to open / close the BetterCheats menu"
-		},
-		{
-			"Keybinds",
-			"NoClipKey",
-			ConfigValueType::Keybind,
-			kDefaultNoClipKey,
-			"Key to toggle No Clip on / off without opening the menu"
-		},
-		{
-			"Audio",
-			"MuteWindInPauseMenu",
-			ConfigValueType::Boolean,
-			"false",
-			"Silence the wind loops while the pause menu is open"
-		}
+		{ "General", "Enabled", ConfigValueType::Boolean, "true", "Enable or disable BetterCheats" },
+		{ "General", "EnableCheatsInMultiplayer", ConfigValueType::Boolean, "false",
+		  "Bypasses the single-player check so the menu opens in multiplayer. Cheats are NOT supported in multiplayer and may cause crashes or other undesired effects." },
+		{ "Menu", "ToggleKey", ConfigValueType::Keybind, "F10", "Key to open / close the BetterCheats menu" },
+		{ "Keybinds", "NoClipKey", ConfigValueType::Keybind, kDefaultNoClipKey, "Key to toggle No Clip on / off without opening the menu" },
+		{ "Audio", "MuteWindInPauseMenu", ConfigValueType::Boolean, "false", "Silence the wind loops while the pause menu is open" }
 	};
 
-	static const ConfigSchema SCHEMA = {
-		CONFIG_ENTRIES,
-		sizeof(CONFIG_ENTRIES) / sizeof(ConfigEntry)
-	};
+	static const ConfigSchema SCHEMA = { CONFIG_ENTRIES, sizeof(CONFIG_ENTRIES) / sizeof(ConfigEntry) };
 
 	// Type-safe config accessor class
 	class Config
@@ -66,10 +34,7 @@ namespace BetterCheatsConfig
 			}
 		}
 
-		static bool IsEnabled()
-		{
-			return s_self ? s_self->config->ReadBool(s_self, "General", "Enabled", true) : true;
-		}
+		static bool IsEnabled() { return s_self ? s_self->config->ReadBool(s_self, "General", "Enabled", true) : true; }
 
 		// Cheats are NOT supported in multiplayer and may cause crashes or other undesired effects when enabled.
 		static bool IsCheatsInMultiplayerEnabled()
@@ -92,8 +57,7 @@ namespace BetterCheatsConfig
 		static const char* GetToggleKey()
 		{
 			static char buffer[64];
-			if (s_self && s_self->config->ReadString(s_self, "Menu", "ToggleKey", buffer, sizeof(buffer), "F10"))
-				return buffer;
+			if (s_self && s_self->config->ReadString(s_self, "Menu", "ToggleKey", buffer, sizeof(buffer), "F10")) return buffer;
 			return "F10";
 		}
 
@@ -111,8 +75,7 @@ namespace BetterCheatsConfig
 		// and the loader's own config UI, will show.
 		static bool SetNoClipKey(const char* combo)
 		{
-			if (!s_self || !combo || !*combo)
-				return false;
+			if (!s_self || !combo || !*combo) return false;
 
 			return s_self->config->WriteString(s_self, "Keybinds", "NoClipKey", combo);
 		}

@@ -12,18 +12,15 @@ namespace BetterCheats::Panels
 	{
 		// A server may not report a server-wide setting, so each has an On and an
 		// Off button and no checkbox.
-		void RenderServerSetting(IModLoaderImGui* imgui, const ServerLink::Result& last,
-			const char* label, const char* key)
+		void RenderServerSetting(IModLoaderImGui* imgui, const ServerLink::Result& last, const char* label, const char* key)
 		{
 			imgui->PushIDStr(key);
 			imgui->AlignTextToFramePadding();
 			imgui->Text(label);
 			imgui->SameLine(0.0f, 8.0f);
-			if (imgui->Button("On"))
-				ServerLink::Queue(ServerLink::Op::Enemy, { { key, "on" } });
+			if (imgui->Button("On")) ServerLink::Queue(ServerLink::Op::Enemy, { { key, "on" } });
 			imgui->SameLine(0.0f, 8.0f);
-			if (imgui->Button("Off"))
-				ServerLink::Queue(ServerLink::Op::Enemy, { { key, "off" } });
+			if (imgui->Button("Off")) ServerLink::Queue(ServerLink::Op::Enemy, { { key, "off" } });
 			if (const std::string now = last.Value(key); last.readBack && (now == "on" || now == "off"))
 			{
 				imgui->SameLine(0.0f, 8.0f);
@@ -43,8 +40,8 @@ namespace BetterCheats::Panels
 
 	void RenderEnemies(IModLoaderImGui* imgui)
 	{
-		ServerLink::Section(imgui, Features::Enemies, ServerLink::Op::Enemy,
-			[&](bool greyed) { Enemies::RenderImGui(imgui, greyed); },
+		ServerLink::Section(
+			imgui, Features::Enemies, ServerLink::Op::Enemy, [&](bool greyed) { Enemies::RenderImGui(imgui, greyed); },
 			[&] { RenderServerEnemies(imgui); });
 	}
 }

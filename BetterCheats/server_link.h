@@ -16,8 +16,25 @@
 namespace BetterCheats::ServerLink
 {
 	// One per server-held feature slot. The three build rules share an op.
-	enum class Op { Give, Wave, Stack, Corp, Power, Enemy, Weapon, Grid, Plant, Mine,
-		Stat, BuildFree, BuildAnywhere, BuildUnlock, Move, Count };
+	enum class Op
+	{
+		Give,
+		Wave,
+		Stack,
+		Corp,
+		Power,
+		Enemy,
+		Weapon,
+		Grid,
+		Plant,
+		Mine,
+		Stat,
+		BuildFree,
+		BuildAnywhere,
+		BuildUnlock,
+		Move,
+		Count
+	};
 
 	// What the last request of an op came to. `text` may be the server's own
 	// words, so it is never a format string.
@@ -40,8 +57,7 @@ namespace BetterCheats::ServerLink
 		std::string Value(const char* key) const
 		{
 			for (const auto& field : fields)
-				if (field.first == key)
-					return field.second;
+				if (field.first == key) return field.second;
 			return {};
 		}
 
@@ -55,8 +71,7 @@ namespace BetterCheats::ServerLink
 		// and left alone while it is being edited.
 		bool ChangedSince(uint64_t& seen) const
 		{
-			if (stamp == seen)
-				return false;
+			if (stamp == seen) return false;
 			seen = stamp;
 			return true;
 		}
@@ -67,10 +82,10 @@ namespace BetterCheats::ServerLink
 	struct PowerList
 	{
 		std::vector<ServerProtocol::PowerValue> values;
-		bool        more   = false;   // the server could not list every building
+		bool                                    more = false; // the server could not list every building
 		// Why the last request for it got no list.
 		std::string note;
-		uint64_t    stamp  = 0;       // changes with the list, as Result::stamp does
+		uint64_t    stamp = 0; // changes with the list, as Result::stamp does
 	};
 
 	// PluginInit / PluginShutdown.
@@ -98,14 +113,24 @@ namespace BetterCheats::ServerLink
 	// Who applies a cheat that also works from the client: the game here
 	// (not joined, or the server can't run the op), nobody yet (still asking),
 	// the server, or nobody because the server said no.
-	enum class Route { Local, Checking, Server, Refused };
+	enum class Route
+	{
+		Local,
+		Checking,
+		Server,
+		Refused
+	};
 
 	// Any thread.
 	Route RouteOf(Op op);
 
 	// What a joined player's row does while the server can't run its cheat: Grey
 	// greys it under the reason, Own leaves it to this plugin's own switch.
-	enum class Without { Grey, Own };
+	enum class Without
+	{
+		Grey,
+		Own
+	};
 
 	struct Row
 	{
@@ -117,17 +142,17 @@ namespace BetterCheats::ServerLink
 	// listed: Features::kNeedsServer holds them on every joined client.
 	namespace Rows
 	{
-		inline constexpr Row WeaponDamage  { Op::Weapon,        Without::Grey };
-		inline constexpr Row WeaponFireRate{ Op::Weapon,        Without::Grey };
-		inline constexpr Row DrillHeat     { Op::Mine,          Without::Grey };
-		inline constexpr Row MiningBoost   { Op::Mine,          Without::Grey };
-		inline constexpr Row PlantPickup   { Op::Plant,         Without::Grey };
-		inline constexpr Row FreeCost      { Op::BuildFree,     Without::Grey };
-		inline constexpr Row FreeStability { Op::BuildFree,     Without::Grey };
-		inline constexpr Row UnlockAll     { Op::BuildUnlock,   Without::Grey };
-		inline constexpr Row Windows       { Op::BuildAnywhere, Without::Own };
-		inline constexpr Row Benches       { Op::BuildAnywhere, Without::Own };
-		inline constexpr Row Grid          { Op::Grid,          Without::Own };
+		inline constexpr Row WeaponDamage{ Op::Weapon, Without::Grey };
+		inline constexpr Row WeaponFireRate{ Op::Weapon, Without::Grey };
+		inline constexpr Row DrillHeat{ Op::Mine, Without::Grey };
+		inline constexpr Row MiningBoost{ Op::Mine, Without::Grey };
+		inline constexpr Row PlantPickup{ Op::Plant, Without::Grey };
+		inline constexpr Row FreeCost{ Op::BuildFree, Without::Grey };
+		inline constexpr Row FreeStability{ Op::BuildFree, Without::Grey };
+		inline constexpr Row UnlockAll{ Op::BuildUnlock, Without::Grey };
+		inline constexpr Row Windows{ Op::BuildAnywhere, Without::Own };
+		inline constexpr Row Benches{ Op::BuildAnywhere, Without::Own };
+		inline constexpr Row Grid{ Op::Grid, Without::Own };
 	}
 
 	// Any thread. Whether this plugin's own switch is held back for the row: only
@@ -185,7 +210,7 @@ namespace BetterCheats::ServerLink
 	// section under the reason. A denied feature never reaches either.
 	template <class Draw, class Remote>
 	void Section(IModLoaderImGui* imgui, const PluginMap::Feature& feature, Op op, Draw draw, Remote remote,
-		Features::Why saidAbove = Features::Why::Live)
+	             Features::Why saidAbove = Features::Why::Live)
 	{
 		if (Features::StateOf(feature) != Features::Why::ServerOnly)
 		{
@@ -205,7 +230,6 @@ namespace BetterCheats::ServerLink
 
 		remote();
 		const std::string result = LastResult(op).text;
-		if (!result.empty())
-			Say(imgui, result);
+		if (!result.empty()) Say(imgui, result);
 	}
 }

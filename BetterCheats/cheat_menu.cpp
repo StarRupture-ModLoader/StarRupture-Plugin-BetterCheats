@@ -28,15 +28,15 @@ namespace
 	constexpr int Var_ItemSpacing   = 14; // vec2
 
 	// Layout
-	constexpr float kSepWidth     =   1.0f;
-	constexpr float kContentPadX  =  14.0f;
-	constexpr float kContentPadY  =  10.0f;
+	constexpr float kSepWidth    = 1.0f;
+	constexpr float kContentPadX = 14.0f;
+	constexpr float kContentPadY = 10.0f;
 
 	// Colours
-	constexpr float kAccR = 0.12f, kAccG = 0.30f, kAccB = 0.58f; // active item
+	constexpr float kAccR = 0.12f, kAccG = 0.30f, kAccB = 0.58f;       // active item
 	constexpr float kNavBgR = 0.10f, kNavBgG = 0.10f, kNavBgB = 0.13f; // sidebar bg
-	constexpr float kSepR = 0.22f,  kSepG = 0.22f,   kSepB = 0.28f;   // separator
-	constexpr float kGrpR = 0.48f,  kGrpG = 0.52f,   kGrpB = 0.62f;   // group header
+	constexpr float kSepR = 0.22f, kSepG = 0.22f, kSepB = 0.28f;       // separator
+	constexpr float kGrpR = 0.48f, kGrpG = 0.52f, kGrpB = 0.62f;       // group header
 
 	// Every nav item and group header, so the sidebar's width (computed in
 	// OnRender, see PrescanLabelWidth) fits the widest one of either kind --
@@ -44,14 +44,11 @@ namespace
 	// 160px clipped "Logistic Drones"/"MACHINERY" once FontScale went much
 	// past 1.0.
 	const char* kSidebarLabels[] = {
-		"WORLD", "  Environment", "  Corporations",
-		"PLAYER", "  Self", "  Item Spawner", "  Inventory", "  Weapon",
-		"  Movement", "  Teleport", "  Building", "  Skills", "  Tools",
-		"ENEMIES", "  Enemies",
-		"MACHINERY", "  Crafters", "  Power", "  Logistic Drones", "  Rail Drones",
-		"MISC", "  Misc",
+		"WORLD",      "  Environment",   "  Corporations",    "PLAYER",        "  Self",  "  Item Spawner", "  Inventory", "  Weapon",
+		"  Movement", "  Teleport",      "  Building",        "  Skills",      "  Tools", "ENEMIES",        "  Enemies",   "MACHINERY",
+		"  Crafters", "  Power",         "  Logistic Drones", "  Rail Drones", "MISC",    "  Misc",
 #if BETTERCHEATS_DEV_BUILD
-		"DEV", "  Cheat Manager",
+		"DEV",        "  Cheat Manager",
 #endif
 	};
 	constexpr int kSidebarLabelCount = static_cast<int>(sizeof(kSidebarLabels) / sizeof(kSidebarLabels[0]));
@@ -59,24 +56,22 @@ namespace
 
 namespace BetterCheats
 {
-	IPluginSelf*      CheatMenu::s_self           = nullptr;
-	PanelHandle       CheatMenu::s_panelHandle    = nullptr;
-	std::atomic<bool> CheatMenu::s_open           { false };
+	IPluginSelf*      CheatMenu::s_self        = nullptr;
+	PanelHandle       CheatMenu::s_panelHandle = nullptr;
+	std::atomic<bool> CheatMenu::s_open{ false };
 	MenuCategory      CheatMenu::s_activeCategory = MenuCategory::World_Environment;
-	std::atomic<bool> CheatMenu::s_closeRequested { false };
-	std::atomic<bool> CheatMenu::s_openRequested  { false };
-	void* g_inputCaptureToken				 = nullptr;
+	std::atomic<bool> CheatMenu::s_closeRequested{ false };
+	std::atomic<bool> CheatMenu::s_openRequested{ false };
+	void*             g_inputCaptureToken = nullptr;
 
 	// -------------------------------------------------------------------------
-
 
 	// The loader's own notification that our panel closed -- its titlebar X,
 	// or (redundantly, harmlessly) our own SetPanelClose call cascading back
 	// here. Never touches the registry itself; only reconciles our side.
 	void CheatMenu::OnPanelClosed(PanelHandle handle)
 	{
-		if (handle != s_panelHandle)
-			return;
+		if (handle != s_panelHandle) return;
 
 		LOG_DEBUG("CheatMenu::OnPanelClosed: loader reports the panel closed");
 		ApplyMenuClosed("OnPanelClosed");
@@ -99,8 +94,7 @@ namespace BetterCheats
 
 	void CheatMenu::FollowFeature()
 	{
-		if (!s_self)
-			return;
+		if (!s_self) return;
 
 		const bool on = Features::CheatMenu.On();
 		if (on && !s_panelHandle)
@@ -118,8 +112,7 @@ namespace BetterCheats
 		desc.renderFn    = &CheatMenu::OnRender;
 
 		s_panelHandle = s_self->hooks->UI->RegisterPanel(&desc);
-		if (!s_panelHandle)
-			return;
+		if (!s_panelHandle) return;
 
 		// Server builds have no game menu (hooks->GameMenu is null), and a
 		// client whose menu patterns did not resolve is not worth a row nobody
@@ -133,8 +126,7 @@ namespace BetterCheats
 			row.anchor  = PLUGIN_GAME_MENU_ANCHOR_AFTER_OPTIONS;
 			row.onClick = OnPauseMenuRowClicked;
 
-			if (!s_self->hooks->GameMenu->AddEntry(s_self, &row))
-				LOG_WARN("CheatMenu::Show: could not add the pause menu row");
+			if (!s_self->hooks->GameMenu->AddEntry(s_self, &row)) LOG_WARN("CheatMenu::Show: could not add the pause menu row");
 		}
 	}
 
@@ -145,11 +137,9 @@ namespace BetterCheats
 		s_openRequested.store(false);
 		s_closeRequested.store(false);
 
-		if (!s_panelHandle || !s_self)
-			return;
+		if (!s_panelHandle || !s_self) return;
 
-		if (s_self->hooks->GameMenu)
-			s_self->hooks->GameMenu->RemoveAllEntries(s_self);
+		if (s_self->hooks->GameMenu) s_self->hooks->GameMenu->RemoveAllEntries(s_self);
 
 		s_self->hooks->UI->SetPanelClose(s_panelHandle);
 		ApplyMenuClosed("Hide");
@@ -160,8 +150,7 @@ namespace BetterCheats
 	void CheatMenu::Shutdown()
 	{
 		Hide();
-		if (s_self)
-			s_self->hooks->UI->UnregisterOnPanelWindowClosed(OnPanelClosed);
+		if (s_self) s_self->hooks->UI->UnregisterOnPanelWindowClosed(OnPanelClosed);
 		s_self = nullptr;
 	}
 
@@ -216,8 +205,7 @@ namespace BetterCheats
 		if (g_inputCaptureToken)
 		{
 			LOG_DEBUG("CheatMenu::ApplyMenuClosed(%s): releasing capture token %p", reason, g_inputCaptureToken);
-			if (s_self && s_self->hooks && s_self->hooks->UI)
-				s_self->hooks->UI->ReleaseInputCapture(g_inputCaptureToken);
+			if (s_self && s_self->hooks && s_self->hooks->UI) s_self->hooks->UI->ReleaseInputCapture(g_inputCaptureToken);
 			g_inputCaptureToken = nullptr;
 		}
 	}
@@ -236,8 +224,7 @@ namespace BetterCheats
 		// here, just flag the request for TickPendingClose to act on the next
 		// game tick.
 		LOG_DEBUG("CheatMenu::RequestClose: close key received (open: %s)", s_open.load() ? "yes" : "no");
-		if (s_open)
-			s_closeRequested.store(true);
+		if (s_open) s_closeRequested.store(true);
 	}
 
 	// Applies a pending Escape/Q close request. Called from the game tick
@@ -318,14 +305,12 @@ namespace BetterCheats
 		}
 
 		// Sidebar
-		const float navWidth = BetterCheats::UI::PrescanLabelWidth(imgui, kSidebarLabelCount,
-			[](int i) { return kSidebarLabels[i]; });
+		const float navWidth = BetterCheats::UI::PrescanLabelWidth(imgui, kSidebarLabelCount, [](int i) { return kSidebarLabels[i]; });
 
 		imgui->PushStyleColor(Col_ChildBg, kNavBgR, kNavBgG, kNavBgB, 1.0f);
 		imgui->PushStyleVarVec2(Var_WindowPadding, 0.0f, 6.0f);
-		imgui->PushStyleVarVec2(Var_ItemSpacing,   0.0f, 1.0f);
-		if (imgui->BeginChild("##nav", navWidth, avail_y, false))
-			RenderSidebar(imgui, navWidth);
+		imgui->PushStyleVarVec2(Var_ItemSpacing, 0.0f, 1.0f);
+		if (imgui->BeginChild("##nav", navWidth, avail_y, false)) RenderSidebar(imgui, navWidth);
 		imgui->EndChild();
 		imgui->PopStyleVar(2);
 		imgui->PopStyleColor(1);
@@ -340,8 +325,7 @@ namespace BetterCheats
 		// Content
 		imgui->SameLine(0.0f, 0.0f);
 		imgui->PushStyleVarVec2(Var_WindowPadding, kContentPadX, kContentPadY);
-		if (imgui->BeginChild("##content", 0.0f, avail_y, false))
-			RenderContent(imgui);
+		if (imgui->BeginChild("##content", 0.0f, avail_y, false)) RenderContent(imgui);
 		imgui->EndChild();
 		imgui->PopStyleVar(1);
 	}
@@ -356,9 +340,9 @@ namespace BetterCheats
 
 		if (active)
 		{
-			imgui->PushStyleColor(Col_Header,        kAccR,         kAccG,         kAccB,         1.0f);
+			imgui->PushStyleColor(Col_Header, kAccR, kAccG, kAccB, 1.0f);
 			imgui->PushStyleColor(Col_HeaderHovered, kAccR + 0.05f, kAccG + 0.05f, kAccB + 0.07f, 1.0f);
-			imgui->PushStyleColor(Col_HeaderActive,  kAccR - 0.03f, kAccG - 0.03f, kAccB - 0.05f, 1.0f);
+			imgui->PushStyleColor(Col_HeaderActive, kAccR - 0.03f, kAccG - 0.03f, kAccB - 0.05f, 1.0f);
 		}
 
 		imgui->PushIDStr(label);
@@ -366,15 +350,13 @@ namespace BetterCheats
 		{
 			// A rebind picker left waiting on the panel we are navigating away
 			// from would never get the chance to finish.
-			if (!active)
-				Keybind::CancelCapture();
+			if (!active) Keybind::CancelCapture();
 
 			s_activeCategory = cat;
 		}
 		imgui->PopID();
 
-		if (active)
-			imgui->PopStyleColor(3);
+		if (active) imgui->PopStyleColor(3);
 	}
 
 	void CheatMenu::RenderSidebar(IModLoaderImGui* imgui, float navWidth)
@@ -392,35 +374,35 @@ namespace BetterCheats
 		};
 
 		NavGroup("WORLD");
-		NavItem(imgui, "  Environment",         MenuCategory::World_Environment,      navWidth);
-		NavItem(imgui, "  Corporations",        MenuCategory::World_Corporations,     navWidth);
+		NavItem(imgui, "  Environment", MenuCategory::World_Environment, navWidth);
+		NavItem(imgui, "  Corporations", MenuCategory::World_Corporations, navWidth);
 
 		NavGroup("PLAYER");
-		NavItem(imgui, "  Self",                MenuCategory::Player_Self,            navWidth);
-		NavItem(imgui, "  Item Spawner",        MenuCategory::Player_ItemSpawner,     navWidth);
-		NavItem(imgui, "  Inventory",           MenuCategory::Player_Inventory,       navWidth);
-		NavItem(imgui, "  Weapon",              MenuCategory::Player_Weapon,          navWidth);
-		NavItem(imgui, "  Movement",            MenuCategory::Player_Movement,        navWidth);
-		NavItem(imgui, "  Teleport",            MenuCategory::Player_Teleport,        navWidth);
-		NavItem(imgui, "  Building",            MenuCategory::Player_Building,        navWidth);
-		NavItem(imgui, "  Skills",              MenuCategory::Player_Skills,          navWidth);
-		NavItem(imgui, "  Tools",               MenuCategory::Player_Tools,           navWidth);
+		NavItem(imgui, "  Self", MenuCategory::Player_Self, navWidth);
+		NavItem(imgui, "  Item Spawner", MenuCategory::Player_ItemSpawner, navWidth);
+		NavItem(imgui, "  Inventory", MenuCategory::Player_Inventory, navWidth);
+		NavItem(imgui, "  Weapon", MenuCategory::Player_Weapon, navWidth);
+		NavItem(imgui, "  Movement", MenuCategory::Player_Movement, navWidth);
+		NavItem(imgui, "  Teleport", MenuCategory::Player_Teleport, navWidth);
+		NavItem(imgui, "  Building", MenuCategory::Player_Building, navWidth);
+		NavItem(imgui, "  Skills", MenuCategory::Player_Skills, navWidth);
+		NavItem(imgui, "  Tools", MenuCategory::Player_Tools, navWidth);
 
 		NavGroup("ENEMIES");
-		NavItem(imgui, "  Enemies",             MenuCategory::Enemies_Enemies,        navWidth);
+		NavItem(imgui, "  Enemies", MenuCategory::Enemies_Enemies, navWidth);
 
 		NavGroup("MACHINERY");
-		NavItem(imgui, "  Crafters",            MenuCategory::Machinery_Crafters,     navWidth);
-		NavItem(imgui, "  Power",               MenuCategory::Machinery_Power,        navWidth);
-		NavItem(imgui, "  Logistic Drones",     MenuCategory::Machinery_LogisticDrones, navWidth);
-		NavItem(imgui, "  Rail Drones",         MenuCategory::Machinery_RailDrones,   navWidth);
+		NavItem(imgui, "  Crafters", MenuCategory::Machinery_Crafters, navWidth);
+		NavItem(imgui, "  Power", MenuCategory::Machinery_Power, navWidth);
+		NavItem(imgui, "  Logistic Drones", MenuCategory::Machinery_LogisticDrones, navWidth);
+		NavItem(imgui, "  Rail Drones", MenuCategory::Machinery_RailDrones, navWidth);
 
 		NavGroup("MISC");
-		NavItem(imgui, "  Misc",                MenuCategory::Misc,                   navWidth);
+		NavItem(imgui, "  Misc", MenuCategory::Misc, navWidth);
 
 #if BETTERCHEATS_DEV_BUILD
 		NavGroup("DEV");
-		NavItem(imgui, "  Cheat Manager",       MenuCategory::Dev_CheatManager,       navWidth);
+		NavItem(imgui, "  Cheat Manager", MenuCategory::Dev_CheatManager, navWidth);
 #endif
 	}
 
@@ -434,27 +416,27 @@ namespace BetterCheats
 
 		switch (s_activeCategory)
 		{
-		case MenuCategory::World_Environment:      Panels::RenderWorld_Environment(imgui);       break;
-		case MenuCategory::World_Corporations:     Panels::RenderWorld_Corporations(imgui);      break;
-		case MenuCategory::Player_Self:            Panels::RenderPlayer_Self(imgui);             break;
-		case MenuCategory::Player_ItemSpawner:     Panels::RenderPlayer_ItemSpawner(imgui);      break;
-		case MenuCategory::Player_Inventory:       Panels::RenderPlayer_Inventory(imgui);        break;
-		case MenuCategory::Player_Weapon:          Panels::RenderPlayer_Weapon(imgui);           break;
-		case MenuCategory::Player_Movement:        Panels::RenderPlayer_Movement(imgui);         break;
-		case MenuCategory::Player_Teleport:        Panels::RenderPlayer_Teleport(imgui);         break;
-		case MenuCategory::Player_Building:        Panels::RenderPlayer_Building(imgui);         break;
-		case MenuCategory::Player_Skills:          Panels::RenderPlayer_Skills(imgui);           break;
-		case MenuCategory::Player_Tools:           Panels::RenderPlayer_Tools(imgui);            break;
-		case MenuCategory::Enemies_Enemies:        Panels::RenderEnemies(imgui);                 break;
-		case MenuCategory::Machinery_Crafters:     Panels::RenderMachines_Crafters(imgui);       break;
-		case MenuCategory::Machinery_Power:        Panels::RenderMachines_Power(imgui);          break;
-		case MenuCategory::Machinery_LogisticDrones: Panels::RenderMachines_LogisticDrones(imgui); break;
-		case MenuCategory::Machinery_RailDrones:   Panels::RenderMachines_RailDrones(imgui);     break;
-		case MenuCategory::Misc:                   Panels::RenderMisc(imgui);                    break;
+			case MenuCategory::World_Environment: Panels::RenderWorld_Environment(imgui); break;
+			case MenuCategory::World_Corporations: Panels::RenderWorld_Corporations(imgui); break;
+			case MenuCategory::Player_Self: Panels::RenderPlayer_Self(imgui); break;
+			case MenuCategory::Player_ItemSpawner: Panels::RenderPlayer_ItemSpawner(imgui); break;
+			case MenuCategory::Player_Inventory: Panels::RenderPlayer_Inventory(imgui); break;
+			case MenuCategory::Player_Weapon: Panels::RenderPlayer_Weapon(imgui); break;
+			case MenuCategory::Player_Movement: Panels::RenderPlayer_Movement(imgui); break;
+			case MenuCategory::Player_Teleport: Panels::RenderPlayer_Teleport(imgui); break;
+			case MenuCategory::Player_Building: Panels::RenderPlayer_Building(imgui); break;
+			case MenuCategory::Player_Skills: Panels::RenderPlayer_Skills(imgui); break;
+			case MenuCategory::Player_Tools: Panels::RenderPlayer_Tools(imgui); break;
+			case MenuCategory::Enemies_Enemies: Panels::RenderEnemies(imgui); break;
+			case MenuCategory::Machinery_Crafters: Panels::RenderMachines_Crafters(imgui); break;
+			case MenuCategory::Machinery_Power: Panels::RenderMachines_Power(imgui); break;
+			case MenuCategory::Machinery_LogisticDrones: Panels::RenderMachines_LogisticDrones(imgui); break;
+			case MenuCategory::Machinery_RailDrones: Panels::RenderMachines_RailDrones(imgui); break;
+			case MenuCategory::Misc: Panels::RenderMisc(imgui); break;
 #if BETTERCHEATS_DEV_BUILD
-		case MenuCategory::Dev_CheatManager:       Panels::RenderDev_CheatManager(imgui);        break;
+			case MenuCategory::Dev_CheatManager: Panels::RenderDev_CheatManager(imgui); break;
 #endif
-		default: break;
+			default: break;
 		}
 	}
 }

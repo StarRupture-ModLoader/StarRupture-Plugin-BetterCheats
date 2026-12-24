@@ -19,7 +19,12 @@ namespace BetterCheats
 	class ComposedAttribute
 	{
 	public:
-		enum class Mode { Multiply, Add, Absolute };
+		enum class Mode
+		{
+			Multiply,
+			Add,
+			Absolute
+		};
 
 		// Pure formula: what Apply() would write, given `gameValue` as the game's
 		// own aggregate and `baseValue` as the attribute's un-modded BaseValue.
@@ -47,8 +52,7 @@ namespace BetterCheats
 		// FGameplayAttributeData behind it, e.g. grenade charge cost or the
 		// grenade-global fields) -- Multiply then composes onto `value` itself,
 		// identical to the pre-fix gameValue * amount. Ignored for Add/Absolute.
-		void Apply(const void* owner, float& value, const float* baseValue, float amount, Mode mode,
-		           float minFinal, float maxFinal);
+		void Apply(const void* owner, float& value, const float* baseValue, float amount, Mode mode, float minFinal, float maxFinal);
 
 		// Hands the value back to the game if our last write is still sitting there
 		// untouched. If the game already re-aggregated over it, that value is newer
@@ -65,9 +69,9 @@ namespace BetterCheats
 		// value Apply actually wrote (compare against a fresh read to see whether
 		// the game is still honouring it); IsActive() says whether either of those
 		// means anything right now.
-		float GetGame()    const { return m_game; }
+		float GetGame() const { return m_game; }
 		float GetWritten() const { return m_written; }
-		bool  IsActive()   const { return m_active; }
+		bool  IsActive() const { return m_active; }
 
 		// ApplyComposedRow's RestoreIfStale bookkeeping: a leftover can only
 		// predate this plugin instance, so one look per owner per loaded session
@@ -84,8 +88,8 @@ namespace BetterCheats
 
 	private:
 		const void* m_owner   = nullptr;
-		float       m_game    = 0.0f;   // last known game-aggregated value (attachments/LEMs included)
-		float       m_written = 0.0f;   // last value we wrote, so a re-aggregation is detectable
+		float       m_game    = 0.0f; // last known game-aggregated value (attachments/LEMs included)
+		float       m_written = 0.0f; // last value we wrote, so a re-aggregation is detectable
 		bool        m_active  = false;
 
 		const void* m_staleOwner      = nullptr;
@@ -130,10 +134,13 @@ namespace BetterCheats
 	// methods on ComposedAttribute itself, since RestoreIfStale/SaveComposeState/
 	// ClearComposeState are free functions with their own SessionConfig
 	// concerns that ComposedAttribute doesn't otherwise know about.
-	struct ComposeStep { float game; float expected; };
+	struct ComposeStep
+	{
+		float game;
+		float expected;
+	};
 
-	ComposeStep ApplyComposedRow(ComposedAttribute& composed, const void* owner,
-		float& value, const std::string& key, bool active, float amount,
-		ComposedAttribute::Mode mode, float minValue, float maxValue,
-		const float* baseValue = nullptr);
+	ComposeStep ApplyComposedRow(ComposedAttribute& composed, const void* owner, float& value, const std::string& key, bool active,
+	                             float amount, ComposedAttribute::Mode mode, float minValue, float maxValue,
+	                             const float* baseValue = nullptr);
 }

@@ -25,46 +25,41 @@
 //
 // Game thread only. The engine frees these objects on the game thread, so a
 // Get() there can't race the free.
-template<typename T>
+template <typename T>
 class ObjectRef
 {
 public:
-    ObjectRef() = default;
-    explicit ObjectRef(T* obj) { Set(obj); }
+	ObjectRef() = default;
+	explicit ObjectRef(T* obj) { Set(obj); }
 
-    // obj must be live right now (read this tick, on the game thread).
-    void Set(T* obj)
-    {
-        m_obj   = obj;
-        m_index = obj ? obj->Index : -1;
-        m_class = obj ? obj->Class : nullptr;
-    }
+	// obj must be live right now (read this tick, on the game thread).
+	void Set(T* obj)
+	{
+		m_obj   = obj;
+		m_index = obj ? obj->Index : -1;
+		m_class = obj ? obj->Class : nullptr;
+	}
 
-    void Reset() { Set(nullptr); }
+	void Reset() { Set(nullptr); }
 
-    T* Get() const
-    {
-        if (!m_obj)
-            return nullptr;
+	T* Get() const
+	{
+		if (!m_obj) return nullptr;
 
-        if (SDK::UObject::GObjects->GetByIndex(m_index) != m_obj)
-            return nullptr;
+		if (SDK::UObject::GObjects->GetByIndex(m_index) != m_obj) return nullptr;
 
-        if (m_obj->Class != m_class)
-            return nullptr;
+		if (m_obj->Class != m_class) return nullptr;
 
-        constexpr uint32_t kDeadFlags =
-            static_cast<uint32_t>(SDK::EObjectFlags::BeginDestroyed) |
-            static_cast<uint32_t>(SDK::EObjectFlags::FinishDestroyed) |
-            static_cast<uint32_t>(SDK::EObjectFlags::MirroredGarbage);
-        if (static_cast<uint32_t>(m_obj->Flags) & kDeadFlags)
-            return nullptr;
+		constexpr uint32_t kDeadFlags = static_cast<uint32_t>(SDK::EObjectFlags::BeginDestroyed) |
+		                                static_cast<uint32_t>(SDK::EObjectFlags::FinishDestroyed) |
+		                                static_cast<uint32_t>(SDK::EObjectFlags::MirroredGarbage);
+		if (static_cast<uint32_t>(m_obj->Flags) & kDeadFlags) return nullptr;
 
-        return m_obj;
-    }
+		return m_obj;
+	}
 
 private:
-    T*                m_obj   = nullptr;
-    int32_t           m_index = -1;
-    const SDK::UClass* m_class = nullptr;
+	T*                 m_obj   = nullptr;
+	int32_t            m_index = -1;
+	const SDK::UClass* m_class = nullptr;
 };

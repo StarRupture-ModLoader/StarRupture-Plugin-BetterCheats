@@ -67,35 +67,45 @@ namespace BetterCheats::Panels::Weapons
 
 		enum AttrIndex : int
 		{
-			kAttrDamage = 0, kAttrFireRate, kAttrReload, kAttrMagazine, kAttrFalloff,
-			kAttrRecoil, kAttrSpread, kAttrSway, kAttrADS, kAttrPierce, kAttrCount
+			kAttrDamage = 0,
+			kAttrFireRate,
+			kAttrReload,
+			kAttrMagazine,
+			kAttrFalloff,
+			kAttrRecoil,
+			kAttrSpread,
+			kAttrSway,
+			kAttrADS,
+			kAttrPierce,
+			kAttrCount
 		};
 
 		const AttrDef kAttrs[kAttrCount] = {
-			{ "Damage",             "damage",   &BetterCheats::Fields::CrWeaponAttributeSet_DamageModMultiplier,
-			  1.0f, 0.10f,  25.0f, 0.05f, "%.2fx", "Multiplies the weapon's base damage. Attachment and upgrade bonuses\nstill add on top." },
-			{ "Fire Rate",          "fireRate", &BetterCheats::Fields::CrWeaponAttributeSet_FireRateModMultiplier,
-			  1.0f, 0.10f,   5.0f, 0.05f, "%.2fx", "Multiplies the weapon's base rounds per second. Attachment and\nupgrade bonuses still add on top." },
-			{ "Reload Speed",       "reload",   &BetterCheats::Fields::CrWeaponAttributeSet_ReloadSpeedModMultiplier,
-			  1.0f, 0.10f,   5.0f, 0.05f, "%.2fx", "Higher is faster. Multiplies the weapon's base value. Attachment and\nupgrade bonuses still add on top." },
+			{ "Damage", "damage", &BetterCheats::Fields::CrWeaponAttributeSet_DamageModMultiplier, 1.0f, 0.10f, 25.0f, 0.05f, "%.2fx",
+			  "Multiplies the weapon's base damage. Attachment and upgrade bonuses\nstill add on top." },
+			{ "Fire Rate", "fireRate", &BetterCheats::Fields::CrWeaponAttributeSet_FireRateModMultiplier, 1.0f, 0.10f, 5.0f, 0.05f, "%.2fx",
+			  "Multiplies the weapon's base rounds per second. Attachment and\nupgrade bonuses still add on top." },
+			{ "Reload Speed", "reload", &BetterCheats::Fields::CrWeaponAttributeSet_ReloadSpeedModMultiplier, 1.0f, 0.10f, 5.0f, 0.05f,
+			  "%.2fx", "Higher is faster. Multiplies the weapon's base value. Attachment and\nupgrade bonuses still add on top." },
 			// .member unused: Tick() special-cases this row onto the weapon data
 			// asset's BaseMagazine.Value instead (g_composedMagazine) -- the clip-size
 			// getter never reads MaxMagAmmoModOffset at all. Kept here only so every
 			// row still has a valid member pointer for this table's shape.
-			{ "Magazine Size",      "magazine", &BetterCheats::Fields::CrWeaponAttributeSet_MaxMagAmmoModOffset,
-			  0.0f, -100.0f, 999.0f, 1.0f, "%.0f", "Flat OFFSET added to this weapon's magazine (its real base\ncapacity, not an attachment-style modifier). Negative shrinks it." },
-			{ "Damage Falloff",     "falloff",  &BetterCheats::Fields::CrWeaponAttributeSet_DamageFallOffModMultiplier,
-			  1.0f, 0.10f,   5.0f, 0.05f, "%.2fx", "Multiplies the weapon's base effective range before damage drops\noff. Attachment bonuses still add on top." },
-			{ "Recoil",             "recoil",   &BetterCheats::Fields::CrWeaponAttributeSet_RecoilModMultiplier,
-			  1.0f, 0.00f,   3.0f, 0.05f, "%.2fx", "Multiplies the weapon's base recoil. Attachment bonuses still add\non top. 0 removes recoil entirely." },
-			{ "Spread",             "spread",   &BetterCheats::Fields::CrWeaponAttributeSet_SpreadModMultiplier,
-			  1.0f, 0.00f,   3.0f, 0.05f, "%.2fx", "Multiplies the weapon's base spread. Attachment bonuses still add\non top. 0 is perfect accuracy." },
-			{ "Sway",               "sway",     &BetterCheats::Fields::CrWeaponAttributeSet_SwayModMultiplier,
-			  1.0f, 0.00f,   3.0f, 0.05f, "%.2fx", "Multiplies the weapon's base sway. Attachment bonuses still add on\ntop. 0 removes weapon sway." },
-			{ "ADS Speed",          "ads",      &BetterCheats::Fields::CrWeaponAttributeSet_ADS_TransitionSpeedModMultiplier,
-			  1.0f, 0.10f,   5.0f, 0.05f, "%.2fx", "Multiplies the weapon's base aim-down-sights transition speed.\nAttachment bonuses still add on top." },
-			{ "Enemies Hit / Shot", "pierce",   &BetterCheats::Fields::CrWeaponAttributeSet_PossibleEnemiesHitPerTrace,
-			  1.0f, 1.00f,  10.0f, 1.0f,  "%.0f",  "Projectile piercing -- how many enemies one shot passes through." },
+			{ "Magazine Size", "magazine", &BetterCheats::Fields::CrWeaponAttributeSet_MaxMagAmmoModOffset, 0.0f, -100.0f, 999.0f, 1.0f,
+			  "%.0f",
+			  "Flat OFFSET added to this weapon's magazine (its real base\ncapacity, not an attachment-style modifier). Negative shrinks it." },
+			{ "Damage Falloff", "falloff", &BetterCheats::Fields::CrWeaponAttributeSet_DamageFallOffModMultiplier, 1.0f, 0.10f, 5.0f, 0.05f,
+			  "%.2fx", "Multiplies the weapon's base effective range before damage drops\noff. Attachment bonuses still add on top." },
+			{ "Recoil", "recoil", &BetterCheats::Fields::CrWeaponAttributeSet_RecoilModMultiplier, 1.0f, 0.00f, 3.0f, 0.05f, "%.2fx",
+			  "Multiplies the weapon's base recoil. Attachment bonuses still add\non top. 0 removes recoil entirely." },
+			{ "Spread", "spread", &BetterCheats::Fields::CrWeaponAttributeSet_SpreadModMultiplier, 1.0f, 0.00f, 3.0f, 0.05f, "%.2fx",
+			  "Multiplies the weapon's base spread. Attachment bonuses still add\non top. 0 is perfect accuracy." },
+			{ "Sway", "sway", &BetterCheats::Fields::CrWeaponAttributeSet_SwayModMultiplier, 1.0f, 0.00f, 3.0f, 0.05f, "%.2fx",
+			  "Multiplies the weapon's base sway. Attachment bonuses still add on\ntop. 0 removes weapon sway." },
+			{ "ADS Speed", "ads", &BetterCheats::Fields::CrWeaponAttributeSet_ADS_TransitionSpeedModMultiplier, 1.0f, 0.10f, 5.0f, 0.05f,
+			  "%.2fx", "Multiplies the weapon's base aim-down-sights transition speed.\nAttachment bonuses still add on top." },
+			{ "Enemies Hit / Shot", "pierce", &BetterCheats::Fields::CrWeaponAttributeSet_PossibleEnemiesHitPerTrace, 1.0f, 1.00f, 10.0f,
+			  1.0f, "%.0f", "Projectile piercing -- how many enemies one shot passes through." },
 		};
 
 		// Apply() mode per row, aligned with AttrIndex. Multiply/Add compose onto
@@ -103,60 +113,78 @@ namespace BetterCheats::Panels::Weapons
 		// replaces it outright, which only fits Enemies Hit/Shot -- that field is a
 		// literal pierce count, not a modifier layered on top of one.
 		constexpr BetterCheats::ComposedAttribute::Mode kAttrModes[kAttrCount] = {
-			BetterCheats::ComposedAttribute::Mode::Multiply,  // Damage (One Hit Kill overrides in Tick())
-			BetterCheats::ComposedAttribute::Mode::Multiply,  // Fire Rate
-			BetterCheats::ComposedAttribute::Mode::Multiply,  // Reload Speed
-			BetterCheats::ComposedAttribute::Mode::Add,       // Magazine Size -- the attribute itself is an offset
-			BetterCheats::ComposedAttribute::Mode::Multiply,  // Damage Falloff
-			BetterCheats::ComposedAttribute::Mode::Multiply,  // Recoil
-			BetterCheats::ComposedAttribute::Mode::Multiply,  // Spread
-			BetterCheats::ComposedAttribute::Mode::Multiply,  // Sway
-			BetterCheats::ComposedAttribute::Mode::Multiply,  // ADS Speed
-			BetterCheats::ComposedAttribute::Mode::Absolute,  // Enemies Hit/Shot -- a literal count
+			BetterCheats::ComposedAttribute::Mode::Multiply, // Damage (One Hit Kill overrides in Tick())
+			BetterCheats::ComposedAttribute::Mode::Multiply, // Fire Rate
+			BetterCheats::ComposedAttribute::Mode::Multiply, // Reload Speed
+			BetterCheats::ComposedAttribute::Mode::Add,      // Magazine Size -- the attribute itself is an offset
+			BetterCheats::ComposedAttribute::Mode::Multiply, // Damage Falloff
+			BetterCheats::ComposedAttribute::Mode::Multiply, // Recoil
+			BetterCheats::ComposedAttribute::Mode::Multiply, // Spread
+			BetterCheats::ComposedAttribute::Mode::Multiply, // Sway
+			BetterCheats::ComposedAttribute::Mode::Multiply, // ADS Speed
+			BetterCheats::ComposedAttribute::Mode::Absolute, // Enemies Hit/Shot -- a literal count
 		};
 
 		// `match` is a lowercase substring tested against the weapon's asset name; ""
 		// offers the preset on every weapon. Entries end at attr < 0.
-		struct PresetVal { int attr; float value; };
+		struct PresetVal
+		{
+			int   attr;
+			float value;
+		};
 
 		struct Preset
 		{
-			const char* match;    // lowercase substring of the asset name; "" = every weapon
+			const char* match; // lowercase substring of the asset name; "" = every weapon
 			const char* label;
 			const char* tooltip;
-			const char* credit;   // original mod this is modelled on, or null
+			const char* credit; // original mod this is modelled on, or null
 			PresetVal   vals[8];
 		};
 
 		const Preset kPresets[] = {
-			{ "", "Better Weapons",
+			{ "",
+			  "Better Weapons",
 			  "Improved damage, rate of fire, magazine and range.",
 			  "Modelled on 'Better Weapons' by axbhub",
-			  { {kAttrDamage,1.50f},{kAttrFireRate,1.25f},{kAttrReload,1.50f},
-			    {kAttrMagazine,15.0f},{kAttrFalloff,1.50f},{kAttrPierce,2.0f},{-1,0} } },
+			  { { kAttrDamage, 1.50f },
+			    { kAttrFireRate, 1.25f },
+			    { kAttrReload, 1.50f },
+			    { kAttrMagazine, 15.0f },
+			    { kAttrFalloff, 1.50f },
+			    { kAttrPierce, 2.0f },
+			    { -1, 0 } } },
 
-			{ "pistol", "Hand Cannon",
+			{ "pistol",
+			  "Hand Cannon",
 			  "Turns the pistol into a hand cannon: huge damage, slow heavy shots,\n"
 			  "strong recoil and a smaller magazine.",
 			  "Inspired by SwiftstepsKR's Hand Cannon mods",
-			  { {kAttrDamage,4.00f},{kAttrFireRate,0.45f},{kAttrRecoil,1.80f},
-			    {kAttrMagazine,-4.0f},{kAttrFalloff,1.50f},{kAttrPierce,3.0f},{-1,0} } },
+			  { { kAttrDamage, 4.00f },
+			    { kAttrFireRate, 0.45f },
+			    { kAttrRecoil, 1.80f },
+			    { kAttrMagazine, -4.0f },
+			    { kAttrFalloff, 1.50f },
+			    { kAttrPierce, 3.0f },
+			    { -1, 0 } } },
 
-			{ "", "Piercing",
+			{ "",
+			  "Piercing",
 			  "Shots pass through multiple enemies.",
 			  "Modelled on SwiftstepsKR's piercing weapon mods",
-			  { {kAttrPierce,3.0f},{-1,0} } },
+			  { { kAttrPierce, 3.0f }, { -1, 0 } } },
 
-			{ "", "Laser Beam",
+			{ "",
+			  "Laser Beam",
 			  "No recoil, no spread, no sway. Everything else left alone.",
 			  nullptr,
-			  { {kAttrRecoil,0.0f},{kAttrSpread,0.0f},{kAttrSway,0.0f},{-1,0} } },
+			  { { kAttrRecoil, 0.0f }, { kAttrSpread, 0.0f }, { kAttrSway, 0.0f }, { -1, 0 } } },
 
-			{ "", "Bullet Hose",
+			{ "",
+			  "Bullet Hose",
 			  "Maximum rate of fire with a deep magazine and fast reload.",
 			  nullptr,
-			  { {kAttrFireRate,3.00f},{kAttrMagazine,100.0f},{kAttrReload,2.50f},
-			    {kAttrSpread,0.60f},{-1,0} } },
+			  { { kAttrFireRate, 3.00f }, { kAttrMagazine, 100.0f }, { kAttrReload, 2.50f }, { kAttrSpread, 0.60f }, { -1, 0 } } },
 		};
 		constexpr int kPresetCount = static_cast<int>(sizeof(kPresets) / sizeof(kPresets[0]));
 
@@ -176,28 +204,31 @@ namespace BetterCheats::Panels::Weapons
 			const char* tooltip;
 		};
 
-		enum GrenadeRowIndex : int { kGrenadeDamage = 0, kGrenadeCost, kGrenadeRowCount };
+		enum GrenadeRowIndex : int
+		{
+			kGrenadeDamage = 0,
+			kGrenadeCost,
+			kGrenadeRowCount
+		};
 
 		const GrenadeRowDef kGrenadeRows[kGrenadeRowCount] = {
 			// Damage scales whatever the explosion reads on the equipped grenade
 			// TYPE's data asset: its BaseDamageFalloff curve, or BaseDamage.Value
 			// when it uses no falloff.
-			{ "Damage", "grenadeDamage",
-			  1.0f, 0.10f, 100.0f, 0.5f, "%.2fx",
+			{ "Damage", "grenadeDamage", 1.0f, 0.10f, 100.0f, 0.5f, "%.2fx",
 			  "Multiplies the grenade's base damage. Applies to this grenade type only." },
 			// Charge Cost composes onto the equipped grenade TYPE's own data asset
 			// field (GrenadeThrowCostOfGrenadeCharge on UCrGrenadeWeaponItemDataBase,
 			// Chimera_classes.hpp:17303) -- same per-type-CDO shape as Magazine
 			// Size's BaseMagazine, just a plain float instead of FScalableFloat.Value.
 			// See Tick()'s grenade block.
-			{ "Charge Cost", "grenadeCost",
-			  1.0f, 0.00f, 2.00f, 0.05f, "%.2fx",
+			{ "Charge Cost", "grenadeCost", 1.0f, 0.00f, 2.00f, 0.05f, "%.2fx",
 			  "Multiplies how much of the charge bar one throw uses. 0.00x throws for free." },
 		};
 
 		constexpr BetterCheats::ComposedAttribute::Mode kGrenadeModes[kGrenadeRowCount] = {
-			BetterCheats::ComposedAttribute::Mode::Multiply,  // Damage
-			BetterCheats::ComposedAttribute::Mode::Multiply,  // Charge Cost
+			BetterCheats::ComposedAttribute::Mode::Multiply, // Damage
+			BetterCheats::ComposedAttribute::Mode::Multiply, // Charge Cost
 		};
 
 		// Built-in grenade presets, same shape as the weapon kPresets above but
@@ -206,7 +237,11 @@ namespace BetterCheats::Panels::Weapons
 		// Blast Radius and Throw Force (kGrenadeGlobals) are one shared CDO for
 		// every grenade type, not part of this per-profile table, so a preset
 		// can't set them the same way it sets a profile's own rows.
-		struct GrenadePresetVal { int row; float value; };
+		struct GrenadePresetVal
+		{
+			int   row;
+			float value;
+		};
 
 		struct GrenadePreset
 		{
@@ -221,7 +256,7 @@ namespace BetterCheats::Panels::Weapons
 			  "Halves how much of the charge bar one throw uses. Fuse, Blast Radius and\n"
 			  "Throw Force are untouched -- the pak this reproduces changes cost only.",
 			  "Modelled on 'Less Cost Grenade' (part of 'Better Grenade') by axbhub,\nNexusMod #41 for StarRupture",
-			  { {kGrenadeCost, 0.5f}, {-1,0} } },
+			  { { kGrenadeCost, 0.5f }, { -1, 0 } } },
 		};
 		constexpr int kGrenadePresetCount = static_cast<int>(sizeof(kGrenadePresets) / sizeof(kGrenadePresets[0]));
 
@@ -241,25 +276,28 @@ namespace BetterCheats::Panels::Weapons
 		struct GrenadeGlobalDef
 		{
 			const char* label;
-			const char* key;            // SessionConfig leaf + compose-state key segment
-			const char* className;      // CDO's class, "Default__<className>" is its object name
-			const char* propertyName;   // resolved via IPluginObjectProperties::FindPropertyByName
-			float       defaultValue, minValue, maxValue, step;   // slider range, multiplier space
+			const char* key;                                    // SessionConfig leaf + compose-state key segment
+			const char* className;                              // CDO's class, "Default__<className>" is its object name
+			const char* propertyName;                           // resolved via IPluginObjectProperties::FindPropertyByName
+			float       defaultValue, minValue, maxValue, step; // slider range, multiplier space
 			const char* format;
 			const char* tooltip;
 		};
 
-		enum GrenadeGlobalIndex : int { kGrenadeFuse = 0, kGrenadeRadius, kGrenadeThrowForce, kGrenadeGlobalCount };
+		enum GrenadeGlobalIndex : int
+		{
+			kGrenadeFuse = 0,
+			kGrenadeRadius,
+			kGrenadeThrowForce,
+			kGrenadeGlobalCount
+		};
 
 		const GrenadeGlobalDef kGrenadeGlobals[kGrenadeGlobalCount] = {
-			{ "Fuse Time",    "grenadeFuse",   "BP_GrenadeProjectile_C", "TimeToExplode",
-			  1.0f, 0.05f, 5.00f, 0.05f, "%.2fx",
+			{ "Fuse Time", "grenadeFuse", "BP_GrenadeProjectile_C", "TimeToExplode", 1.0f, 0.05f, 5.00f, 0.05f, "%.2fx",
 			  "Multiplies time-to-explode. Lower pops sooner. One shared projectile\nclass, so this affects every grenade type." },
-			{ "Blast Radius", "grenadeRadius", "BP_GrenadeProjectile_C", "DamageRadius",
-			  1.0f, 0.10f, 5.00f, 0.05f, "%.2fx",
+			{ "Blast Radius", "grenadeRadius", "BP_GrenadeProjectile_C", "DamageRadius", 1.0f, 0.10f, 5.00f, 0.05f, "%.2fx",
 			  "Multiplies the explosion's damage radius. One shared projectile class,\nso this affects every grenade type." },
-			{ "Throw Force",  "grenadeThrow",  "GA_ThrowGrenade_C",      "ProjectileSpeed",
-			  1.0f, 0.10f, 5.00f, 0.05f, "%.2fx",
+			{ "Throw Force", "grenadeThrow", "GA_ThrowGrenade_C", "ProjectileSpeed", 1.0f, 0.10f, 5.00f, 0.05f, "%.2fx",
 			  "Multiplies how fast a thrown grenade launches. One shared throw\nability, so this affects every grenade type." },
 		};
 
@@ -297,23 +335,23 @@ namespace BetterCheats::Panels::Weapons
 		// within the tick that read it. The raw reads of the spec go through
 		// SEH-guarded POD copies, because the layout is unverified until a throw.
 		// ---------------------------------------------------------------------
-		constexpr float kThrowProbeWindowSeconds = 12.0f;  // fuse is 4 s, plus margin
+		constexpr float kThrowProbeWindowSeconds = 12.0f; // fuse is 4 s, plus margin
 		// The projectile is gone about 4.5 s after the throw, so the CdoRetry backoff
 		// gate would miss it. Scans run only while armed and stop once one is held.
-		constexpr float kThrowProbeScanInterval  = 0.5f;
-		constexpr int   kThrowProbeMaxScans      = 24;     // per window
-		constexpr int   kThrowProbeMaxMisses     = 3;      // stop looking if no projectile ever shows up
+		constexpr float kThrowProbeScanInterval = 0.5f;
+		constexpr int   kThrowProbeMaxScans     = 24; // per window
+		constexpr int   kThrowProbeMaxMisses    = 3;  // stop looking if no projectile ever shows up
 
-		float                     g_throwProbeLastCharge   = -1.0f;
-		float                     g_throwProbeLastMax      = -1.0f;
-		float                     g_throwProbeWindow       = 0.0f;   // > 0 while armed
-		float                     g_throwProbeScanCooldown = 0.0f;
-		int                       g_throwProbeScans        = 0;      // walks this window
-		int                       g_throwProbeMisses       = 0;
-		bool                      g_throwProbeDone         = false;
-		bool                      g_throwProbeSeen         = false;  // a projectile was found this arming
-		ObjectRef<SDK::UObject>   g_throwProbeAttrs;               // the attribute set the charge was last read from
-		ObjectRef<SDK::UObject>   g_throwProbeProjectile;
+		float                   g_throwProbeLastCharge   = -1.0f;
+		float                   g_throwProbeLastMax      = -1.0f;
+		float                   g_throwProbeWindow       = 0.0f; // > 0 while armed
+		float                   g_throwProbeScanCooldown = 0.0f;
+		int                     g_throwProbeScans        = 0; // walks this window
+		int                     g_throwProbeMisses       = 0;
+		bool                    g_throwProbeDone         = false;
+		bool                    g_throwProbeSeen         = false; // a projectile was found this arming
+		ObjectRef<SDK::UObject> g_throwProbeAttrs;                // the attribute set the charge was last read from
+		ObjectRef<SDK::UObject> g_throwProbeProjectile;
 
 		void EndThrowProbe(bool projectileSeen)
 		{
@@ -326,8 +364,7 @@ namespace BetterCheats::Panels::Weapons
 			}
 			else if (++g_throwProbeMisses >= kThrowProbeMaxMisses)
 			{
-				LOG_INFO("GrenadeDamageProbe: no projectile found after %d throws; probe disabled for this session.",
-					kThrowProbeMaxMisses);
+				LOG_INFO("GrenadeDamageProbe: no projectile found after %d throws; probe disabled for this session.", kThrowProbeMaxMisses);
 			}
 		}
 
@@ -342,8 +379,8 @@ namespace BetterCheats::Panels::Weapons
 
 		constexpr int kSetByCallerMaxEntries   = 32;
 		constexpr int kSetByCallerMaxAllocated = 64;
-		constexpr int kMapImplausible = -1;   // a layout check failed
-		constexpr int kMapFault       = -2;   // reading it raised an access violation
+		constexpr int kMapImplausible          = -1; // a layout check failed
+		constexpr int kMapFault                = -2; // reading it raised an access violation
 
 		// Copies the map's entries into `out` (room for kSetByCallerMaxEntries).
 		// Returns the entry count, or kMapImplausible / kMapFault. POD locals
@@ -356,23 +393,18 @@ namespace BetterCheats::Panels::Weapons
 			{
 				const int num       = map.Num();
 				const int allocated = map.NumAllocated();
-				*numOut       = num;
-				*allocatedOut = allocated;
+				*numOut             = num;
+				*allocatedOut       = allocated;
 
-				if (num < 0 || num > kSetByCallerMaxEntries)
-					return kMapImplausible;
-				if (allocated < num || allocated > kSetByCallerMaxAllocated || map.Max() < allocated)
-					return kMapImplausible;
-				if (num == 0)
-					return 0;
-				if (!map.IsValid() || map.GetAllocationFlags().Num() < allocated)
-					return kMapImplausible;
+				if (num < 0 || num > kSetByCallerMaxEntries) return kMapImplausible;
+				if (allocated < num || allocated > kSetByCallerMaxAllocated || map.Max() < allocated) return kMapImplausible;
+				if (num == 0) return 0;
+				if (!map.IsValid() || map.GetAllocationFlags().Num() < allocated) return kMapImplausible;
 
 				int count = 0;
 				for (int i = 0; i < allocated && count < num; ++i)
 				{
-					if (!map.IsValidIndex(i))
-						continue;
+					if (!map.IsValidIndex(i)) continue;
 					out[count].nameIndex  = map[i].Key().ComparisonIndex;
 					out[count].nameNumber = map[i].Key().Number;
 					out[count].value      = map[i].Value();
@@ -398,8 +430,7 @@ namespace BetterCheats::Panels::Weapons
 		void ResolveName(int32_t index, uint32_t number, char* buffer, size_t capacity)
 		{
 			std::snprintf(buffer, capacity, "<unreadable>");
-			if (index < 0)
-				return;
+			if (index < 0) return;
 			__try
 			{
 				CopyNameToBuffer(index, number, buffer, capacity);
@@ -426,9 +457,9 @@ namespace BetterCheats::Panels::Weapons
 		{
 			__try
 			{
-				out->hasDef = spec->Def != nullptr;
-				out->defNameIndex  = out->hasDef ? spec->Def->Name.ComparisonIndex : -1;
-				out->defNameNumber = out->hasDef ? spec->Def->Name.Number : 0;
+				out->hasDef             = spec->Def != nullptr;
+				out->defNameIndex       = out->hasDef ? spec->Def->Name.ComparisonIndex : -1;
+				out->defNameNumber      = out->hasDef ? spec->Def->Name.Number : 0;
 				out->level              = spec->Level;
 				out->stackCount         = spec->StackCount;
 				out->modifiers          = spec->Modifiers.Num();
@@ -445,16 +476,19 @@ namespace BetterCheats::Panels::Weapons
 		bool LogSetByCallerMap(const char* label, SetByCallerMap& map)
 		{
 			SetByCallerEntry entries[kSetByCallerMaxEntries];
-			int num = 0, allocated = 0;
-			const int count = ReadSetByCallerMap(map, entries, &num, &allocated);
+			int              num = 0, allocated = 0;
+			const int        count = ReadSetByCallerMap(map, entries, &num, &allocated);
 			if (count == kMapFault)
 			{
-				LOG_INFO("GrenadeDamageProbe:     %s: access violation reading the map -- layout assumption failed; giving up on this spec.", label);
+				LOG_INFO(
+					"GrenadeDamageProbe:     %s: access violation reading the map -- layout assumption failed; giving up on this spec.",
+					label);
 				return false;
 			}
 			if (count == kMapImplausible)
 			{
-				LOG_INFO("GrenadeDamageProbe:     %s: implausible (num=%d allocated=%d) -- layout assumption failed; giving up on this spec.",
+				LOG_INFO(
+					"GrenadeDamageProbe:     %s: implausible (num=%d allocated=%d) -- layout assumption failed; giving up on this spec.",
 					label, num, allocated);
 				return false;
 			}
@@ -474,27 +508,24 @@ namespace BetterCheats::Panels::Weapons
 			SpecHeader header;
 			if (!ReadSpecHeader(spec, &header))
 			{
-				LOG_INFO("GrenadeDamageProbe:   %s: spec=%p access violation reading the header -- layout assumption failed; giving up on this spec.",
+				LOG_INFO(
+					"GrenadeDamageProbe:   %s: spec=%p access violation reading the header -- layout assumption failed; giving up on this spec.",
 					label, static_cast<void*>(spec));
 				return;
 			}
 
 			char def[128] = "<null>";
-			if (header.hasDef)
-				ResolveName(header.defNameIndex, header.defNameNumber, def, sizeof(def));
+			if (header.hasDef) ResolveName(header.defNameIndex, header.defNameNumber, def, sizeof(def));
 
-			LOG_INFO("GrenadeDamageProbe:   %s: spec=%p def='%s' level=%.4f stackCount=%d modifiers=%d modifiedAttributes=%d",
-				label, static_cast<void*>(spec), def, header.level, header.stackCount,
-				header.modifiers, header.modifiedAttributes);
+			LOG_INFO("GrenadeDamageProbe:   %s: spec=%p def='%s' level=%.4f stackCount=%d modifiers=%d modifiedAttributes=%d", label,
+			         static_cast<void*>(spec), def, header.level, header.stackCount, header.modifiers, header.modifiedAttributes);
 
 			// The two SetByCaller maps, name-keyed then tag-keyed. Dumper-7 leaves
 			// them in padding, so their offsets come from the loader's map.
-			if (!BetterCheats::Features::GrenadeProbe.On())
-				return;
+			if (!BetterCheats::Features::GrenadeProbe.On()) return;
 			SetByCallerMap* nameMap = BetterCheats::Fields::GameplayEffectSpec_SetByCallerNameMagnitudes.In(spec);
 			SetByCallerMap* tagMap  = BetterCheats::Fields::GameplayEffectSpec_SetByCallerTagMagnitudes.In(spec);
-			if (nameMap && LogSetByCallerMap("SetByCaller map A", *nameMap) && tagMap)
-				LogSetByCallerMap("SetByCaller map B", *tagMap);
+			if (nameMap && LogSetByCallerMap("SetByCaller map A", *nameMap) && tagMap) LogSetByCallerMap("SetByCaller map B", *tagMap);
 		}
 
 		// Pointer to a named property's storage on `object`, or null.
@@ -519,25 +550,20 @@ namespace BetterCheats::Panels::Weapons
 		// yet is never picked over a fresh one. Game thread only.
 		SDK::UObject* FindNewestProjectile(SDK::UClass* projectileClass, int& total)
 		{
-			total = 0;
+			total                   = 0;
 			SDK::TUObjectArray* arr = SDK::UObject::GObjects.GetTypedPtr();
-			if (!arr || !projectileClass)
-				return nullptr;
+			if (!arr || !projectileClass) return nullptr;
 
 			constexpr uint32_t kSkipFlags =
-				static_cast<uint32_t>(SDK::EObjectFlags::ClassDefaultObject) |
-				static_cast<uint32_t>(SDK::EObjectFlags::BeginDestroyed) |
-				static_cast<uint32_t>(SDK::EObjectFlags::FinishDestroyed) |
-				static_cast<uint32_t>(SDK::EObjectFlags::MirroredGarbage);
+				static_cast<uint32_t>(SDK::EObjectFlags::ClassDefaultObject) | static_cast<uint32_t>(SDK::EObjectFlags::BeginDestroyed) |
+				static_cast<uint32_t>(SDK::EObjectFlags::FinishDestroyed) | static_cast<uint32_t>(SDK::EObjectFlags::MirroredGarbage);
 
 			SDK::UObject* newest = nullptr;
 			for (int i = 0; i < arr->Num(); ++i)
 			{
 				SDK::UObject* obj = arr->GetByIndex(i);
-				if (!obj || obj->Class != projectileClass)
-					continue;
-				if (static_cast<uint32_t>(obj->Flags) & kSkipFlags)
-					continue;
+				if (!obj || obj->Class != projectileClass) continue;
+				if (static_cast<uint32_t>(obj->Flags) & kSkipFlags) continue;
 				++total;
 				newest = obj;
 			}
@@ -556,14 +582,14 @@ namespace BetterCheats::Panels::Weapons
 		// them. Health is the Mass HP fragment the One-Hit Kill cheat writes, or
 		// the actor's GAS CurrentHealth where that is all there is.
 		// ---------------------------------------------------------------------
-		constexpr double kHitDamageRadius  = 900.0;   // BP_GrenadeProjectile_C DamageRadius, before the Blast Radius row
+		constexpr double kHitDamageRadius  = 900.0; // BP_GrenadeProjectile_C DamageRadius, before the Blast Radius row
 		constexpr double kHitNearMargin    = 300.0;
 		constexpr float  kHitTailSeconds   = 1.5f;
-		constexpr float  kHitDefaultFuse   = 4.0f;    // BP_GrenadeProjectile_C TimeToExplode, if neither the projectile nor its CDO reads
-		constexpr float  kHitAfterFuse     = 1.0f;    // the window never ends before throw + fuse + this
+		constexpr float  kHitDefaultFuse   = 4.0f; // BP_GrenadeProjectile_C TimeToExplode, if neither the projectile nor its CDO reads
+		constexpr float  kHitAfterFuse     = 1.0f; // the window never ends before throw + fuse + this
 		constexpr float  kHitFindSeconds   = 2.0f;
 		constexpr float  kHitFindInterval  = 0.1f;
-		constexpr float  kHitScanInterval  = 0.5f;    // GObjects walk for candidate enemies
+		constexpr float  kHitScanInterval  = 0.5f; // GObjects walk for candidate enemies
 		constexpr float  kHitMaxSeconds    = 20.0f;
 		constexpr size_t kHitMaxTracked    = 20;
 		constexpr size_t kHitMaxCandidates = 512;
@@ -571,35 +597,35 @@ namespace BetterCheats::Panels::Weapons
 		struct HitTracked
 		{
 			ObjectRef<SDK::AActor> actor;
-			std::string name;
-			bool  hasMass = false, hasGas = false;
-			float massBefore = 0.0f, massLast = 0.0f;
-			float gasBefore  = 0.0f, gasLast  = 0.0f;
-			float maxHealth  = 0.0f;  // GAS MaxHealth at first sight, 0 if unreadable
-			int   massMisses = 0; // consecutive ticks the Mass fragment could not be read
-			bool  gone = false;   // despawned, pooled or destroyed: counts as died
+			std::string            name;
+			bool                   hasMass = false, hasGas = false;
+			float                  massBefore = 0.0f, massLast = 0.0f;
+			float                  gasBefore = 0.0f, gasLast = 0.0f;
+			float                  maxHealth  = 0.0f;  // GAS MaxHealth at first sight, 0 if unreadable
+			int                    massMisses = 0;     // consecutive ticks the Mass fragment could not be read
+			bool                   gone       = false; // despawned, pooled or destroyed: counts as died
 		};
 
-		bool                                   g_hitActive        = false;
-		bool                                   g_hitSeen          = false;
-		bool                                   g_hitGone          = false;
-		bool                                   g_hitHavePos       = false;
-		float                                  g_hitElapsed       = 0.0f;
-		float                                  g_hitFindCooldown  = 0.0f;
-		float                                  g_hitScanCooldown  = 0.0f;
-		float                                  g_hitTail          = 0.0f;
-		float                                  g_hitScale         = 1.0f;
-		float                                  g_hitBaseDamage    = 0.0f;
-		float                                  g_hitMinEnd        = kHitDefaultFuse + kHitAfterFuse;
-		bool                                   g_hitSelfHave      = false;
-		float                                  g_hitSelfBefore    = 0.0f;
-		float                                  g_hitSelfLast      = 0.0f;
-		float                                  g_hitSelfMin       = 0.0f;
-		int                                    g_hitUnreadable    = 0;
-		double                                 g_hitPos[3]        = {};
-		ObjectRef<SDK::UObject>                g_hitProjectile;
-		std::vector<HitTracked>                g_hitTracked;
-		std::vector<ObjectRef<SDK::AActor>>    g_hitCandidates;
+		bool                                         g_hitActive       = false;
+		bool                                         g_hitSeen         = false;
+		bool                                         g_hitGone         = false;
+		bool                                         g_hitHavePos      = false;
+		float                                        g_hitElapsed      = 0.0f;
+		float                                        g_hitFindCooldown = 0.0f;
+		float                                        g_hitScanCooldown = 0.0f;
+		float                                        g_hitTail         = 0.0f;
+		float                                        g_hitScale        = 1.0f;
+		float                                        g_hitBaseDamage   = 0.0f;
+		float                                        g_hitMinEnd       = kHitDefaultFuse + kHitAfterFuse;
+		bool                                         g_hitSelfHave     = false;
+		float                                        g_hitSelfBefore   = 0.0f;
+		float                                        g_hitSelfLast     = 0.0f;
+		float                                        g_hitSelfMin      = 0.0f;
+		int                                          g_hitUnreadable   = 0;
+		double                                       g_hitPos[3]       = {};
+		ObjectRef<SDK::UObject>                      g_hitProjectile;
+		std::vector<HitTracked>                      g_hitTracked;
+		std::vector<ObjectRef<SDK::AActor>>          g_hitCandidates;
 		std::unordered_map<const SDK::UClass*, bool> g_hitAiClass;
 
 		void ResetHitTracker()
@@ -614,34 +640,28 @@ namespace BetterCheats::Panels::Weapons
 		void ScanHitCandidates()
 		{
 			g_hitCandidates.clear();
-			SDK::TUObjectArray* arr = SDK::UObject::GObjects.GetTypedPtr();
-			SDK::UClass* aiClass = SDK::ACrAIBase::StaticClass();
-			if (!arr || !aiClass)
-				return;
+			SDK::TUObjectArray* arr     = SDK::UObject::GObjects.GetTypedPtr();
+			SDK::UClass*        aiClass = SDK::ACrAIBase::StaticClass();
+			if (!arr || !aiClass) return;
 
 			constexpr uint32_t kSkipFlags =
-				static_cast<uint32_t>(SDK::EObjectFlags::ClassDefaultObject) |
-				static_cast<uint32_t>(SDK::EObjectFlags::BeginDestroyed) |
-				static_cast<uint32_t>(SDK::EObjectFlags::FinishDestroyed) |
-				static_cast<uint32_t>(SDK::EObjectFlags::MirroredGarbage);
+				static_cast<uint32_t>(SDK::EObjectFlags::ClassDefaultObject) | static_cast<uint32_t>(SDK::EObjectFlags::BeginDestroyed) |
+				static_cast<uint32_t>(SDK::EObjectFlags::FinishDestroyed) | static_cast<uint32_t>(SDK::EObjectFlags::MirroredGarbage);
 
 			const SDK::UClass* lastClass = nullptr;
-			bool lastIsAi = false;
+			bool               lastIsAi  = false;
 			for (int i = 0; i < arr->Num() && g_hitCandidates.size() < kHitMaxCandidates; ++i)
 			{
 				SDK::UObject* obj = arr->GetByIndex(i);
-				if (!obj || !obj->Class)
-					continue;
+				if (!obj || !obj->Class) continue;
 				if (obj->Class != lastClass)
 				{
 					auto it = g_hitAiClass.find(obj->Class);
-					if (it == g_hitAiClass.end())
-						it = g_hitAiClass.emplace(obj->Class, obj->IsA(aiClass)).first;
+					if (it == g_hitAiClass.end()) it = g_hitAiClass.emplace(obj->Class, obj->IsA(aiClass)).first;
 					lastClass = obj->Class;
 					lastIsAi  = it->second;
 				}
-				if (!lastIsAi || (static_cast<uint32_t>(obj->Flags) & kSkipFlags))
-					continue;
+				if (!lastIsAi || (static_cast<uint32_t>(obj->Flags) & kSkipFlags)) continue;
 				g_hitCandidates.emplace_back(static_cast<SDK::AActor*>(obj));
 			}
 		}
@@ -649,10 +669,11 @@ namespace BetterCheats::Panels::Weapons
 		// False for a pooled Mass enemy or one being destroyed: not a live world actor.
 		bool HitActorLive(SDK::AActor* actor)
 		{
-			if (actor->bActorIsBeingDestroyed)
-				return false;
+			if (actor->bActorIsBeingDestroyed) return false;
 			static SDK::UClass* massClass = SDK::AMassEnemyCharacterBase::StaticClass();
-			if (massClass && actor->IsA(massClass) && BetterCheats::Fields::ValueOr(BetterCheats::Fields::MassEnemyCharacterBase_bIsInPool, static_cast<SDK::AMassEnemyCharacterBase*>(actor)))
+			if (massClass && actor->IsA(massClass) &&
+			    BetterCheats::Fields::ValueOr(BetterCheats::Fields::MassEnemyCharacterBase_bIsInPool,
+			                                  static_cast<SDK::AMassEnemyCharacterBase*>(actor)))
 				return false;
 			return true;
 		}
@@ -661,7 +682,8 @@ namespace BetterCheats::Panels::Weapons
 		{
 			hasMass = BetterCheats::Panels::Enemies::TryReadMassHealth(actor, mass);
 			hasGas  = false;
-			SDK::UCrAIBaseAttributeSet* attrs = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrAIBase_BaseAttributes, static_cast<SDK::ACrAIBase*>(actor));
+			SDK::UCrAIBaseAttributeSet* attrs =
+				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrAIBase_BaseAttributes, static_cast<SDK::ACrAIBase*>(actor));
 			if (attrs)
 			{
 				gas    = BetterCheats::Fields::AttrValueOr(BetterCheats::Fields::CrHealthAttributeSet_CurrentHealth, attrs);
@@ -671,16 +693,16 @@ namespace BetterCheats::Panels::Weapons
 
 		void FinishHitTracker()
 		{
-			int hit = 0;
+			int   hit   = 0;
 			float total = 0.0f;
 			for (const HitTracked& e : g_hitTracked)
 			{
 				const float massLost = e.massBefore - e.massLast;
-				const float gasLost  = e.gasBefore  - e.gasLast;
+				const float gasLost  = e.gasBefore - e.gasLast;
 				// The source that moved wins; Mass HP when neither did.
-				const bool useGas = !e.hasMass || (e.hasGas && massLost <= 0.0f && gasLost > 0.0f);
+				const bool  useGas = !e.hasMass || (e.hasGas && massLost <= 0.0f && gasLost > 0.0f);
 				const float before = useGas ? e.gasBefore : e.massBefore;
-				const float after  = useGas ? e.gasLast   : e.massLast;
+				const float after  = useGas ? e.gasLast : e.massLast;
 				const float lost   = before - after;
 				const bool  died   = e.gone || after <= 0.0f;
 				if (lost > 0.0f)
@@ -689,27 +711,28 @@ namespace BetterCheats::Panels::Weapons
 					total += lost;
 				}
 				const float pct = e.maxHealth > 0.0f ? 100.0f * lost / e.maxHealth : 0.0f;
-				LOG_INFO("GrenadeDamageProbe: hit '%s' health %.1f -> %.1f of max %.1f (lost %.1f = %.1f%%, %s), grenade scale x%.2f, BaseDamage %.2f",
+				LOG_INFO(
+					"GrenadeDamageProbe: hit '%s' health %.1f -> %.1f of max %.1f (lost %.1f = %.1f%%, %s), grenade scale x%.2f, BaseDamage %.2f",
 					e.name.c_str(), before, after, e.maxHealth, lost, pct, died ? "died" : "alive", g_hitScale, g_hitBaseDamage);
 			}
 			if (g_hitSelfHave)
-				LOG_INFO("GrenadeDamageProbe: self health %.1f -> %.1f (lowest %.1f, lost %.1f)",
-					g_hitSelfBefore, g_hitSelfLast, g_hitSelfMin, g_hitSelfBefore - g_hitSelfMin);
+				LOG_INFO("GrenadeDamageProbe: self health %.1f -> %.1f (lowest %.1f, lost %.1f)", g_hitSelfBefore, g_hitSelfLast,
+				         g_hitSelfMin, g_hitSelfBefore - g_hitSelfMin);
 			LOG_INFO("GrenadeDamageProbe: summary: %d of %d tracked enem%s hit, total damage %.1f, grenade scale x%.2f, BaseDamage %.2f%s",
-				hit, static_cast<int>(g_hitTracked.size()), g_hitTracked.size() == 1 ? "y" : "ies", total, g_hitScale, g_hitBaseDamage,
-				g_hitUnreadable > 0 ? " (some enemies had no readable health)" : "");
+			         hit, static_cast<int>(g_hitTracked.size()), g_hitTracked.size() == 1 ? "y" : "ies", total, g_hitScale, g_hitBaseDamage,
+			         g_hitUnreadable > 0 ? " (some enemies had no readable health)" : "");
 			ResetHitTracker();
 		}
 
 		void StartHitTracker(float scale, float baseDamage, SDK::UCrHealthAttributeSet* selfHealth)
 		{
-			if (g_hitActive)
-				return;   // one window at a time
+			if (g_hitActive) return; // one window at a time
 			ResetHitTracker();
-			g_hitActive       = true;
-			g_hitMinEnd       = kHitDefaultFuse + kHitAfterFuse;
-			g_hitSelfHave     = selfHealth != nullptr;
-			g_hitSelfBefore   = g_hitSelfLast = g_hitSelfMin = BetterCheats::Fields::AttrValueOr(BetterCheats::Fields::CrHealthAttributeSet_CurrentHealth, selfHealth);
+			g_hitActive     = true;
+			g_hitMinEnd     = kHitDefaultFuse + kHitAfterFuse;
+			g_hitSelfHave   = selfHealth != nullptr;
+			g_hitSelfBefore = g_hitSelfLast = g_hitSelfMin =
+				BetterCheats::Fields::AttrValueOr(BetterCheats::Fields::CrHealthAttributeSet_CurrentHealth, selfHealth);
 			g_hitScale        = scale;
 			g_hitBaseDamage   = baseDamage;
 			g_hitElapsed      = 0.0f;
@@ -717,33 +740,30 @@ namespace BetterCheats::Panels::Weapons
 			g_hitScanCooldown = 0.0f;
 			g_hitTail         = 0.0f;
 			g_hitUnreadable   = 0;
-			LOG_INFO("GrenadeDamageProbe: throw detected, tracking enemies near the grenade (scale x%.2f, BaseDamage %.2f).",
-				scale, baseDamage);
+			LOG_INFO("GrenadeDamageProbe: throw detected, tracking enemies near the grenade (scale x%.2f, BaseDamage %.2f).", scale,
+			         baseDamage);
 		}
 
 		// The live projectile's own TimeToExplode (follows the Fuse Time row),
 		// else the projectile CDO's, else the stock fuse.
 		float ReadHitFuse(SDK::UObject* projectile)
 		{
-			IPluginHooks* hooks = GetHooks();
+			IPluginHooks*            hooks = GetHooks();
 			IPluginObjectProperties* props = hooks ? hooks->ObjectProperties : nullptr;
-			const CdoFieldHandle& fh = g_grenadeGlobalHandle[kGrenadeFuse];
-			double raw = 0.0;
+			const CdoFieldHandle&    fh    = g_grenadeGlobalHandle[kGrenadeFuse];
+			double                   raw   = 0.0;
 			if (props && fh.ok)
 			{
-				if (projectile && props->GetFloatProperty(projectile, fh.property, &raw) && raw > 0.0)
-					return static_cast<float>(raw);
+				if (projectile && props->GetFloatProperty(projectile, fh.property, &raw) && raw > 0.0) return static_cast<float>(raw);
 				if (SDK::UObject* cdo = fh.object.Get())
-					if (props->GetFloatProperty(cdo, fh.property, &raw) && raw > 0.0)
-						return static_cast<float>(raw);
+					if (props->GetFloatProperty(cdo, fh.property, &raw) && raw > 0.0) return static_cast<float>(raw);
 			}
 			return kHitDefaultFuse;
 		}
 
 		void TickHitTracker(float deltaSeconds, SDK::UCrHealthAttributeSet* selfHealth)
 		{
-			if (!g_hitActive)
-				return;
+			if (!g_hitActive) return;
 			g_hitElapsed += deltaSeconds;
 
 			try
@@ -757,23 +777,22 @@ namespace BetterCheats::Panels::Weapons
 				}
 
 				SDK::UObject* projectile = g_hitProjectile.Get();
-				if (projectile && static_cast<SDK::AActor*>(projectile)->bActorIsBeingDestroyed)
-					projectile = nullptr;
+				if (projectile && static_cast<SDK::AActor*>(projectile)->bActorIsBeingDestroyed) projectile = nullptr;
 
 				if (!g_hitSeen)
 				{
 					g_hitFindCooldown -= deltaSeconds;
 					if (g_hitFindCooldown <= 0.0f)
 					{
-						g_hitFindCooldown = kHitFindInterval;
+						g_hitFindCooldown           = kHitFindInterval;
 						SDK::UObject* projectileCdo = g_grenadeGlobalHandle[kGrenadeFuse].object.Get();
-						int total = 0;
-						SDK::UObject* found = FindNewestProjectile(projectileCdo ? projectileCdo->Class : nullptr, total);
+						int           total         = 0;
+						SDK::UObject* found         = FindNewestProjectile(projectileCdo ? projectileCdo->Class : nullptr, total);
 						if (found && !static_cast<SDK::AActor*>(found)->bActorIsBeingDestroyed)
 						{
 							g_hitProjectile.Set(found);
-							g_hitSeen  = true;
-							projectile = found;
+							g_hitSeen   = true;
+							projectile  = found;
 							g_hitMinEnd = ReadHitFuse(found) + kHitAfterFuse;
 						}
 					}
@@ -791,8 +810,10 @@ namespace BetterCheats::Panels::Weapons
 				if (projectile)
 				{
 					const SDK::FVector p = static_cast<SDK::AActor*>(projectile)->K2_GetActorLocation();
-					g_hitPos[0] = p.X; g_hitPos[1] = p.Y; g_hitPos[2] = p.Z;
-					g_hitHavePos = true;
+					g_hitPos[0]          = p.X;
+					g_hitPos[1]          = p.Y;
+					g_hitPos[2]          = p.Z;
+					g_hitHavePos         = true;
 				}
 				else if (!g_hitGone)
 				{
@@ -817,31 +838,31 @@ namespace BetterCheats::Panels::Weapons
 					// The live projectile's own radius, so the Blast Radius row is followed.
 					double radius = kHitDamageRadius;
 					{
-						IPluginHooks* hooks = GetHooks();
+						IPluginHooks*            hooks = GetHooks();
 						IPluginObjectProperties* props = hooks ? hooks->ObjectProperties : nullptr;
-						const CdoFieldHandle& rh = g_grenadeGlobalHandle[kGrenadeRadius];
-						double raw = 0.0;
+						const CdoFieldHandle&    rh    = g_grenadeGlobalHandle[kGrenadeRadius];
+						double                   raw   = 0.0;
 						if (props && rh.ok && projectile && props->GetFloatProperty(projectile, rh.property, &raw) && raw > 0.0)
 							radius = raw;
 					}
 					const double reach = radius + kHitNearMargin;
 					for (const ObjectRef<SDK::AActor>& ref : g_hitCandidates)
 					{
-						if (g_hitTracked.size() >= kHitMaxTracked)
-							break;
+						if (g_hitTracked.size() >= kHitMaxTracked) break;
 						SDK::AActor* actor = ref.Get();
-						if (!actor || !HitActorLive(actor))
-							continue;
+						if (!actor || !HitActorLive(actor)) continue;
 						bool known = false;
 						for (const HitTracked& e : g_hitTracked)
-							if (e.actor.Get() == actor) { known = true; break; }
-						if (known)
-							continue;
+							if (e.actor.Get() == actor)
+							{
+								known = true;
+								break;
+							}
+						if (known) continue;
 
 						const SDK::FVector loc = actor->K2_GetActorLocation();
-						const double dx = loc.X - g_hitPos[0], dy = loc.Y - g_hitPos[1], dz = loc.Z - g_hitPos[2];
-						if (dx * dx + dy * dy + dz * dz > reach * reach)
-							continue;
+						const double       dx = loc.X - g_hitPos[0], dy = loc.Y - g_hitPos[1], dz = loc.Z - g_hitPos[2];
+						if (dx * dx + dy * dy + dz * dz > reach * reach) continue;
 
 						HitTracked e;
 						SampleHitHealth(actor, e.hasMass, e.massBefore, e.hasGas, e.gasBefore);
@@ -852,11 +873,18 @@ namespace BetterCheats::Panels::Weapons
 						}
 						e.massLast = e.massBefore;
 						e.gasLast  = e.gasBefore;
-						if (SDK::UCrAIBaseAttributeSet* attrs = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrAIBase_BaseAttributes, static_cast<SDK::ACrAIBase*>(actor)))
+						if (SDK::UCrAIBaseAttributeSet* attrs = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrAIBase_BaseAttributes,
+						                                                                      static_cast<SDK::ACrAIBase*>(actor)))
 							e.maxHealth = BetterCheats::Fields::AttrValueOr(BetterCheats::Fields::CrHealthAttributeSet_MaxHealth, attrs);
 						e.actor.Set(actor);
 						e.name = "<unreadable>";
-						try { e.name = actor->GetName(); } catch (...) {}
+						try
+						{
+							e.name = actor->GetName();
+						}
+						catch (...)
+						{
+						}
 						g_hitTracked.push_back(std::move(e));
 					}
 				}
@@ -864,22 +892,26 @@ namespace BetterCheats::Panels::Weapons
 				// Last health of every tracked enemy that is still around.
 				for (HitTracked& e : g_hitTracked)
 				{
-					if (e.gone)
-						continue;
+					if (e.gone) continue;
 					SDK::AActor* actor = e.actor.Get();
 					if (!actor || !HitActorLive(actor))
 					{
 						e.gone = true;
 						continue;
 					}
-					bool hasMass, hasGas;
+					bool  hasMass, hasGas;
 					float mass = 0.0f, gas = 0.0f;
 					SampleHitHealth(actor, hasMass, mass, hasGas, gas);
 					// The Mass entity goes before the puppet does, so a fragment that
 					// stays unreadable means the enemy died.
-					if (hasMass && e.hasMass) { e.massLast = mass; e.massMisses = 0; }
-					else if (e.hasMass && ++e.massMisses >= 3) e.gone = true;
-					if (hasGas  && e.hasGas)  e.gasLast  = gas;
+					if (hasMass && e.hasMass)
+					{
+						e.massLast   = mass;
+						e.massMisses = 0;
+					}
+					else if (e.hasMass && ++e.massMisses >= 3)
+						e.gone = true;
+					if (hasGas && e.hasGas) e.gasLast = gas;
 				}
 			}
 			catch (...)
@@ -892,8 +924,8 @@ namespace BetterCheats::Panels::Weapons
 			// Never before the fuse plus a second: the damage lands at detonation,
 			// which a read taken when the projectile disappears can still miss.
 			const bool pastFuse = g_hitElapsed >= g_hitMinEnd;
-			if ((g_hitGone && g_hitTail >= kHitTailSeconds && pastFuse)
-				|| g_hitElapsed >= (std::max)(kHitMaxSeconds, g_hitMinEnd + kHitTailSeconds))
+			if ((g_hitGone && g_hitTail >= kHitTailSeconds && pastFuse) ||
+			    g_hitElapsed >= (std::max)(kHitMaxSeconds, g_hitMinEnd + kHitTailSeconds))
 				FinishHitTracker();
 		}
 
@@ -903,8 +935,8 @@ namespace BetterCheats::Panels::Weapons
 		// set as last tick (not a respawn or reload), the max did not just
 		// change, and the charge is still below Max (not a clamp to a lowered Max).
 		// Call before anything tops CurrentGrenadeCharge back up.
-		void ProbeGrenadeThrow(SDK::UCrGrenadeChargeAttributeSet* attrs, bool grenadeEquipped, float deltaSeconds,
-			float damageScale, float baseDamage, SDK::UCrHealthAttributeSet* selfHealth)
+		void ProbeGrenadeThrow(SDK::UCrGrenadeChargeAttributeSet* attrs, bool grenadeEquipped, float deltaSeconds, float damageScale,
+		                       float baseDamage, SDK::UCrHealthAttributeSet* selfHealth)
 		{
 			TickHitTracker(deltaSeconds, selfHealth);
 
@@ -920,42 +952,37 @@ namespace BetterCheats::Panels::Weapons
 					return;
 				}
 
-				const float charge = BetterCheats::Fields::AttrValueOr(BetterCheats::Fields::CrGrenadeChargeAttributeSet_CurrentGrenadeCharge, attrs);
-				const float maxCharge = BetterCheats::Fields::AttrValueOr(BetterCheats::Fields::CrGrenadeChargeAttributeSet_MaxGrenadeCharge, attrs);
+				const float charge =
+					BetterCheats::Fields::AttrValueOr(BetterCheats::Fields::CrGrenadeChargeAttributeSet_CurrentGrenadeCharge, attrs);
+				const float maxCharge =
+					BetterCheats::Fields::AttrValueOr(BetterCheats::Fields::CrGrenadeChargeAttributeSet_MaxGrenadeCharge, attrs);
 				const bool sameSet = g_throwProbeAttrs.Get() == attrs;
-				const bool threw = sameSet && g_throwProbeLastCharge >= 0.0f
-					&& charge < g_throwProbeLastCharge - 0.01f
-					&& std::fabs(maxCharge - g_throwProbeLastMax) < 0.01f
-					&& charge < maxCharge - 0.01f;
+				const bool threw   = sameSet && g_throwProbeLastCharge >= 0.0f && charge < g_throwProbeLastCharge - 0.01f &&
+				                     std::fabs(maxCharge - g_throwProbeLastMax) < 0.01f && charge < maxCharge - 0.01f;
 
-				if (!sameSet)
-					g_throwProbeAttrs.Set(attrs);
+				if (!sameSet) g_throwProbeAttrs.Set(attrs);
 				const float previousCharge = g_throwProbeLastCharge;
-				g_throwProbeLastCharge = charge;
-				g_throwProbeLastMax    = maxCharge;
+				g_throwProbeLastCharge     = charge;
+				g_throwProbeLastMax        = maxCharge;
 
-				if (!threw)
-					return;
+				if (!threw) return;
 
 				StartHitTracker(damageScale, baseDamage, selfHealth);
-				if (specProbeOff)
-					return;
+				if (specProbeOff) return;
 
 				g_throwProbeWindow       = kThrowProbeWindowSeconds;
 				g_throwProbeScanCooldown = 0.0f;
 				g_throwProbeScans        = 0;
-				LOG_INFO("GrenadeDamageProbe: charge dropped %.2f -> %.2f, watching for the thrown projectile.",
-					previousCharge, charge);
+				LOG_INFO("GrenadeDamageProbe: charge dropped %.2f -> %.2f, watching for the thrown projectile.", previousCharge, charge);
 			}
 
 			g_throwProbeWindow -= deltaSeconds;
 
-			IPluginHooks* hooks = GetHooks();
+			IPluginHooks*            hooks = GetHooks();
 			IPluginObjectProperties* props = hooks ? hooks->ObjectProperties : nullptr;
 			if (!props || !props->IsReady())
 			{
-				if (g_throwProbeWindow <= 0.0f)
-					EndThrowProbe(false);
+				if (g_throwProbeWindow <= 0.0f) EndThrowProbe(false);
 				return;
 			}
 
@@ -974,13 +1001,12 @@ namespace BetterCheats::Panels::Weapons
 				// resolved by the grenade globals block below.
 				SDK::UObject* projectileCdo = g_grenadeGlobalHandle[kGrenadeFuse].object.Get();
 
-				if (!projectile)
-					g_throwProbeScanCooldown -= deltaSeconds;
+				if (!projectile) g_throwProbeScanCooldown -= deltaSeconds;
 				if (!projectile && g_throwProbeScanCooldown <= 0.0f && g_throwProbeScans < kThrowProbeMaxScans)
 				{
 					g_throwProbeScanCooldown = kThrowProbeScanInterval;
 					++g_throwProbeScans;
-					int total = 0;
+					int total  = 0;
 					projectile = FindNewestProjectile(projectileCdo ? projectileCdo->Class : nullptr, total);
 					if (projectile)
 					{
@@ -988,11 +1014,17 @@ namespace BetterCheats::Panels::Weapons
 						g_throwProbeSeen = true;
 
 						std::string projectileName = "<unreadable>";
-						try { projectileName = projectile->GetName(); } catch (...) {}
+						try
+						{
+							projectileName = projectile->GetName();
+						}
+						catch (...)
+						{
+						}
 						LOG_INFO("GrenadeDamageProbe: found projectile '%s' (newest of %d live).", projectileName.c_str(), total);
 						if (void* list = NamedPropertyPtr(props, projectile, "MultiDamageClassList"))
 							LOG_INFO("GrenadeDamageProbe:   MultiDamageClassList.Num() = %d",
-								static_cast<UC::TArray<SDK::UClass*>*>(list)->Num());
+							         static_cast<UC::TArray<SDK::UClass*>*>(list)->Num());
 					}
 				}
 
@@ -1003,10 +1035,14 @@ namespace BetterCheats::Panels::Weapons
 					if (damage || friendly)
 					{
 						LOG_INFO("GrenadeDamageProbe: projectile spec(s) built (%.1f s left of the window):", g_throwProbeWindow);
-						if (damage)   LogGrenadeSpec("DamageGESpec", damage);
-						else          LOG_INFO("GrenadeDamageProbe:   DamageGESpec.Data is null");
-						if (friendly) LogGrenadeSpec("FriendlyDamageGESpec", friendly);
-						else          LOG_INFO("GrenadeDamageProbe:   FriendlyDamageGESpec.Data is null");
+						if (damage)
+							LogGrenadeSpec("DamageGESpec", damage);
+						else
+							LOG_INFO("GrenadeDamageProbe:   DamageGESpec.Data is null");
+						if (friendly)
+							LogGrenadeSpec("FriendlyDamageGESpec", friendly);
+						else
+							LOG_INFO("GrenadeDamageProbe:   FriendlyDamageGESpec.Data is null");
 						EndThrowProbe(true);
 						return;
 					}
@@ -1018,7 +1054,7 @@ namespace BetterCheats::Panels::Weapons
 						LOG_INFO("GrenadeDamageProbe: projectile found but DamageGESpec.Data stayed null for the whole window.");
 					else
 						LOG_INFO("GrenadeDamageProbe: no BP_GrenadeProjectile_C instance found within the window (projectile class %s).",
-							projectileCdo ? "resolved" : "not resolved");
+						         projectileCdo ? "resolved" : "not resolved");
 					EndThrowProbe(g_throwProbeSeen);
 				}
 			}
@@ -1043,16 +1079,16 @@ namespace BetterCheats::Panels::Weapons
 			// Grenade-only fields, meaningful only when isGrenade is true --
 			// discovered the same way as every other weapon, just tagged so
 			// RenderImGui can swap in the grenade-specific layout.
-			bool  isGrenade        = false;
+			bool  isGrenade = false;
 			float grenadeValues[kGrenadeRowCount];
-			bool  infiniteCharges  = false;
+			bool  infiniteCharges = false;
 		};
 
 		struct Profile : ProfileSettings
 		{
-			std::string key;        // sanitized, used as the config path segment
-			std::string display;    // prettified for the tab label
-			std::string raw;        // exact asset name, shown for diagnosis
+			std::string key;     // sanitized, used as the config path segment
+			std::string display; // prettified for the tab label
+			std::string raw;     // exact asset name, shown for diagnosis
 
 			// Base stats resolved once from this weapon TYPE's own CDO --
 			// `raw` already IS the CDO's object name (see kBuiltInWeapons/
@@ -1063,17 +1099,17 @@ namespace BetterCheats::Panels::Weapons
 			// show ITS OWN weapon's base numbers instead of whatever's in
 			// the player's hand. See ResolveWeaponBaseFields.
 			ObjectRef<SDK::UCrWeaponItemDataBase> baseCdo;
-			bool        baseResolved        = false;
-			bool        baseLoggedMiss      = false;
-			BetterCheats::CdoRetry baseRetry;
-			float       baseDamage          = 0.0f;
-			float       baseRoundsPerMinute = 0.0f;   // seconds between shots, not literal RPM -- see RealBaseForAttr
-			float       baseMagazine        = 0.0f;
-			float       baseRange           = 0.0f;
-			int         basePierce          = 0;
-			float       baseReloadTime      = 0.0f;
-			float       baseSpread          = 0.0f;
-			float       baseAdsSpeed        = 0.0f;
+			bool                                  baseResolved   = false;
+			bool                                  baseLoggedMiss = false;
+			BetterCheats::CdoRetry                baseRetry;
+			float                                 baseDamage = 0.0f;
+			float baseRoundsPerMinute                        = 0.0f; // seconds between shots, not literal RPM -- see RealBaseForAttr
+			float baseMagazine                               = 0.0f;
+			float baseRange                                  = 0.0f;
+			int   basePierce                                 = 0;
+			float baseReloadTime                             = 0.0f;
+			float baseSpread                                 = 0.0f;
+			float baseAdsSpeed                               = 0.0f;
 
 			// The multiplier delta this weapon's own attachments/LEMs last showed
 			// while it WAS the equipped/active profile (unmodified - base, in the
@@ -1085,7 +1121,7 @@ namespace BetterCheats::Panels::Weapons
 			// from the spec. Only Multiply-mode rows are ever written here
 			// (Magazine composes onto a real field directly, Pierce is a literal
 			// Absolute count) -- see Tick()'s write-back next to g_composed[a].
-			float       cachedModsMult[kAttrCount] = {};
+			float cachedModsMult[kAttrCount] = {};
 
 			// Saved-presets UI state -- selected/renaming/error, one
 			// instance per weapon type so switching tabs doesn't leak one
@@ -1099,18 +1135,18 @@ namespace BetterCheats::Panels::Weapons
 		// use-after-free on reallocation. g_profilesMutex guards every access to the
 		// container; callers of FindOrCreateProfile/EnsureBuiltInProfiles/
 		// PersistKnownWeapons below must already hold it.
-		std::mutex            g_profilesMutex;
-		std::vector<Profile>  g_profiles;
+		std::mutex           g_profilesMutex;
+		std::vector<Profile> g_profiles;
 		// Bumped when a config load rebuilds g_profiles; otherwise it only grows.
-		uint32_t              g_profileListGeneration = 1;
-		std::atomic<bool>     g_allInfiniteMagazine{ false };
+		uint32_t          g_profileListGeneration = 1;
+		std::atomic<bool> g_allInfiniteMagazine{ false };
 
 		// Live readout, refreshed from Tick so the panel can show what the game actually
 		// reports rather than what we hoped it would. Read from RenderImGui.
-		std::atomic<float>    g_dbgMag       { -1.0f };
-		std::atomic<float>    g_dbgMagMax    { -1.0f };
-		std::atomic<float>    g_dbgReserve   { -1.0f };
-		std::atomic<float>    g_dbgReserveMax{ -1.0f };
+		std::atomic<float> g_dbgMag{ -1.0f };
+		std::atomic<float> g_dbgMagMax{ -1.0f };
+		std::atomic<float> g_dbgReserve{ -1.0f };
+		std::atomic<float> g_dbgReserveMax{ -1.0f };
 
 		// One-shot confirmation logging: records in ModLoader.log that both the
 		// Tick-side fill and the RenderImGui-side draw have run this session,
@@ -1128,10 +1164,10 @@ namespace BetterCheats::Panels::Weapons
 		// g_dbgMag above. g_dbgWeaponBaseMagazine is the CAPTURED ORIGINAL (via
 		// g_composedMagazine), not a live read, since Magazine Size writes through
 		// this same field -- a live read while active would show our own offset.
-		std::atomic<float> g_dbgWeaponBaseDamage       { -1.0f };
-		std::atomic<float> g_dbgWeaponRoundsPerMinute  { -1.0f };
-		std::atomic<float> g_dbgWeaponBaseMagazine     { -1.0f };
-		std::atomic<float> g_dbgWeaponBaseRange        { -1.0f };
+		std::atomic<float> g_dbgWeaponBaseDamage{ -1.0f };
+		std::atomic<float> g_dbgWeaponRoundsPerMinute{ -1.0f };
+		std::atomic<float> g_dbgWeaponBaseMagazine{ -1.0f };
+		std::atomic<float> g_dbgWeaponBaseRange{ -1.0f };
 
 		// Per-row expected/game live readout, indexed like
 		// kAttrs/g_composed. `game` is CurrentValue read fresh at the start of this
@@ -1164,30 +1200,29 @@ namespace BetterCheats::Panels::Weapons
 		// Reserve ammo is an inventory item, not an attribute, so an empty inventory
 		// blocks reload whatever is written to attributes. Tops up only on an observed
 		// decrease: a stale read can miss a top-up, never repeat one.
-		std::atomic<bool>  g_autoRestock     { false };
-		std::atomic<bool>  g_restockHidden   { true };    // prefer the hidden inventory: no visible slot
-		std::atomic<float> g_restockMags     { 3.0f };    // size of the one-off seed, in magazines
-		std::atomic<int>   g_restockFailures { 0 };       // consecutive adds that did not raise the count
-		std::atomic<int>   g_restockTotal    { 0 };       // rounds replaced this session, for the readout
+		std::atomic<bool>  g_autoRestock{ false };
+		std::atomic<bool>  g_restockHidden{ true }; // prefer the hidden inventory: no visible slot
+		std::atomic<float> g_restockMags{ 3.0f };   // size of the one-off seed, in magazines
+		std::atomic<int>   g_restockFailures{ 0 };  // consecutive adds that did not raise the count
+		std::atomic<int>   g_restockTotal{ 0 };     // rounds replaced this session, for the readout
 
 		// Edge-detection state. Reset whenever the ammo type changes, because a count of
 		// pistol rounds says nothing about rifle rounds.
-		std::atomic<SDK::UAuItemDataBase*> g_restockItem  { nullptr };
-		std::atomic<int>                   g_restockLast  { -1 };
+		std::atomic<SDK::UAuItemDataBase*> g_restockItem{ nullptr };
+		std::atomic<int>                   g_restockLast{ -1 };
 		std::atomic<bool>                  g_restockSeeded{ false };
 
-		constexpr int   kRestockMaxFailures     = 3;
-		constexpr int   kRestockSessionCap      = 20000;
+		constexpr int kRestockMaxFailures = 3;
+		constexpr int kRestockSessionCap  = 20000;
 
 		// `result` is a TArray<FAuAddedItem>, stepped by the live size (PluginMap::ElementAt).
-		using AddNewItemFn = void*(__fastcall*)(
-			SDK::UAuItemsComponent* self, void* result,
-			const SDK::UAuItemDataBase* newItem, uint32_t amount);
+		using AddNewItemFn = void*(__fastcall*)(SDK::UAuItemsComponent * self, void* result, const SDK::UAuItemDataBase* newItem,
+		                                        uint32_t amount);
 
 		AddNewItemFn ResolveAddNewItem()
 		{
-			static AddNewItemFn fn = nullptr;
-			static bool tried = false;
+			static AddNewItemFn fn    = nullptr;
+			static bool         tried = false;
 			if (tried) return fn;
 			tried = true;
 
@@ -1215,24 +1250,25 @@ namespace BetterCheats::Panels::Weapons
 			return static_cast<SDK::UAuItemDataBase*>(itemClass->ClassDefaultObject);
 		}
 
-		void RestockEquippedAmmo(SDK::ACrCharacterPlayerBase* character,
-		                         SDK::UCrWeaponComponent* ws, float maxMag)
+		void RestockEquippedAmmo(SDK::ACrCharacterPlayerBase* character, SDK::UCrWeaponComponent* ws, float maxMag)
 		{
 			if (g_restockFailures.load() >= kRestockMaxFailures) return;
-			if (g_restockTotal.load()    >= kRestockSessionCap)  return;
+			if (g_restockTotal.load() >= kRestockSessionCap) return;
 
-			SDK::UAuItemDataBase* ammo = ResolveAmmoItem(BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrWeaponComponent_LastEquippedWeaponData, ws));
-			if (!ammo) return;   // tools and anything with no declared ammo type
+			SDK::UAuItemDataBase* ammo =
+				ResolveAmmoItem(BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrWeaponComponent_LastEquippedWeaponData, ws));
+			if (!ammo) return; // tools and anything with no declared ammo type
 
 			AddNewItemFn addNewItem = ResolveAddNewItem();
 			if (!addNewItem) return;
 
 			// The hidden inventory is tried first: if reloads can draw from it, the
 			// reserve is real but costs no visible slot.
-			const bool restockHidden = g_restockHidden.load();
-			SDK::UCrInventoryComponent* target = restockHidden
-				? BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_HiddenInventoryComponent, character)
-				: BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_InventoryComponent, character);
+			const bool                  restockHidden = g_restockHidden.load();
+			SDK::UCrInventoryComponent* target =
+				restockHidden
+			        ? BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_HiddenInventoryComponent, character)
+			        : BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_InventoryComponent, character);
 			if (!target) target = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_InventoryComponent, character);
 			if (!target) return;
 
@@ -1258,7 +1294,7 @@ namespace BetterCheats::Panels::Weapons
 				// One-off seed, so switching this on with empty pockets gives you
 				// something to reload from. After this, only consumption drives it.
 				const int want = static_cast<int>(maxMag * g_restockMags.load() + 0.5f);
-				amount = (have < want) ? (want - have) : 0;
+				amount         = (have < want) ? (want - have) : 0;
 				g_restockSeeded.store(true);
 			}
 			else if (have < last)
@@ -1270,18 +1306,17 @@ namespace BetterCheats::Panels::Weapons
 
 			if (amount <= 0)
 			{
-				g_restockLast.store(have);   // count rose (picked up, crafted) -- just follow it
+				g_restockLast.store(have); // count rose (picked up, crafted) -- just follow it
 				return;
 			}
 
 			SDK::TArray<SDK::FAuAddedItem> added{};
-			addNewItem(reinterpret_cast<SDK::UAuItemsComponent*>(target), &added,
-				ammo, static_cast<uint32_t>(amount));
+			addNewItem(reinterpret_cast<SDK::UAuItemsComponent*>(target), &added, ammo, static_cast<uint32_t>(amount));
 
 			int gained = 0;
 			for (int32_t i = 0; i < added.Num(); ++i)
 				gained += BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuAddedItem_Amount,
-					PluginMap::ElementAt(added, i, BetterCheats::Fields::AuAddedItem_Size));
+				                                        PluginMap::ElementAt(added, i, BetterCheats::Fields::AuAddedItem_Size));
 
 			// Backstop for what the delta rule cannot see: if adds are not landing at
 			// all, stop rather than trying harder. A feature that quietly does nothing
@@ -1293,9 +1328,8 @@ namespace BetterCheats::Panels::Weapons
 					g_autoRestock.store(false);
 					SessionConfig::Set("playerWeapons.autoRestock", false);
 					LOG_WARN("Weapons: auto-restock disabled itself -- %d adds of '%s' returned "
-						"nothing (target %s inventory).",
-						kRestockMaxFailures, ammo->GetName().c_str(),
-						restockHidden ? "hidden" : "visible");
+					         "nothing (target %s inventory).",
+					         kRestockMaxFailures, ammo->GetName().c_str(), restockHidden ? "hidden" : "visible");
 				}
 				g_restockLast.store(have);
 				return;
@@ -1328,14 +1362,14 @@ namespace BetterCheats::Panels::Weapons
 		// stacks badly, so it gets its own sanity clamp instead of the row's
 		// own -100..999 slider range (that range bounds the OFFSET the slider
 		// picks, not the result).
-		constexpr float kMagazineFloor   = 1.0f;
-		constexpr float kMagazineCeiling = 9999.0f;
-		BetterCheats::ComposedAttribute g_composedMagazine;
+		constexpr float                       kMagazineFloor   = 1.0f;
+		constexpr float                       kMagazineCeiling = 9999.0f;
+		BetterCheats::ComposedAttribute       g_composedMagazine;
 		ObjectRef<SDK::UCrWeaponItemDataBase> g_magazineOwner;
 
 		// Charge Cost: same per-weapon-TYPE-CDO shape as Magazine Size above, just
 		// a plain float member instead of FScalableFloat.Value.
-		BetterCheats::ComposedAttribute    g_composedGrenadeCost;
+		BetterCheats::ComposedAttribute              g_composedGrenadeCost;
 		ObjectRef<SDK::UCrGrenadeWeaponItemDataBase> g_grenadeCostOwner;
 
 		// The last grenade the grenade rows applied to, so they keep following it
@@ -1346,27 +1380,25 @@ namespace BetterCheats::Panels::Weapons
 		// grenade TYPE's data asset, which the explosion reads only when
 		// bIsUsingDamageFalloff is off (see ApplyGrenadeFalloff for the other
 		// path). Same per-type-CDO shape as Charge Cost above.
-		BetterCheats::ComposedAttribute g_composedGrenadeBaseDamage;
+		BetterCheats::ComposedAttribute              g_composedGrenadeBaseDamage;
 		ObjectRef<SDK::UCrGrenadeWeaponItemDataBase> g_grenadeBaseDamageOwner;
-		constexpr float kGrenadeBaseDamageFinalMax = 1000000.0f;
+		constexpr float                              kGrenadeBaseDamageFinalMax = 1000000.0f;
 		// Built once: Tick asks for the compose keys every frame.
 		const std::string kGrenadeBaseDamageKey = "playerWeapons.compose.grenadeBaseDamage";
-		const std::string kMagazineKey = "playerWeapons.compose.magazine";
-		const std::string kGrenadeCostKey = "playerWeapons.compose.grenadeCost";
+		const std::string kMagazineKey          = "playerWeapons.compose.magazine";
+		const std::string kGrenadeCostKey       = "playerWeapons.compose.grenadeCost";
 
 		const std::string& AttrComposeKey(int a)
 		{
 			static std::string keys[kAttrCount];
-			if (keys[a].empty())
-				keys[a] = std::string("playerWeapons.compose.") + kAttrs[a].key;
+			if (keys[a].empty()) keys[a] = std::string("playerWeapons.compose.") + kAttrs[a].key;
 			return keys[a];
 		}
 
 		const std::string& GlobalComposeKey(int g)
 		{
 			static std::string keys[kGrenadeGlobalCount];
-			if (keys[g].empty())
-				keys[g] = std::string("playerWeapons.compose.") + kGrenadeGlobals[g].key;
+			if (keys[g].empty()) keys[g] = std::string("playerWeapons.compose.") + kGrenadeGlobals[g].key;
 			return keys[g];
 		}
 
@@ -1379,19 +1411,19 @@ namespace BetterCheats::Panels::Weapons
 		void RestoreLegacyGrenadeChargeWrites(SDK::UCrGrenadeChargeAttributeSet* attrs)
 		{
 			const uint32_t generation = SessionConfig::Generation();
-			if (!attrs || generation == 0 || generation == g_legacyChargeCheckedGeneration)
-				return;
+			if (!attrs || generation == 0 || generation == g_legacyChargeCheckedGeneration) return;
 			g_legacyChargeCheckedGeneration = generation;
 
 			const auto restore = [](const char* key, float& value)
 			{
-				if (!SessionConfig::Get(std::string(key) + ".stored", false))
-					return;
+				if (!SessionConfig::Get(std::string(key) + ".stored", false)) return;
 				BetterCheats::RestoreIfStale(key, value);
 				BetterCheats::ClearComposeState(key);
 			};
-			restore("playerWeapons.compose.grenadeMax", BetterCheats::Fields::Ref(BetterCheats::Fields::CrGrenadeChargeAttributeSet_MaxGrenadeCharge.In(attrs)).CurrentValue);
-			restore("playerWeapons.compose.grenadeMin", BetterCheats::Fields::Ref(BetterCheats::Fields::CrGrenadeChargeAttributeSet_MinGrenadeCharge.In(attrs)).CurrentValue);
+			restore("playerWeapons.compose.grenadeMax",
+			        BetterCheats::Fields::Ref(BetterCheats::Fields::CrGrenadeChargeAttributeSet_MaxGrenadeCharge.In(attrs)).CurrentValue);
+			restore("playerWeapons.compose.grenadeMin",
+			        BetterCheats::Fields::Ref(BetterCheats::Fields::CrGrenadeChargeAttributeSet_MinGrenadeCharge.In(attrs)).CurrentValue);
 		}
 
 		// Unlike `weapons` (one shared instance regardless of what's equipped),
@@ -1404,8 +1436,8 @@ namespace BetterCheats::Panels::Weapons
 		// The previous owner is held across ticks and can be unloaded in the
 		// meantime, so it's an ObjectRef: gone means nothing to hand back.
 		template <class Owner, class ValueOf>
-		void ReleaseComposedIfOwnerChanged(BetterCheats::ComposedAttribute& composed, ObjectRef<Owner>& ownerRef,
-			Owner* current, ValueOf valueOf, const std::string& key)
+		void ReleaseComposedIfOwnerChanged(BetterCheats::ComposedAttribute& composed, ObjectRef<Owner>& ownerRef, Owner* current,
+		                                   ValueOf valueOf, const std::string& key)
 		{
 			Owner* previous = ownerRef.Get();
 			if (current == previous) return;
@@ -1423,8 +1455,13 @@ namespace BetterCheats::Panels::Weapons
 
 		void ReleaseMagazineIfOwnerChanged(SDK::UCrWeaponItemDataBase* current)
 		{
-			ReleaseComposedIfOwnerChanged(g_composedMagazine, g_magazineOwner, current,
-				[](SDK::UCrWeaponItemDataBase* owner) -> float& { return BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, owner)); },
+			ReleaseComposedIfOwnerChanged(
+				g_composedMagazine, g_magazineOwner, current,
+				[](SDK::UCrWeaponItemDataBase* owner) -> float&
+				{
+					return BetterCheats::Fields::Ref(
+						BetterCheats::Fields::ScalableValue(BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, owner));
+				},
 				kMagazineKey);
 		}
 
@@ -1434,16 +1471,26 @@ namespace BetterCheats::Panels::Weapons
 		// one being left before adopting the next.
 		void ReleaseGrenadeCostIfOwnerChanged(SDK::UCrGrenadeWeaponItemDataBase* current)
 		{
-			ReleaseComposedIfOwnerChanged(g_composedGrenadeCost, g_grenadeCostOwner, current,
-				[](SDK::UCrGrenadeWeaponItemDataBase* owner) -> float& { return BetterCheats::Fields::Ref(BetterCheats::Fields::CrGrenadeWeaponItemDataBase_GrenadeThrowCostOfGrenadeCharge.In(owner)); },
+			ReleaseComposedIfOwnerChanged(
+				g_composedGrenadeCost, g_grenadeCostOwner, current,
+				[](SDK::UCrGrenadeWeaponItemDataBase* owner) -> float&
+				{
+					return BetterCheats::Fields::Ref(
+						BetterCheats::Fields::CrGrenadeWeaponItemDataBase_GrenadeThrowCostOfGrenadeCharge.In(owner));
+				},
 				kGrenadeCostKey);
 		}
 
 		// Same per-grenade-TYPE shape for the Damage row above.
 		void ReleaseGrenadeBaseDamageIfOwnerChanged(SDK::UCrGrenadeWeaponItemDataBase* current)
 		{
-			ReleaseComposedIfOwnerChanged(g_composedGrenadeBaseDamage, g_grenadeBaseDamageOwner, current,
-				[](SDK::UCrGrenadeWeaponItemDataBase* owner) -> float& { return BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, owner)); },
+			ReleaseComposedIfOwnerChanged(
+				g_composedGrenadeBaseDamage, g_grenadeBaseDamageOwner, current,
+				[](SDK::UCrGrenadeWeaponItemDataBase* owner) -> float&
+				{
+					return BetterCheats::Fields::Ref(
+						BetterCheats::Fields::ScalableValue(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, owner));
+				},
 				kGrenadeBaseDamageKey);
 		}
 
@@ -1471,7 +1518,8 @@ namespace BetterCheats::Panels::Weapons
 		{
 			if (SDK::UCrGrenadeWeaponItemDataBase* owner = g_grenadeBaseDamageOwner.Get())
 			{
-				g_composedGrenadeBaseDamage.Release(owner, BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, owner)));
+				g_composedGrenadeBaseDamage.Release(owner, BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(
+															   BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, owner)));
 				BetterCheats::ClearComposeState(kGrenadeBaseDamageKey);
 			}
 			else
@@ -1487,32 +1535,34 @@ namespace BetterCheats::Panels::Weapons
 
 		void LogGrenadeDamageSource(SDK::UCrGrenadeWeaponItemDataBase* grenade)
 		{
-			if (!grenade || g_damageSourceLogged.Get() == grenade)
-				return;
+			if (!grenade || g_damageSourceLogged.Get() == grenade) return;
 			g_damageSourceLogged.Set(grenade);
 			try
 			{
 				const std::string name = grenade->GetName();
-				const bool falloff = BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuWeaponItemDataBase_bIsUsingDamageFalloff, grenade);
-				SDK::UCurveFloat* curve = BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamageFalloff, grenade);
+				const bool        falloff =
+					BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuWeaponItemDataBase_bIsUsingDamageFalloff, grenade);
+				SDK::UCurveFloat* curve =
+					BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamageFalloff, grenade);
 				if (!curve)
 				{
-					LOG_INFO("GrenadeDamageProbe: '%s' falloff=%d curve=null BaseDamage=%.2f",
-						name.c_str(), falloff ? 1 : 0, BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, grenade));
+					LOG_INFO("GrenadeDamageProbe: '%s' falloff=%d curve=null BaseDamage=%.2f", name.c_str(), falloff ? 1 : 0,
+					         BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, grenade));
 					return;
 				}
-				const auto& keys = curve->FloatCurve.Keys;
-				const int n = keys.Num();
+				const auto&       keys = curve->FloatCurve.Keys;
+				const int         n    = keys.Num();
 				const std::string path = curve->GetFullName();
 				if (n <= 0)
 				{
-					LOG_INFO("GrenadeDamageProbe: '%s' falloff=%d curve='%s' keys=0 BaseDamage=%.2f",
-						name.c_str(), falloff ? 1 : 0, path.c_str(), BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, grenade));
+					LOG_INFO("GrenadeDamageProbe: '%s' falloff=%d curve='%s' keys=0 BaseDamage=%.2f", name.c_str(), falloff ? 1 : 0,
+					         path.c_str(),
+					         BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, grenade));
 					return;
 				}
 				LOG_INFO("GrenadeDamageProbe: '%s' falloff=%d curve='%s' keys=%d first=(%.1f, %.2f) last=(%.1f, %.2f) BaseDamage=%.2f",
-					name.c_str(), falloff ? 1 : 0, path.c_str(), n,
-					keys[0].Time, keys[0].Value, keys[n - 1].Time, keys[n - 1].Value, BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, grenade));
+				         name.c_str(), falloff ? 1 : 0, path.c_str(), n, keys[0].Time, keys[0].Value, keys[n - 1].Time, keys[n - 1].Value,
+				         BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, grenade));
 			}
 			catch (...)
 			{
@@ -1530,15 +1580,15 @@ namespace BetterCheats::Panels::Weapons
 		// mod) also reads is never written.
 		struct GrenadeFalloffScale
 		{
-			bool captured = false;
-			bool shared   = false;
+			bool                                         captured = false;
+			bool                                         shared   = false;
 			ObjectRef<SDK::UCrGrenadeWeaponItemDataBase> owner;
 			ObjectRef<SDK::UCurveFloat>                  curve;
-			std::vector<std::array<float, 3>>            orig;     // Value, ArriveTangent, LeaveTangent per key
-			int   anchor  = -1;    // first key with a non-zero Value, for the leftover check
-			float written = 1.0f;  // factor the keys hold now
+			std::vector<std::array<float, 3>>            orig;           // Value, ArriveTangent, LeaveTangent per key
+			int                                          anchor  = -1;   // first key with a non-zero Value, for the leftover check
+			float                                        written = 1.0f; // factor the keys hold now
 		};
-		GrenadeFalloffScale g_grenadeFalloff;
+		GrenadeFalloffScale   g_grenadeFalloff;
 		constexpr const char* kGrenadeFalloffKey = "playerWeapons.compose.grenadeFalloff";
 
 		void WriteGrenadeFalloffKeys(SDK::UCurveFloat* curve, float factor)
@@ -1547,20 +1597,19 @@ namespace BetterCheats::Panels::Weapons
 			for (int i = 0; i < keys.Num(); ++i)
 			{
 				const std::array<float, 3>& o = g_grenadeFalloff.orig[i];
-				keys[i].Value         = o[0] * factor;
-				keys[i].ArriveTangent = o[1] * factor;
-				keys[i].LeaveTangent  = o[2] * factor;
+				keys[i].Value                 = o[0] * factor;
+				keys[i].ArriveTangent         = o[1] * factor;
+				keys[i].LeaveTangent          = o[2] * factor;
 			}
 		}
 
 		// Game thread only.
 		void ReleaseGrenadeFalloffNow()
 		{
-			if (!g_grenadeFalloff.captured)
-				return;
+			if (!g_grenadeFalloff.captured) return;
 			SDK::UCurveFloat* curve = g_grenadeFalloff.curve.Get();
-			if (curve && !g_grenadeFalloff.shared && g_grenadeFalloff.written != 1.0f
-				&& curve->FloatCurve.Keys.Num() == static_cast<int>(g_grenadeFalloff.orig.size()))
+			if (curve && !g_grenadeFalloff.shared && g_grenadeFalloff.written != 1.0f &&
+			    curve->FloatCurve.Keys.Num() == static_cast<int>(g_grenadeFalloff.orig.size()))
 				WriteGrenadeFalloffKeys(curve, 1.0f);
 			BetterCheats::ClearComposeState(kGrenadeFalloffKey);
 			g_grenadeFalloff = {};
@@ -1578,33 +1627,31 @@ namespace BetterCheats::Panels::Weapons
 		// default and don't count; a sibling grenade type does.
 		std::string FindOtherFalloffCurveUser(SDK::UCurveFloat* curve, SDK::UCrGrenadeWeaponItemDataBase* grenade)
 		{
-			SDK::TUObjectArray* arr = SDK::UObject::GObjects.GetTypedPtr();
-			SDK::UClass* weaponClass = SDK::UCrWeaponItemDataBase::StaticClass();
-			SDK::UClass* modClass    = SDK::UCrWeaponModDataAsset::StaticClass();
-			if (!arr || !weaponClass || !modClass)
-				return "<object table unavailable>";
+			SDK::TUObjectArray* arr         = SDK::UObject::GObjects.GetTypedPtr();
+			SDK::UClass*        weaponClass = SDK::UCrWeaponItemDataBase::StaticClass();
+			SDK::UClass*        modClass    = SDK::UCrWeaponModDataAsset::StaticClass();
+			if (!arr || !weaponClass || !modClass) return "<object table unavailable>";
 
-			constexpr uint32_t kDeadFlags =
-				static_cast<uint32_t>(SDK::EObjectFlags::BeginDestroyed) |
-				static_cast<uint32_t>(SDK::EObjectFlags::FinishDestroyed) |
-				static_cast<uint32_t>(SDK::EObjectFlags::MirroredGarbage);
+			constexpr uint32_t kDeadFlags = static_cast<uint32_t>(SDK::EObjectFlags::BeginDestroyed) |
+			                                static_cast<uint32_t>(SDK::EObjectFlags::FinishDestroyed) |
+			                                static_cast<uint32_t>(SDK::EObjectFlags::MirroredGarbage);
 
 			for (int i = 0; i < arr->Num(); ++i)
 			{
 				SDK::UObject* obj = arr->GetByIndex(i);
-				if (!obj || obj == grenade || !obj->Class || (static_cast<uint32_t>(obj->Flags) & kDeadFlags))
-					continue;
+				if (!obj || obj == grenade || !obj->Class || (static_cast<uint32_t>(obj->Flags) & kDeadFlags)) continue;
 				if (obj->IsA(weaponClass))
 				{
-					if (BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamageFalloff, static_cast<SDK::UCrWeaponItemDataBase*>(obj)) != curve)
+					if (BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamageFalloff,
+					                                  static_cast<SDK::UCrWeaponItemDataBase*>(obj)) != curve)
 						continue;
-					if (obj->Class == grenade->Class)
-						continue;
-					if (obj->IsDefaultObject() && grenade->Class->IsSubclassOf(obj->Class))
-						continue;
+					if (obj->Class == grenade->Class) continue;
+					if (obj->IsDefaultObject() && grenade->Class->IsSubclassOf(obj->Class)) continue;
 					return obj->GetFullName();
 				}
-				if (obj->IsA(modClass) && BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrWeaponModDataAsset_BaseDamageFalloffCurveOverride, static_cast<SDK::UCrWeaponModDataAsset*>(obj)) == curve)
+				if (obj->IsA(modClass) &&
+				    BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrWeaponModDataAsset_BaseDamageFalloffCurveOverride,
+				                                  static_cast<SDK::UCrWeaponModDataAsset*>(obj)) == curve)
 					return obj->GetFullName();
 			}
 			return {};
@@ -1614,9 +1661,9 @@ namespace BetterCheats::Panels::Weapons
 		// curve's peak, its first key, as the game holds it now.
 		struct GrenadeFalloffReadout
 		{
-			bool  valid = false;   // false: no falloff curve to read, use BaseDamage
-			float game = 0.0f;     // live peak, read before this tick's write
-			float expected = 0.0f; // peak the keys should hold from our last write
+			bool  valid      = false; // false: no falloff curve to read, use BaseDamage
+			float game       = 0.0f;  // live peak, read before this tick's write
+			float expected   = 0.0f;  // peak the keys should hold from our last write
 			float unmodified = 0.0f;
 		};
 
@@ -1624,22 +1671,23 @@ namespace BetterCheats::Panels::Weapons
 		// originals back.
 		GrenadeFalloffReadout ApplyGrenadeFalloff(SDK::UCrGrenadeWeaponItemDataBase* grenade, bool active, float factor)
 		{
-			SDK::UCurveFloat* curve = (grenade && BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuWeaponItemDataBase_bIsUsingDamageFalloff, grenade)) ? BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamageFalloff, grenade) : nullptr;
-			if (g_grenadeFalloff.captured
-				&& (curve != g_grenadeFalloff.curve.Get() || grenade != g_grenadeFalloff.owner.Get()))
+			SDK::UCurveFloat* curve =
+				(grenade && BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuWeaponItemDataBase_bIsUsingDamageFalloff, grenade))
+			        ? BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamageFalloff, grenade)
+			        : nullptr;
+			if (g_grenadeFalloff.captured && (curve != g_grenadeFalloff.curve.Get() || grenade != g_grenadeFalloff.owner.Get()))
 				ReleaseGrenadeFalloffNow();
-			if (!curve)
-				return {};
+			if (!curve) return {};
 
 			GrenadeFalloffReadout readout;
 			if (curve->FloatCurve.Keys.Num() > 0)
 			{
-				readout.valid = true;
-				readout.game = curve->FloatCurve.Keys[0].Value;
+				readout.valid      = true;
+				readout.game       = curve->FloatCurve.Keys[0].Value;
 				readout.unmodified = readout.game;
-				readout.expected = readout.game;
-				if (g_grenadeFalloff.captured && !g_grenadeFalloff.shared
-					&& curve->FloatCurve.Keys.Num() == static_cast<int>(g_grenadeFalloff.orig.size()))
+				readout.expected   = readout.game;
+				if (g_grenadeFalloff.captured && !g_grenadeFalloff.shared &&
+				    curve->FloatCurve.Keys.Num() == static_cast<int>(g_grenadeFalloff.orig.size()))
 				{
 					readout.expected   = g_grenadeFalloff.orig[0][0] * g_grenadeFalloff.written;
 					readout.unmodified = g_grenadeFalloff.orig[0][0];
@@ -1647,8 +1695,7 @@ namespace BetterCheats::Panels::Weapons
 			}
 			// No session yet means the leftover check below can't read its pair:
 			// capture only once one is loaded.
-			if (!g_grenadeFalloff.captured && SessionConfig::Generation() == 0)
-				return readout;
+			if (!g_grenadeFalloff.captured && SessionConfig::Generation() == 0) return readout;
 
 			auto& keys = curve->FloatCurve.Keys;
 			if (!g_grenadeFalloff.captured)
@@ -1659,16 +1706,15 @@ namespace BetterCheats::Panels::Weapons
 				for (int i = 0; i < keys.Num(); ++i)
 				{
 					g_grenadeFalloff.orig.push_back({ keys[i].Value, keys[i].ArriveTangent, keys[i].LeaveTangent });
-					if (g_grenadeFalloff.anchor < 0 && keys[i].Value != 0.0f)
-						g_grenadeFalloff.anchor = i;
+					if (g_grenadeFalloff.anchor < 0 && keys[i].Value != 0.0f) g_grenadeFalloff.anchor = i;
 				}
 
 				// A previous instance unloaded off the game thread may have left
 				// the keys scaled: undo that before treating them as originals.
 				if (g_grenadeFalloff.anchor >= 0)
 				{
-					const float now = keys[g_grenadeFalloff.anchor].Value;
-					float stock = now;
+					const float now   = keys[g_grenadeFalloff.anchor].Value;
+					float       stock = now;
 					BetterCheats::RestoreIfStale(kGrenadeFalloffKey, stock);
 					if (stock != now)
 					{
@@ -1676,7 +1722,7 @@ namespace BetterCheats::Panels::Weapons
 						for (std::array<float, 3>& o : g_grenadeFalloff.orig)
 							for (float& v : o)
 								v *= undo;
-						g_grenadeFalloff.written = 0.0f;   // keys still hold the leftover: force a write
+						g_grenadeFalloff.written = 0.0f; // keys still hold the leftover: force a write
 						LOG_INFO("GrenadeDamageProbe: undid a leftover x%.2f on curve '%s'.", 1.0f / undo, curve->GetName().c_str());
 					}
 				}
@@ -1692,12 +1738,11 @@ namespace BetterCheats::Panels::Weapons
 					}
 					BetterCheats::ClearComposeState(kGrenadeFalloffKey);
 					LOG_WARN("Weapons: grenade falloff curve '%s' is also read by '%s'; the Damage row will not scale it.",
-						curve->GetFullName().c_str(), other.c_str());
+					         curve->GetFullName().c_str(), other.c_str());
 				}
 			}
 
-			if (g_grenadeFalloff.shared)
-				return readout;
+			if (g_grenadeFalloff.shared) return readout;
 			if (keys.Num() != static_cast<int>(g_grenadeFalloff.orig.size()))
 			{
 				// Someone else rebuilt the curve: its keys are not what we captured.
@@ -1707,18 +1752,16 @@ namespace BetterCheats::Panels::Weapons
 				return readout;
 			}
 
-			const float want = active
-				? std::clamp(factor, kGrenadeRows[kGrenadeDamage].minValue, kGrenadeRows[kGrenadeDamage].maxValue)
-				: 1.0f;
-			if (want == g_grenadeFalloff.written)
-				return readout;
+			const float want =
+				active ? std::clamp(factor, kGrenadeRows[kGrenadeDamage].minValue, kGrenadeRows[kGrenadeDamage].maxValue) : 1.0f;
+			if (want == g_grenadeFalloff.written) return readout;
 			WriteGrenadeFalloffKeys(curve, want);
 			g_grenadeFalloff.written = want;
 			if (want == 1.0f || g_grenadeFalloff.anchor < 0)
 				BetterCheats::ClearComposeState(kGrenadeFalloffKey);
 			else
-				BetterCheats::SaveComposeState(kGrenadeFalloffKey,
-					g_grenadeFalloff.orig[g_grenadeFalloff.anchor][0], keys[g_grenadeFalloff.anchor].Value);
+				BetterCheats::SaveComposeState(kGrenadeFalloffKey, g_grenadeFalloff.orig[g_grenadeFalloff.anchor][0],
+				                               keys[g_grenadeFalloff.anchor].Value);
 			return readout;
 		}
 
@@ -1726,8 +1769,7 @@ namespace BetterCheats::Panels::Weapons
 
 		void OnBeforeWorldEndPlay(SDK::UWorld* /*world*/, const char* worldName)
 		{
-			if (!worldName || _stricmp(worldName, kChimeraMainWorldName) != 0)
-				return;
+			if (!worldName || _stricmp(worldName, kChimeraMainWorldName) != 0) return;
 
 			// Off the game thread there is nothing safe to write; SessionConfig keeps
 			// the pair RestoreIfStale needs to undo the leftover on the next activation.
@@ -1738,38 +1780,52 @@ namespace BetterCheats::Panels::Weapons
 				return;
 			}
 
-			try { ReleaseGrenadeBaseDamageNow(); }
-			catch (...) {}
-			try { ReleaseGrenadeFalloffNow(); }
-			catch (...) { ForgetGrenadeFalloff(); }
+			try
+			{
+				ReleaseGrenadeBaseDamageNow();
+			}
+			catch (...)
+			{
+			}
+			try
+			{
+				ReleaseGrenadeFalloffNow();
+			}
+			catch (...)
+			{
+				ForgetGrenadeFalloff();
+			}
 			try
 			{
 				ReleaseMagazineIfOwnerChanged(nullptr);
 				ReleaseGrenadeCostIfOwnerChanged(nullptr);
 			}
-			catch (...) {}
+			catch (...)
+			{
+			}
 		}
 
 		// The two rows a server runs, as one setting for every weapon.
 		bool ServerOwnsAttr(int attr)
 		{
 			namespace ServerLink = BetterCheats::ServerLink;
-			return (attr == kAttrDamage && ServerLink::ServerOwns(ServerLink::Rows::WeaponDamage))
-				|| (attr == kAttrFireRate && ServerLink::ServerOwns(ServerLink::Rows::WeaponFireRate));
+			return (attr == kAttrDamage && ServerLink::ServerOwns(ServerLink::Rows::WeaponDamage)) ||
+			       (attr == kAttrFireRate && ServerLink::ServerOwns(ServerLink::Rows::WeaponFireRate));
 		}
 
 		// Drawn above the rows while the server holds either: the server's
 		// controls, or why the held rows are greyed out.
 		void RenderServerWeapon(IModLoaderImGui* imgui)
 		{
-			namespace ServerLink = BetterCheats::ServerLink;
+			namespace ServerLink         = BetterCheats::ServerLink;
 			constexpr ServerLink::Op kOp = ServerLink::Op::Weapon;
 
 			const std::string blocker = ServerLink::Blocker(kOp);
 			if (!blocker.empty())
 			{
 				const char* held = !ServerOwnsAttr(kAttrFireRate) ? "Damage"
-					: !ServerOwnsAttr(kAttrDamage) ? "Fire Rate" : "Damage and Fire Rate";
+				                   : !ServerOwnsAttr(kAttrDamage) ? "Fire Rate"
+				                                                  : "Damage and Fire Rate";
 				ServerLink::Say(imgui, held + (": " + blocker));
 				return;
 			}
@@ -1784,16 +1840,13 @@ namespace BetterCheats::Panels::Weapons
 			}
 
 			ServerLink::Say(imgui, "Damage and Fire Rate here are one server setting for every weapon. 1x is off.");
-			imgui->SliderFloat("Damage##server_weapon", &damage, kAttrs[kAttrDamage].minValue,
-				kAttrs[kAttrDamage].maxValue, "%.2fx");
-			imgui->SliderFloat("Fire Rate##server_weapon", &rate, kAttrs[kAttrFireRate].minValue,
-				kAttrs[kAttrFireRate].maxValue, "%.2fx");
+			imgui->SliderFloat("Damage##server_weapon", &damage, kAttrs[kAttrDamage].minValue, kAttrs[kAttrDamage].maxValue, "%.2fx");
+			imgui->SliderFloat("Fire Rate##server_weapon", &rate, kAttrs[kAttrFireRate].minValue, kAttrs[kAttrFireRate].maxValue, "%.2fx");
 			if (imgui->SmallButton("Apply##server_weapon"))
 				ServerLink::Queue(kOp, { { "damage", ServerLink::Number(damage) }, { "rate", ServerLink::Number(rate) } });
 
 			const std::string result = ServerLink::LastResult(kOp).text;
-			if (!result.empty())
-				ServerLink::Say(imgui, result);
+			if (!result.empty()) ServerLink::Say(imgui, result);
 			imgui->Spacing();
 		}
 
@@ -1839,12 +1892,14 @@ namespace BetterCheats::Panels::Weapons
 		// "Default__I_RifleDataItem_C" -> "Rifle";  "...MachineGunDataItem_C" -> "Machine Gun"
 		std::string Prettify(const std::string& raw)
 		{
-			std::string s = raw;
-			auto stripPrefix = [&](const char* p) {
+			std::string s           = raw;
+			auto        stripPrefix = [&](const char* p)
+			{
 				const size_t n = std::string(p).size();
 				if (s.size() > n && s.compare(0, n, p) == 0) s.erase(0, n);
 			};
-			auto stripSuffix = [&](const char* p) {
+			auto stripSuffix = [&](const char* p)
+			{
 				const size_t n = std::string(p).size();
 				if (s.size() > n && s.compare(s.size() - n, n, p) == 0) s.erase(s.size() - n);
 			};
@@ -1860,8 +1915,7 @@ namespace BetterCheats::Panels::Weapons
 			std::string out;
 			for (size_t i = 0; i < s.size(); ++i)
 			{
-				if (i > 0 && s[i] >= 'A' && s[i] <= 'Z' && !(s[i-1] >= 'A' && s[i-1] <= 'Z'))
-					out += ' ';
+				if (i > 0 && s[i] >= 'A' && s[i] <= 'Z' && !(s[i - 1] >= 'A' && s[i - 1] <= 'Z')) out += ' ';
 				out += s[i];
 			}
 			return out.empty() ? raw : out;
@@ -1890,8 +1944,7 @@ namespace BetterCheats::Panels::Weapons
 
 		void LoadProfileFromConfig(Profile& p)
 		{
-			if (!SessionConfig::IsLoaded())
-				return;
+			if (!SessionConfig::IsLoaded()) return;
 			for (int a = 0; a < kAttrCount; ++a)
 				p.values[a] = SessionConfig::Get(ConfigKey(p, kAttrs[a].key, "value"), p.values[a]);
 			p.oneHitKill       = SessionConfig::Get(ConfigKey(p, "oneHitKill", "enabled"), false);
@@ -1905,11 +1958,10 @@ namespace BetterCheats::Panels::Weapons
 		// Caller must hold g_profilesMutex.
 		void PersistKnownWeapons()
 		{
-			if (!SessionConfig::IsLoaded())
-				return;
+			if (!SessionConfig::IsLoaded()) return;
 			nlohmann::json arr = nlohmann::json::array();
 			for (const Profile& p : g_profiles)
-				arr.push_back({ {"key", p.key}, {"display", p.display}, {"raw", p.raw}, {"isGrenade", p.isGrenade} });
+				arr.push_back({ { "key", p.key }, { "display", p.display }, { "raw", p.raw }, { "isGrenade", p.isGrenade } });
 			SessionConfig::Set("playerWeapons.known", arr);
 		}
 
@@ -1931,8 +1983,7 @@ namespace BetterCheats::Panels::Weapons
 		{
 			const std::string key = Sanitize(rawName);
 			for (size_t i = 0; i < g_profiles.size(); ++i)
-				if (g_profiles[i].key == key)
-					return static_cast<int>(i);
+				if (g_profiles[i].key == key) return static_cast<int>(i);
 
 			Profile p;
 			p.key       = key;
@@ -1944,8 +1995,7 @@ namespace BetterCheats::Panels::Weapons
 			LoadProfileFromConfig(g_profiles.back());
 			PersistKnownWeapons();
 
-			LOG_INFO("Weapons: discovered weapon '%s' -> tab '%s'%s", rawName.c_str(), p.display.c_str(),
-				isGrenade ? " (grenade)" : "");
+			LOG_INFO("Weapons: discovered weapon '%s' -> tab '%s'%s", rawName.c_str(), p.display.c_str(), isGrenade ? " (grenade)" : "");
 			return static_cast<int>(g_profiles.size()) - 1;
 		}
 
@@ -1954,8 +2004,8 @@ namespace BetterCheats::Panels::Weapons
 		struct ProfileLookup
 		{
 			ObjectRef<SDK::UCrWeaponItemDataBase> asset;
-			uint32_t generation = 0;
-			int      index      = -1;
+			uint32_t                              generation = 0;
+			int                                   index      = -1;
 		};
 		ProfileLookup g_slotGrenadeLookup;
 		ProfileLookup g_equippedLookup;
@@ -1964,13 +2014,12 @@ namespace BetterCheats::Panels::Weapons
 		// -1 for a tool when skipTools is set. Caller must hold g_profilesMutex.
 		int ProfileIndexFor(ProfileLookup& lookup, SDK::UCrWeaponItemDataBase* data, bool skipTools)
 		{
-			if (lookup.generation == g_profileListGeneration && lookup.asset.Get() == data)
-				return lookup.index;
+			if (lookup.generation == g_profileListGeneration && lookup.asset.Get() == data) return lookup.index;
 
 			const std::string raw = data->GetName();
-			lookup.index = skipTools && !IsWeaponAsset(raw)
-				? -1
-				: FindOrCreateProfile(raw, data->IsA(SDK::UCrGrenadeWeaponItemDataBase::StaticClass()));
+			lookup.index          = skipTools && !IsWeaponAsset(raw)
+			                            ? -1
+			                            : FindOrCreateProfile(raw, data->IsA(SDK::UCrGrenadeWeaponItemDataBase::StaticClass()));
 			lookup.asset.Set(data);
 			lookup.generation = g_profileListGeneration;
 			return lookup.index;
@@ -1993,11 +2042,9 @@ namespace BetterCheats::Panels::Weapons
 		// ones back off and take turns (cdo_retry.h).
 		void ResolveWeaponBaseFields(Profile& profile, float deltaSeconds)
 		{
-			if (profile.baseCdo.Get())
-				return;   // resolved and still alive -- nothing to refresh
+			if (profile.baseCdo.Get()) return; // resolved and still alive -- nothing to refresh
 
-			if (!profile.baseRetry.Due(deltaSeconds))
-				return;
+			if (!profile.baseRetry.Due(deltaSeconds)) return;
 
 			auto* object = static_cast<SDK::UObject*>(FindObjectByName(profile.raw.c_str()));
 			if (!object || !object->IsA(SDK::UCrWeaponItemDataBase::StaticClass()))
@@ -2005,7 +2052,7 @@ namespace BetterCheats::Panels::Weapons
 				if (!profile.baseLoggedMiss)
 				{
 					LOG_WARN("Weapons: base CDO '%s' not found (yet) for tab '%s' -- showing no base stats until it resolves.",
-						profile.raw.c_str(), profile.display.c_str());
+					         profile.raw.c_str(), profile.display.c_str());
 					profile.baseLoggedMiss = true;
 				}
 				return;
@@ -2018,14 +2065,13 @@ namespace BetterCheats::Panels::Weapons
 			profile.baseRoundsPerMinute = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_RoundsPerMinute, cdo);
 			profile.baseMagazine        = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, cdo);
 			profile.baseRange           = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseRange, cdo);
-			profile.basePierce          = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrWeaponItemDataBase_PossibleEnemiesHitPerTrace, cdo);
-			profile.baseReloadTime      = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_ReloadTime, cdo);
-			profile.baseSpread          = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_Spread, cdo);
-			profile.baseAdsSpeed        = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_AimCameraSpeed, cdo);
-			profile.baseResolved        = true;
+			profile.basePierce = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrWeaponItemDataBase_PossibleEnemiesHitPerTrace, cdo);
+			profile.baseReloadTime = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_ReloadTime, cdo);
+			profile.baseSpread     = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_Spread, cdo);
+			profile.baseAdsSpeed   = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_AimCameraSpeed, cdo);
+			profile.baseResolved   = true;
 			LOG_INFO("Weapons: resolved base stats for '%s' (tab '%s').", profile.raw.c_str(), profile.display.c_str());
-			if (profile.isGrenade)
-				LOG_INFO("GrenadeDamageProbe: '%s' BaseDamage.Value = %.4f", profile.raw.c_str(), profile.baseDamage);
+			if (profile.isGrenade) LOG_INFO("GrenadeDamageProbe: '%s' BaseDamage.Value = %.4f", profile.raw.c_str(), profile.baseDamage);
 		}
 
 		// Whether row `a` has a single real stat this plugin can convert its
@@ -2034,16 +2080,16 @@ namespace BetterCheats::Panels::Weapons
 		// multiply (see weapon-tabs-research.md); those two stay shown as a
 		// plain "x1.50" multiplier, same as before this pass.
 		constexpr bool kAttrHasRealBase[kAttrCount] = {
-			true,   // Damage
-			true,   // Fire Rate
-			true,   // Reload Speed
-			true,   // Magazine Size (already real -- Add mode onto a real field)
-			true,   // Damage Falloff (base effective range before falloff)
-			false,  // Recoil
-			true,   // Spread
-			false,  // Sway
-			true,   // ADS Speed
-			true,   // Enemies Hit/Shot (already real -- Absolute mode, a literal count)
+			true,  // Damage
+			true,  // Fire Rate
+			true,  // Reload Speed
+			true,  // Magazine Size (already real -- Add mode onto a real field)
+			true,  // Damage Falloff (base effective range before falloff)
+			false, // Recoil
+			true,  // Spread
+			false, // Sway
+			true,  // ADS Speed
+			true,  // Enemies Hit/Shot (already real -- Absolute mode, a literal count)
 		};
 
 		// This weapon's real per-stat base value, resolved once from its CDO
@@ -2066,15 +2112,15 @@ namespace BetterCheats::Panels::Weapons
 			if (!profile.baseResolved) return 0.0f;
 			switch (a)
 			{
-			case kAttrDamage:   return profile.baseDamage;
-			case kAttrFireRate: return (profile.baseRoundsPerMinute > 0.0f) ? 60.0f / profile.baseRoundsPerMinute : 0.0f;
-			case kAttrReload:   return profile.baseReloadTime;
-			case kAttrMagazine: return profile.baseMagazine;
-			case kAttrFalloff:  return profile.baseRange;
-			case kAttrSpread:   return profile.baseSpread;
-			case kAttrADS:      return profile.baseAdsSpeed;
-			case kAttrPierce:   return static_cast<float>(profile.basePierce);
-			default:            return 0.0f;   // Recoil, Sway
+				case kAttrDamage: return profile.baseDamage;
+				case kAttrFireRate: return (profile.baseRoundsPerMinute > 0.0f) ? 60.0f / profile.baseRoundsPerMinute : 0.0f;
+				case kAttrReload: return profile.baseReloadTime;
+				case kAttrMagazine: return profile.baseMagazine;
+				case kAttrFalloff: return profile.baseRange;
+				case kAttrSpread: return profile.baseSpread;
+				case kAttrADS: return profile.baseAdsSpeed;
+				case kAttrPierce: return static_cast<float>(profile.basePierce);
+				default: return 0.0f; // Recoil, Sway
 			}
 		}
 
@@ -2088,8 +2134,7 @@ namespace BetterCheats::Panels::Weapons
 			if (!weaponSystem) return nullptr;
 
 			static SDK::UFunction* func = nullptr;
-			if (!func)
-				func = SDK::UCrWeaponComponent::StaticClass()->GetFunction("CrWeaponComponent", "GetGrenadeItemData");
+			if (!func) func = SDK::UCrWeaponComponent::StaticClass()->GetFunction("CrWeaponComponent", "GetGrenadeItemData");
 			if (!func)
 			{
 				LOG_WARN("Weapons: could not resolve UCrWeaponComponent::GetGrenadeItemData.");
@@ -2097,7 +2142,7 @@ namespace BetterCheats::Panels::Weapons
 			}
 
 			SDK::Params::CrWeaponComponent_GetGrenadeItemData parms{};
-			const auto flags = func->FunctionFlags;
+			const auto                                        flags = func->FunctionFlags;
 			func->FunctionFlags |= 0x400;
 			weaponSystem->ProcessEvent(func, &parms);
 			func->FunctionFlags = flags;
@@ -2117,8 +2162,7 @@ namespace BetterCheats::Panels::Weapons
 		// through UCrSaveSubsystem, which needs the game thread. It returns false there,
 		// so the config silently never loads and NOTHING persists. Retry from the engine
 		// tick, which is the game thread.
-		if (!g_configApplied && SessionConfig::IsLoaded())
-			ApplySavedConfig();
+		if (!g_configApplied && SessionConfig::IsLoaded()) ApplySavedConfig();
 
 		{
 			std::lock_guard<std::mutex> lock(g_profilesMutex);
@@ -2132,12 +2176,12 @@ namespace BetterCheats::Panels::Weapons
 		}
 
 		SDK::ACrCharacterPlayerBase* character = GetLocalCharacter();
-		if (!character || !BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponSystem, character))
-			return;
+		if (!character || !BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponSystem, character)) return;
 
 		// Tab presence for whatever grenade is currently equipped, independent of the
 		// active-profile selection below -- see GetEquippedGrenadeItemData.
-		SDK::UCrGrenadeWeaponItemDataBase* slotGrenade = GetEquippedGrenadeItemData(BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponSystem, character));
+		SDK::UCrGrenadeWeaponItemDataBase* slotGrenade =
+			GetEquippedGrenadeItemData(BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponSystem, character));
 		if (slotGrenade)
 		{
 			BetterCheats::g_cdoLookupGate.Equipped(slotGrenade->Index);
@@ -2145,7 +2189,9 @@ namespace BetterCheats::Panels::Weapons
 			ProfileIndexFor(g_slotGrenadeLookup, slotGrenade, false);
 		}
 
-		if (SDK::UCrWeaponItemDataBase* data = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrWeaponComponent_LastEquippedWeaponData, BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponSystem, character)))
+		if (SDK::UCrWeaponItemDataBase* data = BetterCheats::Fields::ValueOr(
+				BetterCheats::Fields::CrWeaponComponent_LastEquippedWeaponData,
+				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponSystem, character)))
 		{
 			// Holding a tool leaves no active weapon profile, so nothing is applied.
 			BetterCheats::g_cdoLookupGate.Equipped(data->Index);
@@ -2164,24 +2210,22 @@ namespace BetterCheats::Panels::Weapons
 		// the compose loop below Releases everything (correct -- nothing should be
 		// overridden with no weapon out) while still updating every debug atomic.
 		ProfileSettings profile;
-		bool haveActiveProfile = false;
-		bool anyInfiniteCharges = false;
-		int  activeIndex = -1;
+		bool            haveActiveProfile  = false;
+		bool            anyInfiniteCharges = false;
+		int             activeIndex        = -1;
 		{
 			std::lock_guard<std::mutex> lock(g_profilesMutex);
 			for (const Profile& p : g_profiles)
-				if (p.isGrenade && p.infiniteCharges)
-					anyInfiniteCharges = true;
+				if (p.isGrenade && p.infiniteCharges) anyInfiniteCharges = true;
 			const int active = g_activeProfile.load();
 			if (active >= 0 && active < static_cast<int>(g_profiles.size()))
 			{
-				profile = g_profiles[active];
+				profile           = g_profiles[active];
 				haveActiveProfile = true;
-				activeIndex = active;
+				activeIndex       = active;
 			}
 		}
-		if (!haveActiveProfile)
-			ResetProfileValues(profile);   // oneHitKill/infiniteMagazine already default false
+		if (!haveActiveProfile) ResetProfileValues(profile); // oneHitKill/infiniteMagazine already default false
 
 		// This tick's mods delta per row (unmodified - base, same multiplier
 		// space g_dbgAttrBuffed/g_dbgAttrBase capture) -- written back into
@@ -2194,34 +2238,31 @@ namespace BetterCheats::Panels::Weapons
 
 		try
 		{
-			SDK::UCrWeaponAttributeSet* weapons = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponAttributes, character);
+			SDK::UCrWeaponAttributeSet* weapons =
+				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponAttributes, character);
 			ForgetComposedIfOwnerChanged(weapons);
 
 			if (weapons)
 			{
 				for (int a = 0; a < kAttrCount; ++a)
 				{
-					if (a == kAttrMagazine)
-						continue;   // composes onto the weapon data asset instead -- see below
+					if (a == kAttrMagazine) continue; // composes onto the weapon data asset instead -- see below
 
 					SDK::FGameplayAttributeData* attrField = kAttrs[a].member->In(weapons);
-					if (!attrField)
-						continue;
+					if (!attrField) continue;
 					SDK::FGameplayAttributeData& attr = *attrField;
-					const std::string& key = AttrComposeKey(a);
+					const std::string&           key  = AttrComposeKey(a);
 
 					// One Hit Kill: Absolute wins outright (ignores baseValue); Release()
 					// hands Damage back to the game's own aggregate once this turns off.
-					const bool oneHitKill = a == kAttrDamage && profile.oneHitKill;
-					const bool active     = oneHitKill
-						|| (!ServerOwnsAttr(a) && IsActive(a, profile.values[a]));
-					const ComposeStep step = oneHitKill
-						? ApplyComposedRow(g_composed[a], weapons, attr.CurrentValue, key, active,
-							kOneHitKillDamage, BetterCheats::ComposedAttribute::Mode::Absolute,
-							kOneHitKillDamage, kOneHitKillDamage, &attr.BaseValue)
-						: ApplyComposedRow(g_composed[a], weapons, attr.CurrentValue, key, active,
-							profile.values[a], kAttrModes[a], kAttrs[a].minValue, kAttrs[a].maxValue,
-							&attr.BaseValue);
+					const bool        oneHitKill = a == kAttrDamage && profile.oneHitKill;
+					const bool        active     = oneHitKill || (!ServerOwnsAttr(a) && IsActive(a, profile.values[a]));
+					const ComposeStep step =
+						oneHitKill ? ApplyComposedRow(g_composed[a], weapons, attr.CurrentValue, key, active, kOneHitKillDamage,
+						                              BetterCheats::ComposedAttribute::Mode::Absolute, kOneHitKillDamage, kOneHitKillDamage,
+						                              &attr.BaseValue)
+						           : ApplyComposedRow(g_composed[a], weapons, attr.CurrentValue, key, active, profile.values[a],
+						                              kAttrModes[a], kAttrs[a].minValue, kAttrs[a].maxValue, &attr.BaseValue);
 					const float gameBefore = step.game;
 					// On the very first activation frame there is no previous write to
 					// compare against yet -- expected is trivially "game" until next tick.
@@ -2236,16 +2277,15 @@ namespace BetterCheats::Panels::Weapons
 					g_dbgAttrBase[a].store(attr.BaseValue);
 					g_dbgAttrBuffed[a].store(buffed);
 
-					if (kAttrModes[a] == BetterCheats::ComposedAttribute::Mode::Multiply)
-						modsMultThisTick[a] = buffed - attr.BaseValue;
+					if (kAttrModes[a] == BetterCheats::ComposedAttribute::Mode::Multiply) modsMultThisTick[a] = buffed - attr.BaseValue;
 				}
 
 				if (!g_loggedTickFill.exchange(true))
 				{
 					std::lock_guard<std::mutex> lock(g_profilesMutex);
-					const bool listed = activeIndex >= 0 && activeIndex < static_cast<int>(g_profiles.size());
+					const bool                  listed = activeIndex >= 0 && activeIndex < static_cast<int>(g_profiles.size());
 					LOG_INFO("Weapons: live values first filled by Tick (weapon '%s').",
-						listed ? g_profiles[activeIndex].display.c_str() : "");
+					         listed ? g_profiles[activeIndex].display.c_str() : "");
 				}
 
 				// Write back this weapon's own mods snapshot now, while its index
@@ -2266,16 +2306,19 @@ namespace BetterCheats::Panels::Weapons
 			// .Value, the weapon TYPE's own data asset field the clip-size getter
 			// actually reads -- not a GAS attribute, so it's outside the
 			// `weapons`-gated loop above and keyed by the data asset, not the character.
-			SDK::UCrWeaponItemDataBase* equippedData = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrWeaponComponent_LastEquippedWeaponData, BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponSystem, character));
+			SDK::UCrWeaponItemDataBase* equippedData = BetterCheats::Fields::ValueOr(
+				BetterCheats::Fields::CrWeaponComponent_LastEquippedWeaponData,
+				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponSystem, character));
 			ReleaseMagazineIfOwnerChanged(equippedData);
 
 			if (equippedData)
 			{
-				const bool active = IsActive(kAttrMagazine, profile.values[kAttrMagazine]);
-				const ComposeStep step = ApplyComposedRow(g_composedMagazine, equippedData,
-					BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, equippedData)), kMagazineKey,
-					active, profile.values[kAttrMagazine], BetterCheats::ComposedAttribute::Mode::Add,
-					kMagazineFloor, kMagazineCeiling);
+				const bool        active = IsActive(kAttrMagazine, profile.values[kAttrMagazine]);
+				const ComposeStep step   = ApplyComposedRow(g_composedMagazine, equippedData,
+				                                            BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(
+																BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, equippedData)),
+				                                            kMagazineKey, active, profile.values[kAttrMagazine],
+				                                            BetterCheats::ComposedAttribute::Mode::Add, kMagazineFloor, kMagazineCeiling);
 
 				g_dbgAttrGame[kAttrMagazine].store(step.game);
 				g_dbgAttrExpected[kAttrMagazine].store(step.expected);
@@ -2283,9 +2326,12 @@ namespace BetterCheats::Panels::Weapons
 				// Weapon base stats -- real CDO fields the game itself uses, never
 				// written by us except BaseMagazine, so show the ORIGINAL we captured
 				// rather than a live read that would show our own offset while active.
-				g_dbgWeaponBaseDamage.store(BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, equippedData));
-				g_dbgWeaponRoundsPerMinute.store(BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_RoundsPerMinute, equippedData));
-				g_dbgWeaponBaseRange.store(BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseRange, equippedData));
+				g_dbgWeaponBaseDamage.store(
+					BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, equippedData));
+				g_dbgWeaponRoundsPerMinute.store(
+					BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_RoundsPerMinute, equippedData));
+				g_dbgWeaponBaseRange.store(
+					BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseRange, equippedData));
 				g_dbgWeaponBaseMagazine.store(active ? g_composedMagazine.GetGame() : step.game);
 			}
 
@@ -2302,10 +2348,9 @@ namespace BetterCheats::Panels::Weapons
 			// reports, or failing that the last one seen.
 			SDK::UCrGrenadeWeaponItemDataBase* grenadeData =
 				(equippedData && equippedData->IsA(SDK::UCrGrenadeWeaponItemDataBase::StaticClass()))
-					? static_cast<SDK::UCrGrenadeWeaponItemDataBase*>(equippedData)
-					: slotGrenade;
-			if (!grenadeData)
-				grenadeData = g_lastGrenadeData.Get();
+			        ? static_cast<SDK::UCrGrenadeWeaponItemDataBase*>(equippedData)
+			        : slotGrenade;
+			if (!grenadeData) grenadeData = g_lastGrenadeData.Get();
 			ProfileSettings grenadeProfile;
 			ResetProfileValues(grenadeProfile);
 			if (grenadeData)
@@ -2316,9 +2361,8 @@ namespace BetterCheats::Panels::Weapons
 				else
 				{
 					std::lock_guard<std::mutex> lock(g_profilesMutex);
-					const int index = ProfileIndexFor(g_grenadeRowsLookup, grenadeData, false);
-					if (index >= 0 && index < static_cast<int>(g_profiles.size()))
-						grenadeProfile = g_profiles[index];
+					const int                   index = ProfileIndexFor(g_grenadeRowsLookup, grenadeData, false);
+					if (index >= 0 && index < static_cast<int>(g_profiles.size())) grenadeProfile = g_profiles[index];
 				}
 			}
 			LogGrenadeDamageSource(grenadeData);
@@ -2329,15 +2373,18 @@ namespace BetterCheats::Panels::Weapons
 			{
 				// Final clamp is not the slider range: it bounds the written BaseDamage,
 				// which has its own real-world magnitude.
-				const float damageScale = grenadeProfile.grenadeValues[kGrenadeDamage];
+				const float damageScale  = grenadeProfile.grenadeValues[kGrenadeDamage];
 				const bool  damageActive = BetterCheats::DiffersFromDefault(damageScale, kGrenadeRows[kGrenadeDamage].defaultValue);
 				// A falloff grenade never reads BaseDamage: the curve carries the row.
-				const bool  usesFalloff = BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuWeaponItemDataBase_bIsUsingDamageFalloff, grenadeData) && BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamageFalloff, grenadeData);
+				const bool usesFalloff =
+					BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuWeaponItemDataBase_bIsUsingDamageFalloff, grenadeData) &&
+					BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamageFalloff, grenadeData);
 				const GrenadeFalloffReadout falloff = ApplyGrenadeFalloff(grenadeData, damageActive, damageScale);
 				const ComposeStep damageStep = ApplyComposedRow(g_composedGrenadeBaseDamage, grenadeData,
-					BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, grenadeData)), kGrenadeBaseDamageKey,
-					damageActive && !usesFalloff, damageScale,
-					kGrenadeModes[kGrenadeDamage], 0.0f, kGrenadeBaseDamageFinalMax);
+				                                                BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(
+																	BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, grenadeData)),
+				                                                kGrenadeBaseDamageKey, damageActive && !usesFalloff, damageScale,
+				                                                kGrenadeModes[kGrenadeDamage], 0.0f, kGrenadeBaseDamageFinalMax);
 
 				// A falloff grenade shows the curve's live peak: BaseDamage is not
 				// what the explosion reads.
@@ -2351,15 +2398,18 @@ namespace BetterCheats::Panels::Weapons
 				{
 					g_dbgGrenadeGame[kGrenadeDamage].store(damageStep.game);
 					g_dbgGrenadeExpected[kGrenadeDamage].store(damageStep.expected);
-					g_dbgGrenadeUnmod[kGrenadeDamage].store((damageActive && !usesFalloff) ? g_composedGrenadeBaseDamage.GetGame() : damageStep.game);
+					g_dbgGrenadeUnmod[kGrenadeDamage].store((damageActive && !usesFalloff) ? g_composedGrenadeBaseDamage.GetGame()
+					                                                                       : damageStep.game);
 				}
 
-				const bool active = BetterCheats::DiffersFromDefault(
-					grenadeProfile.grenadeValues[kGrenadeCost], kGrenadeRows[kGrenadeCost].defaultValue);
-				const ComposeStep step = ApplyComposedRow(g_composedGrenadeCost, grenadeData,
-					BetterCheats::Fields::Ref(BetterCheats::Fields::CrGrenadeWeaponItemDataBase_GrenadeThrowCostOfGrenadeCharge.In(grenadeData)), kGrenadeCostKey,
-					active, grenadeProfile.grenadeValues[kGrenadeCost], kGrenadeModes[kGrenadeCost],
-					kGrenadeRows[kGrenadeCost].minValue, kGrenadeRows[kGrenadeCost].maxValue);
+				const bool active =
+					BetterCheats::DiffersFromDefault(grenadeProfile.grenadeValues[kGrenadeCost], kGrenadeRows[kGrenadeCost].defaultValue);
+				const ComposeStep step =
+					ApplyComposedRow(g_composedGrenadeCost, grenadeData,
+					                 BetterCheats::Fields::Ref(
+										 BetterCheats::Fields::CrGrenadeWeaponItemDataBase_GrenadeThrowCostOfGrenadeCharge.In(grenadeData)),
+					                 kGrenadeCostKey, active, grenadeProfile.grenadeValues[kGrenadeCost], kGrenadeModes[kGrenadeCost],
+					                 kGrenadeRows[kGrenadeCost].minValue, kGrenadeRows[kGrenadeCost].maxValue);
 
 				g_dbgGrenadeGame[kGrenadeCost].store(step.game);
 				g_dbgGrenadeExpected[kGrenadeCost].store(step.expected);
@@ -2370,12 +2420,13 @@ namespace BetterCheats::Panels::Weapons
 				ReleaseGrenadeFalloffNow();
 			}
 
-			SDK::UCrGrenadeChargeAttributeSet* grenadeAttrs = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_GrenadeChargeAttributes, character);
+			SDK::UCrGrenadeChargeAttributeSet* grenadeAttrs =
+				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_GrenadeChargeAttributes, character);
 			RestoreLegacyGrenadeChargeWrites(grenadeAttrs);
 
 			// Before the top-up below, so an Infinite Charges refill can't hide the drop.
-			ProbeGrenadeThrow(grenadeAttrs, grenadeData != nullptr, deltaSeconds,
-				grenadeData ? grenadeProfile.grenadeValues[kGrenadeDamage] : 1.0f,
+			ProbeGrenadeThrow(
+				grenadeAttrs, grenadeData != nullptr, deltaSeconds, grenadeData ? grenadeProfile.grenadeValues[kGrenadeDamage] : 1.0f,
 				grenadeData ? BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, grenadeData) : 0.0f,
 				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_HealthAttributes, character));
 
@@ -2395,8 +2446,10 @@ namespace BetterCheats::Panels::Weapons
 				// or the next recalculation would drop it back.
 				if (anyInfiniteCharges)
 				{
-					const float maxCharge = BetterCheats::Fields::AttrValueOr(BetterCheats::Fields::CrGrenadeChargeAttributeSet_MaxGrenadeCharge, grenadeAttrs);
-					SDK::FGameplayAttributeData* charge = BetterCheats::Fields::CrGrenadeChargeAttributeSet_CurrentGrenadeCharge.In(grenadeAttrs);
+					const float maxCharge =
+						BetterCheats::Fields::AttrValueOr(BetterCheats::Fields::CrGrenadeChargeAttributeSet_MaxGrenadeCharge, grenadeAttrs);
+					SDK::FGameplayAttributeData* charge =
+						BetterCheats::Fields::CrGrenadeChargeAttributeSet_CurrentGrenadeCharge.In(grenadeAttrs);
 					if (charge && maxCharge > 0.0f && (charge->CurrentValue < maxCharge || charge->BaseValue < maxCharge))
 					{
 						charge->CurrentValue = maxCharge;
@@ -2409,35 +2462,32 @@ namespace BetterCheats::Panels::Weapons
 			// grenade is currently equipped -- see the GrenadeGlobalDef comment
 			// above for why.
 			{
-				IPluginHooks* hooks = GetHooks();
+				IPluginHooks*            hooks = GetHooks();
 				IPluginObjectProperties* props = hooks ? hooks->ObjectProperties : nullptr;
 
 				for (int g = 0; g < kGrenadeGlobalCount; ++g)
 				{
 					const GrenadeGlobalDef& def = kGrenadeGlobals[g];
-					CdoFieldHandle& h = g_grenadeGlobalHandle[g];
+					CdoFieldHandle&         h   = g_grenadeGlobalHandle[g];
 					SDK::UObject* object = props ? ResolveCdoField(h, def.className, def.propertyName, deltaSeconds, "Weapons") : nullptr;
-					if (!object)
-						continue;
+					if (!object) continue;
 
 					double raw = 0.0;
-					if (!props->GetFloatProperty(object, h.property, &raw))
-						continue;
+					if (!props->GetFloatProperty(object, h.property, &raw)) continue;
 
-					float valueF = static_cast<float>(raw);
-					const float sliderValue = g_grenadeGlobalValue[g].load();
-					const bool  active = BetterCheats::DiffersFromDefault(sliderValue, def.defaultValue);
-					const std::string& key = GlobalComposeKey(g);
+					float              valueF      = static_cast<float>(raw);
+					const float        sliderValue = g_grenadeGlobalValue[g].load();
+					const bool         active      = BetterCheats::DiffersFromDefault(sliderValue, def.defaultValue);
+					const std::string& key         = GlobalComposeKey(g);
 
-					const ComposeStep step = ApplyComposedRow(g_composedGrenadeGlobal[g], object, valueF, key,
-						active, sliderValue, BetterCheats::ComposedAttribute::Mode::Multiply,
-						kGrenadeGlobalFinalMin, kGrenadeGlobalFinalMax);
+					const ComposeStep step =
+						ApplyComposedRow(g_composedGrenadeGlobal[g], object, valueF, key, active, sliderValue,
+						                 BetterCheats::ComposedAttribute::Mode::Multiply, kGrenadeGlobalFinalMin, kGrenadeGlobalFinalMax);
 
 					g_dbgGrenadeGlobalGame[g].store(step.game);
 					g_dbgGrenadeGlobalExpected[g].store(step.expected);
 
-					if (raw != static_cast<double>(valueF))
-						props->SetFloatProperty(object, h.property, static_cast<double>(valueF));
+					if (raw != static_cast<double>(valueF)) props->SetFloatProperty(object, h.property, static_cast<double>(valueF));
 				}
 			}
 
@@ -2452,7 +2502,8 @@ namespace BetterCheats::Panels::Weapons
 			const bool autoRestock      = g_autoRestock.load();
 			if (menuOpen || infiniteMagazine || autoRestock)
 			{
-				SDK::UCrWeaponComponent* ws = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponSystem, character);
+				SDK::UCrWeaponComponent* ws =
+					BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponSystem, character);
 
 				const float maxMag = ws->GetEquippedWeaponMaxMagazineAmmo();
 				const float curMag = ws->GetEquippedWeaponCurrentAmmo();
@@ -2464,29 +2515,26 @@ namespace BetterCheats::Panels::Weapons
 					g_dbgReserveMax.store(ws->GetEquippedWeaponMaxAmmo());
 				}
 
-				if (infiniteMagazine && maxMag > 0.0f && curMag < maxMag)
-					ws->SetEquippedWeaponCurrentAmmo(maxMag);
+				if (infiniteMagazine && maxMag > 0.0f && curMag < maxMag) ws->SetEquippedWeaponCurrentAmmo(maxMag);
 
 				// Auto-restock. Called every frame, but it only WRITES on the edge where
 				// the ammo count has actually dropped -- see the note above.
-				if (autoRestock && maxMag > 0.0f)
-					RestockEquippedAmmo(character, ws, maxMag);
+				if (autoRestock && maxMag > 0.0f) RestockEquippedAmmo(character, ws, maxMag);
 			}
-
 		}
-		catch (...) {}
+		catch (...)
+		{
+		}
 	}
 
 	void Initialize()
 	{
-		if (IPluginSelf* self = GetSelf())
-			self->hooks->World->RegisterOnBeforeWorldEndPlay(&OnBeforeWorldEndPlay);
+		if (IPluginSelf* self = GetSelf()) self->hooks->World->RegisterOnBeforeWorldEndPlay(&OnBeforeWorldEndPlay);
 	}
 
 	void Shutdown()
 	{
-		if (IPluginSelf* self = GetSelf())
-			self->hooks->World->UnregisterOnBeforeWorldEndPlay(&OnBeforeWorldEndPlay);
+		if (IPluginSelf* self = GetSelf()) self->hooks->World->UnregisterOnBeforeWorldEndPlay(&OnBeforeWorldEndPlay);
 
 		// The loader's own RELOAD button runs PluginShutdown from its D3D Present
 		// hook, not the game thread Tick() recorded -- GetLocalCharacter() and
@@ -2516,7 +2564,8 @@ namespace BetterCheats::Panels::Weapons
 		// this state refers to is already gone; ForgetComposedIfOwnerChanged would
 		// just no-op the writes below anyway, but skip the SDK call entirely.
 		SDK::ACrCharacterPlayerBase* character = GetLocalCharacter();
-		SDK::UCrWeaponAttributeSet* weapons = character ? BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponAttributes, character) : nullptr;
+		SDK::UCrWeaponAttributeSet*  weapons =
+			character ? BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponAttributes, character) : nullptr;
 
 		try
 		{
@@ -2538,7 +2587,8 @@ namespace BetterCheats::Panels::Weapons
 
 			if (SDK::UCrWeaponItemDataBase* owner = g_magazineOwner.Get())
 			{
-				g_composedMagazine.Release(owner, BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, owner)));
+				g_composedMagazine.Release(owner, BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(
+													  BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, owner)));
 				BetterCheats::ClearComposeState(kMagazineKey);
 			}
 			else
@@ -2548,7 +2598,9 @@ namespace BetterCheats::Panels::Weapons
 
 			if (SDK::UCrGrenadeWeaponItemDataBase* owner = g_grenadeCostOwner.Get())
 			{
-				g_composedGrenadeCost.Release(owner, BetterCheats::Fields::Ref(BetterCheats::Fields::CrGrenadeWeaponItemDataBase_GrenadeThrowCostOfGrenadeCharge.In(owner)));
+				g_composedGrenadeCost.Release(
+					owner,
+					BetterCheats::Fields::Ref(BetterCheats::Fields::CrGrenadeWeaponItemDataBase_GrenadeThrowCostOfGrenadeCharge.In(owner)));
 				BetterCheats::ClearComposeState(kGrenadeCostKey);
 			}
 			else
@@ -2562,12 +2614,12 @@ namespace BetterCheats::Panels::Weapons
 			// Fuse/Blast Radius/Throw Force: global CDOs, not tied to the local
 			// character at all, so no owner-swap check -- only whether the CDO
 			// is still loaded.
-			IPluginHooks* hooks = GetHooks();
+			IPluginHooks*            hooks = GetHooks();
 			IPluginObjectProperties* props = hooks ? hooks->ObjectProperties : nullptr;
 			for (int g = 0; g < kGrenadeGlobalCount; ++g)
 			{
-				CdoFieldHandle& h = g_grenadeGlobalHandle[g];
-				SDK::UObject* object = h.ok ? h.object.Get() : nullptr;
+				CdoFieldHandle& h      = g_grenadeGlobalHandle[g];
+				SDK::UObject*   object = h.ok ? h.object.Get() : nullptr;
 				if (props && object)
 				{
 					double raw = 0.0;
@@ -2575,8 +2627,7 @@ namespace BetterCheats::Panels::Weapons
 					{
 						float valueF = static_cast<float>(raw);
 						g_composedGrenadeGlobal[g].Release(object, valueF);
-						if (raw != static_cast<double>(valueF))
-							props->SetFloatProperty(object, h.property, static_cast<double>(valueF));
+						if (raw != static_cast<double>(valueF)) props->SetFloatProperty(object, h.property, static_cast<double>(valueF));
 					}
 					BetterCheats::ClearComposeState(GlobalComposeKey(g));
 				}
@@ -2586,13 +2637,14 @@ namespace BetterCheats::Panels::Weapons
 				}
 			}
 		}
-		catch (...) {}
+		catch (...)
+		{
+		}
 	}
 
 	void ApplySavedConfig()
 	{
-		if (!SessionConfig::IsLoaded())
-			return;
+		if (!SessionConfig::IsLoaded()) return;
 
 		size_t profileCount = 0;
 		{
@@ -2616,15 +2668,18 @@ namespace BetterCheats::Panels::Weapons
 					if (p.key.empty()) continue;
 
 					// Drop tools recorded by an earlier build before they were filtered out.
-					if (!p.raw.empty() && !IsWeaponAsset(p.raw)) { dropped = true; continue; }
+					if (!p.raw.empty() && !IsWeaponAsset(p.raw))
+					{
+						dropped = true;
+						continue;
+					}
 
 					if (p.display.empty()) p.display = p.key;
 					ResetProfileValues(p);
 					g_profiles.push_back(p);
 					LoadProfileFromConfig(g_profiles.back());
 				}
-				if (dropped)
-					PersistKnownWeapons();
+				if (dropped) PersistKnownWeapons();
 			}
 
 			// ApplySavedConfig() rebuilds the list from config, which may predate the
@@ -2641,21 +2696,20 @@ namespace BetterCheats::Panels::Weapons
 		g_restockMags.store(SessionConfig::Get("playerWeapons.restockMags", 3.0f));
 
 		for (int g = 0; g < kGrenadeGlobalCount; ++g)
-			g_grenadeGlobalValue[g].store(SessionConfig::Get(
-				std::string("playerWeapons.") + kGrenadeGlobals[g].key + ".value", kGrenadeGlobals[g].defaultValue));
+			g_grenadeGlobalValue[g].store(
+				SessionConfig::Get(std::string("playerWeapons.") + kGrenadeGlobals[g].key + ".value", kGrenadeGlobals[g].defaultValue));
 
 		g_configApplied = true;
 
-		LOG_INFO("Weapons: applied saved config for session '%s' (%zu known weapons).",
-			SessionConfig::GetSessionName().c_str(), profileCount);
+		LOG_INFO("Weapons: applied saved config for session '%s' (%zu known weapons).", SessionConfig::GetSessionName().c_str(),
+		         profileCount);
 	}
 
 	void RenderImGui(IModLoaderImGui* imgui, bool greyed)
 	{
 		// A greyed page draws every control, with no values from the game and
 		// none of the saved settings.
-		if (!greyed && !g_loggedRender.exchange(true))
-			LOG_INFO("Weapons: live values readout rendering (%d rows).", kAttrCount);
+		if (!greyed && !g_loggedRender.exchange(true)) LOG_INFO("Weapons: live values readout rendering (%d rows).", kAttrCount);
 
 		imgui->TextDisabled("Live values show the weapon in your hand; other tabs show an estimate.");
 		imgui->TextDisabled("Multipliers apply to the weapon's base stats. Attachments still add on top.");
@@ -2685,7 +2739,7 @@ namespace BetterCheats::Panels::Weapons
 			g_autoRestock.store(autoRestock);
 			SessionConfig::Set("playerWeapons.autoRestock", autoRestock);
 			g_restockFailures.store(0);
-			g_restockItem.store(nullptr);   // re-baseline and re-seed on next tick
+			g_restockItem.store(nullptr); // re-baseline and re-seed on next tick
 			g_restockLast.store(-1);
 			g_restockSeeded.store(false);
 		}
@@ -2721,7 +2775,7 @@ namespace BetterCheats::Panels::Weapons
 			float restockMags = greyed ? 0.0f : g_restockMags.load();
 			if (imgui->InputFloat("Clips to keep in reserve", &restockMags, 1.0f, 5.0f, greyed ? "-" : "%.0f"))
 			{
-				if (restockMags < 1.0f)   restockMags = 1.0f;
+				if (restockMags < 1.0f) restockMags = 1.0f;
 				if (restockMags > 100.0f) restockMags = 100.0f;
 				g_restockMags.store(restockMags);
 				SessionConfig::Set("playerWeapons.restockMags", restockMags);
@@ -2734,9 +2788,8 @@ namespace BetterCheats::Panels::Weapons
 		if (!greyed && dbgMagMax >= 0.0f)
 		{
 			char line[220];
-			snprintf(line, sizeof(line), "  clip %.0f / %.0f      reserve %.0f / %.0f%s",
-				g_dbgMag.load(), dbgMagMax, g_dbgReserve.load(), g_dbgReserveMax.load(),
-				g_restockTotal.load() > 0 ? "      [restocking]" : "");
+			snprintf(line, sizeof(line), "  clip %.0f / %.0f      reserve %.0f / %.0f%s", g_dbgMag.load(), dbgMagMax, g_dbgReserve.load(),
+			         g_dbgReserveMax.load(), g_restockTotal.load() > 0 ? "      [restocking]" : "");
 			imgui->TextDisabled(line);
 		}
 
@@ -2754,8 +2807,7 @@ namespace BetterCheats::Panels::Weapons
 
 		// Widest attribute label decides where the live-values readout starts, so
 		// every row's readout lines up regardless of that row's own label length.
-		const float labelReserve = BetterCheats::UI::PrescanLabelWidth(imgui, kAttrCount,
-			[](int a) { return kAttrs[a].label; });
+		const float labelReserve = BetterCheats::UI::PrescanLabelWidth(imgui, kAttrCount, [](int a) { return kAttrs[a].label; });
 
 		std::vector<Profile> blank;
 		if (greyed)
@@ -2788,724 +2840,717 @@ namespace BetterCheats::Panels::Weapons
 			return;
 		}
 
-		if (!imgui->BeginTabBar("##weapon_tabs", 0))
-			return;
+		if (!imgui->BeginTabBar("##weapon_tabs", 0)) return;
 
 		static int s_lastFocused = -1;
-		const int activeProfile = greyed ? -1 : g_activeProfile.load();
-		const bool focusChanged = !greyed && (activeProfile != s_lastFocused);
-		if (!greyed)
-			s_lastFocused = activeProfile;
+		const int  activeProfile = greyed ? -1 : g_activeProfile.load();
+		const bool focusChanged  = !greyed && (activeProfile != s_lastFocused);
+		if (!greyed) s_lastFocused = activeProfile;
 
 		// Tabs are discovered in equip order, which is arbitrary. Present them in the
 		// order the game itself progresses through them, with tools trailing.
-		static const char* kTabOrder[] = { "pistol", "rifle", "shotgun", "machine" };
-		constexpr int kTabOrderCount = static_cast<int>(sizeof(kTabOrder) / sizeof(kTabOrder[0]));
+		static const char* kTabOrder[]    = { "pistol", "rifle", "shotgun", "machine" };
+		constexpr int      kTabOrderCount = static_cast<int>(sizeof(kTabOrder) / sizeof(kTabOrder[0]));
 
 		// g_profiles is only ever touched under this lock, held for the whole tab loop
 		// below because every Profile& taken from it stays live throughout.
 		{
-		std::lock_guard<std::mutex> profilesLock(g_profilesMutex);
-		std::vector<Profile>& profiles = greyed ? blank : g_profiles;
+			std::lock_guard<std::mutex> profilesLock(g_profilesMutex);
+			std::vector<Profile>&       profiles = greyed ? blank : g_profiles;
 
-		std::vector<int> order(profiles.size());
-		for (size_t i = 0; i < order.size(); ++i) order[i] = static_cast<int>(i);
-		if (!greyed)
-			std::sort(order.begin(), order.end(), [&](int a, int b)
-		{
-			auto rank = [](const std::string& raw) {
-				const std::string lowered = ToLower(raw);
-				for (int i = 0; i < kTabOrderCount; ++i)
-					if (lowered.find(kTabOrder[i]) != std::string::npos) return i;
-				return 100;   // anything unlisted (tools) sorts last
-			};
-			const int ra = rank(g_profiles[a].raw);
-			const int rb = rank(g_profiles[b].raw);
-			if (ra != rb) return ra < rb;
-			return g_profiles[a].display < g_profiles[b].display;
-		});
+			std::vector<int> order(profiles.size());
+			for (size_t i = 0; i < order.size(); ++i)
+				order[i] = static_cast<int>(i);
+			if (!greyed)
+				std::sort(order.begin(), order.end(),
+				          [&](int a, int b)
+				          {
+							  auto rank = [](const std::string& raw)
+							  {
+								  const std::string lowered = ToLower(raw);
+								  for (int i = 0; i < kTabOrderCount; ++i)
+									  if (lowered.find(kTabOrder[i]) != std::string::npos) return i;
+								  return 100; // anything unlisted (tools) sorts last
+							  };
+							  const int ra = rank(g_profiles[a].raw);
+							  const int rb = rank(g_profiles[b].raw);
+							  if (ra != rb) return ra < rb;
+							  return g_profiles[a].display < g_profiles[b].display;
+						  });
 
-		for (int oi = 0; oi < static_cast<int>(order.size()); ++oi)
-		{
-			const int p = order[oi];
-			Profile& profile = profiles[p];
-			const bool isEquipped = (p == activeProfile);
-
-			// "###key" keeps the ImGui ID stable while the visible label changes.
-			char label[96];
-			snprintf(label, sizeof(label), "%s%s###%s",
-				profile.display.c_str(), isEquipped ? " *" : "", profile.key.c_str());
-
-			const int tabFlags = (focusChanged && isEquipped) ? (1 << 1) : 0; // SetSelected
-			if (!imgui->BeginTabItem(label, nullptr, tabFlags))
-				continue;
-
-			imgui->PushIDInt(p);
-
-			if (profile.isGrenade)
+			for (int oi = 0; oi < static_cast<int>(order.size()); ++oi)
 			{
-				// Grenade-specific layout replaces the standard weapon one entirely --
-				// none of Damage/Fire Rate/Recoil/Spread/etc. mean anything for a
-				// thrown charge, and neither do the gun presets above (they index
-				// into kAttrs by attribute, all meaningless here).
-				imgui->TextDisabled("Damage and charge cost are per grenade type. Fuse, blast radius and\n"
-				                    "throw force are below.");
+				const int  p          = order[oi];
+				Profile&   profile    = profiles[p];
+				const bool isEquipped = (p == activeProfile);
 
-				// A preset writes only into THIS grenade profile's rows, same as the
-				// weapon presets above do for kAttrs.
-				imgui->TextDisabled("Presets:");
-				for (int i = 0; i < kGrenadePresetCount; ++i)
+				// "###key" keeps the ImGui ID stable while the visible label changes.
+				char label[96];
+				snprintf(label, sizeof(label), "%s%s###%s", profile.display.c_str(), isEquipped ? " *" : "", profile.key.c_str());
+
+				const int tabFlags = (focusChanged && isEquipped) ? (1 << 1) : 0; // SetSelected
+				if (!imgui->BeginTabItem(label, nullptr, tabFlags)) continue;
+
+				imgui->PushIDInt(p);
+
+				if (profile.isGrenade)
 				{
-					const GrenadePreset& preset = kGrenadePresets[i];
+					// Grenade-specific layout replaces the standard weapon one entirely --
+					// none of Damage/Fire Rate/Recoil/Spread/etc. mean anything for a
+					// thrown charge, and neither do the gun presets above (they index
+					// into kAttrs by attribute, all meaningless here).
+					imgui->TextDisabled("Damage and charge cost are per grenade type. Fuse, blast radius and\n"
+					                    "throw force are below.");
 
-					imgui->SameLine(0.0f, -1.0f);
-
-					if (imgui->SmallButton(preset.label))
+					// A preset writes only into THIS grenade profile's rows, same as the
+					// weapon presets above do for kAttrs.
+					imgui->TextDisabled("Presets:");
+					for (int i = 0; i < kGrenadePresetCount; ++i)
 					{
-						// A preset is a starting point, not a mode: clear the profile's
-						// grenade rows first so leftovers from a previous preset don't
-						// silently survive underneath.
+						const GrenadePreset& preset = kGrenadePresets[i];
+
+						imgui->SameLine(0.0f, -1.0f);
+
+						if (imgui->SmallButton(preset.label))
+						{
+							// A preset is a starting point, not a mode: clear the profile's
+							// grenade rows first so leftovers from a previous preset don't
+							// silently survive underneath.
+							for (int g = 0; g < kGrenadeRowCount; ++g)
+							{
+								profile.grenadeValues[g] = kGrenadeRows[g].defaultValue;
+								SessionConfig::Set(ConfigKey(profile, kGrenadeRows[g].key, "value"), kGrenadeRows[g].defaultValue);
+							}
+							for (const GrenadePresetVal& v : preset.vals)
+							{
+								if (v.row < 0) break;
+								profile.grenadeValues[v.row] = v.value;
+								SessionConfig::Set(ConfigKey(profile, kGrenadeRows[v.row].key, "value"), v.value);
+							}
+							LOG_INFO("Weapons: applied grenade preset '%s' to '%s'", preset.label, profile.display.c_str());
+							profile.presetRow.ClearSelection();
+						}
+						if (imgui->IsItemHovered())
+						{
+							char tip[384];
+							snprintf(tip, sizeof(tip), "%s%s%s", preset.tooltip, preset.credit ? "\n\n" : "",
+							         preset.credit ? preset.credit : "");
+							imgui->SetTooltip(tip);
+						}
+					}
+
+					// Saved presets sit directly under the built-ins and above every
+					// control, same position in every group.
+					imgui->Spacing();
+					if (greyed)
+					{
+						BetterCheats::UI::UnavailablePresetRow(imgui, "grenade_saved_presets", "Weapon");
+					}
+					else
+					{
+						constexpr int        kGrenadePresetFieldCount = kGrenadeRowCount + 1; // + infiniteCharges
+						PluginPresets::Field presetFields[kGrenadePresetFieldCount];
+						// PluginPresets group ids must never contain ':' themselves --
+						// the store's own file format uses "[group:name]", splitting
+						// on the FIRST ':' when it re-parses the file (see
+						// plugin_presets.h). "Weapon:" + key put a second colon inside
+						// the group id, which only broke once the file got re-read
+						// from disk (a restart, or the loader's RELOAD button) --
+						// same-session save/load/rename never re-parses, so it looked
+						// fine until then. "Weapon." keeps every weapon/grenade type
+						// in its own group without colliding with the format's own
+						// delimiter.
+						const std::string presetGroup = std::string("Weapon.") + profile.key;
+
+						auto getLive = [&profile](PluginPresets::Field* out)
+						{
+							for (int g = 0; g < kGrenadeRowCount; ++g)
+								out[g] = { kGrenadeRows[g].key, profile.grenadeValues[g] };
+							out[kGrenadeRowCount] = { "infiniteCharges", profile.infiniteCharges ? 1.0f : 0.0f };
+						};
+						auto applyFields = [&profile](const PluginPresets::Field* f, int count)
+						{
+							for (int g = 0; g < kGrenadeRowCount && g < count; ++g)
+							{
+								profile.grenadeValues[g] = f[g].value;
+								SessionConfig::Set(ConfigKey(profile, kGrenadeRows[g].key, "value"), f[g].value);
+							}
+							if (count > kGrenadeRowCount)
+							{
+								profile.infiniteCharges = f[kGrenadeRowCount].value != 0.0f;
+								SessionConfig::Set(ConfigKey(profile, "infiniteCharges", "enabled"), profile.infiniteCharges);
+							}
+						};
+						// Only the built-ins above should be guarded against; a saved
+						// preset can't take one of their names.
+						auto isBuiltin = [](const char* name)
+						{
+							for (int i = 0; i < kGrenadePresetCount; ++i)
+								if (strcmp(kGrenadePresets[i].label, name) == 0) return true;
+							return false;
+						};
+						// "<built-in> Custom" only when every row the preset touches
+						// matches AND every other row is still at its own default --
+						// same rule the weapon presets above use.
+						auto computeSuggest = [&profile](char* out, int cap)
+						{
+							for (int i = 0; i < kGrenadePresetCount; ++i)
+							{
+								const GrenadePreset& preset = kGrenadePresets[i];
+
+								bool touched[kGrenadeRowCount] = {};
+								bool matches                   = true;
+								for (const GrenadePresetVal& v : preset.vals)
+								{
+									if (v.row < 0) break;
+									if (std::fabs(profile.grenadeValues[v.row] - v.value) > BetterCheats::kActiveEpsilon)
+									{
+										matches = false;
+										break;
+									}
+									touched[v.row] = true;
+								}
+								if (matches)
+								{
+									for (int g = 0; g < kGrenadeRowCount && matches; ++g)
+										if (!touched[g] &&
+										    BetterCheats::DiffersFromDefault(profile.grenadeValues[g], kGrenadeRows[g].defaultValue))
+											matches = false;
+								}
+								if (matches && profile.infiniteCharges)
+									matches = false; // presets never set this -- a match must leave it off too
+
+								if (matches)
+								{
+									snprintf(out, cap, "%s Custom", preset.label);
+									return;
+								}
+							}
+							snprintf(out, cap, "Custom");
+						};
+
+						PluginPresets::RenderSavedRow(imgui, BetterCheats::g_presets, "grenade_saved_presets", presetGroup.c_str(),
+						                              presetFields, kGrenadePresetFieldCount, getLive, applyFields, isBuiltin,
+						                              computeSuggest, profile.presetRow);
+					}
+					imgui->Spacing();
+
+					if (imgui->Checkbox("Infinite charges", &profile.infiniteCharges))
+						SessionConfig::Set(ConfigKey(profile, "infiniteCharges", "enabled"), profile.infiniteCharges);
+					if (imgui->IsItemHovered())
+						imgui->SetTooltip("Refills your charge bar to full the moment it drops.\n"
+						                  "Same top-up 'Infinite magazine' uses for ammo, not a\n"
+						                  "permanent override.");
+
+					imgui->Spacing();
+
+					if (imgui->BeginTable("##grenade_attr_table", 3, kWeaponsTableFlags))
+					{
+						const float grenadeLabelReserve =
+							BetterCheats::UI::PrescanLabelWidth(imgui, kGrenadeRowCount, [](int g) { return kGrenadeRows[g].label; });
+
+						imgui->TableSetupColumn("Attribute", BetterCheats::UI::kColumnWidthFixed,
+						                        BetterCheats::UI::GetReadoutColumnWidth(imgui, grenadeLabelReserve));
+						imgui->TableSetupColumn("Value", 0, 0.54f);
+						imgui->TableSetupColumn("", 0, 0.10f);
+
+						for (int g = 0; g < kGrenadeRowCount; ++g)
+						{
+							const GrenadeRowDef& def    = kGrenadeRows[g];
+							float&               value  = profile.grenadeValues[g];
+							const bool           active = BetterCheats::DiffersFromDefault(value, def.defaultValue);
+
+							imgui->PushIDInt(g);
+							imgui->TableNextRow(0, 0.0f);
+
+							char changeDesc[24];
+							BetterCheats::UI::FormatChangeDesc(changeDesc, sizeof(changeDesc), kGrenadeModes[g], value);
+
+							BetterCheats::UI::RowSpec spec;
+							spec.label        = def.label;
+							spec.tooltip      = def.tooltip;
+							spec.value        = &value;
+							spec.minValue     = def.minValue;
+							spec.maxValue     = def.maxValue;
+							spec.step         = def.step;
+							spec.format       = def.format;
+							spec.resetValue   = def.defaultValue;
+							spec.active       = active;
+							spec.showLive     = true;
+							spec.expected     = g_dbgGrenadeExpected[g].load();
+							spec.game         = g_dbgGrenadeGame[g].load();
+							spec.composing    = active;
+							spec.hasBase      = false; // no BaseValue split for these -- see the cost comment in Tick()
+							spec.unmodified   = g_dbgGrenadeUnmod[g].load();
+							spec.changeDesc   = changeDesc;
+							spec.labelReserve = grenadeLabelReserve;
+							spec.greyed       = greyed;
+
+							if (BetterCheats::UI::BuildRow(imgui, spec).changed)
+								SessionConfig::Set(ConfigKey(profile, def.key, "value"), value);
+
+							imgui->PopID();
+						}
+
+						imgui->EndTable();
+					}
+
+					imgui->Spacing();
+					if (imgui->SmallButton("Reset this weapon to stock"))
+					{
+						profile.infiniteCharges = false;
+						SessionConfig::Set(ConfigKey(profile, "infiniteCharges", "enabled"), false);
 						for (int g = 0; g < kGrenadeRowCount; ++g)
 						{
 							profile.grenadeValues[g] = kGrenadeRows[g].defaultValue;
 							SessionConfig::Set(ConfigKey(profile, kGrenadeRows[g].key, "value"), kGrenadeRows[g].defaultValue);
 						}
-						for (const GrenadePresetVal& v : preset.vals)
-						{
-							if (v.row < 0) break;
-							profile.grenadeValues[v.row] = v.value;
-							SessionConfig::Set(ConfigKey(profile, kGrenadeRows[v.row].key, "value"), v.value);
-						}
-						LOG_INFO("Weapons: applied grenade preset '%s' to '%s'", preset.label, profile.display.c_str());
-						profile.presetRow.ClearSelection();
 					}
-					if (imgui->IsItemHovered())
-					{
-						char tip[384];
-						snprintf(tip, sizeof(tip), "%s%s%s",
-							preset.tooltip,
-							preset.credit ? "\n\n" : "",
-							preset.credit ? preset.credit : "");
-						imgui->SetTooltip(tip);
-					}
-				}
+					imgui->SameLine(0.0f, -1.0f);
+					imgui->TextDisabled(profile.raw.c_str());
 
-				// Saved presets sit directly under the built-ins and above every
-				// control, same position in every group.
-				imgui->Spacing();
-				if (greyed)
-				{
-					BetterCheats::UI::UnavailablePresetRow(imgui, "grenade_saved_presets", "Weapon");
+					// Fuse / Blast Radius / Throw Force: global, not per-weapon-type --
+					// shown (and editable) identically on every grenade tab, so "Reset
+					// this weapon to stock" above deliberately leaves these alone; each
+					// row resets itself with its own reset button.
+					imgui->Spacing();
+					imgui->SeparatorText("Blast (applies to every grenade type)");
+
+					if (imgui->BeginTable("##grenade_global_table", 3, kWeaponsTableFlags))
+					{
+						const float globalLabelReserve =
+							BetterCheats::UI::PrescanLabelWidth(imgui, kGrenadeGlobalCount, [](int g) { return kGrenadeGlobals[g].label; });
+
+						imgui->TableSetupColumn("Attribute", BetterCheats::UI::kColumnWidthFixed,
+						                        BetterCheats::UI::GetReadoutColumnWidth(imgui, globalLabelReserve));
+						imgui->TableSetupColumn("Value", 0, 0.54f);
+						imgui->TableSetupColumn("", 0, 0.10f);
+
+						for (int g = 0; g < kGrenadeGlobalCount; ++g)
+						{
+							const GrenadeGlobalDef& def      = kGrenadeGlobals[g];
+							const bool              resolved = greyed || g_grenadeGlobalHandle[g].ok;
+
+							float      value  = greyed ? def.defaultValue : g_grenadeGlobalValue[g].load();
+							const bool active = !greyed && resolved && BetterCheats::DiffersFromDefault(value, def.defaultValue);
+
+							imgui->PushIDInt(1000 + g); // offset clear of the kGrenadeRowCount PushIDInt(g) block above
+							imgui->TableNextRow(0, 0.0f);
+
+							char changeDesc[24];
+							BetterCheats::UI::FormatChangeDesc(changeDesc, sizeof(changeDesc),
+							                                   BetterCheats::ComposedAttribute::Mode::Multiply, value);
+
+							BetterCheats::UI::RowSpec spec;
+							spec.label         = def.label;
+							spec.tooltip       = resolved ? def.tooltip
+							                              : "Not resolved yet -- the grenade projectile/throw ability class hasn't\n"
+							                                "loaded in this session. Usually resolves within a few seconds of\n"
+							                                "your first grenade throw; check ModLoader.log if it never does.";
+							spec.value         = &value;
+							spec.minValue      = def.minValue;
+							spec.maxValue      = def.maxValue;
+							spec.step          = def.step;
+							spec.format        = def.format;
+							spec.resetValue    = def.defaultValue;
+							spec.active        = active;
+							spec.disableSlider = !resolved;
+							spec.showLive      = resolved;
+							spec.expected      = g_dbgGrenadeGlobalExpected[g].load();
+							spec.game          = g_dbgGrenadeGlobalGame[g].load();
+							spec.composing     = active;
+							spec.hasBase       = false;
+							spec.unmodified    = active ? g_composedGrenadeGlobal[g].GetGame() : g_dbgGrenadeGlobalGame[g].load();
+							spec.changeDesc    = changeDesc;
+							spec.labelReserve  = globalLabelReserve;
+							spec.greyed        = greyed;
+
+							if (BetterCheats::UI::BuildRow(imgui, spec).changed)
+							{
+								g_grenadeGlobalValue[g].store(value);
+								SessionConfig::Set(std::string("playerWeapons.") + def.key + ".value", value);
+							}
+
+							imgui->PopID();
+						}
+
+						imgui->EndTable();
+					}
 				}
 				else
 				{
-					constexpr int kGrenadePresetFieldCount = kGrenadeRowCount + 1; // + infiniteCharges
-					PluginPresets::Field presetFields[kGrenadePresetFieldCount];
-					// PluginPresets group ids must never contain ':' themselves --
-					// the store's own file format uses "[group:name]", splitting
-					// on the FIRST ':' when it re-parses the file (see
-					// plugin_presets.h). "Weapon:" + key put a second colon inside
-					// the group id, which only broke once the file got re-read
-					// from disk (a restart, or the loader's RELOAD button) --
-					// same-session save/load/rename never re-parses, so it looked
-					// fine until then. "Weapon." keeps every weapon/grenade type
-					// in its own group without colliding with the format's own
-					// delimiter.
-					const std::string presetGroup = std::string("Weapon.") + profile.key;
-
-					auto getLive = [&profile](PluginPresets::Field* out)
+					// This weapon type's own base stats -- from its CDO (resolved once,
+					// see ResolveWeaponBaseFields), so they read correctly on every tab
+					// whether or not this is the weapon currently in hand. Magazine is
+					// the one exception: while EQUIPPED and our own override is active,
+					// show the live composed value instead of the captured original, same
+					// as the readout on the Magazine Size row below. "rounds/min" is the
+					// real rate (60 / RoundsPerMinute.Value) -- that CDO field is
+					// actually a per-shot interval in seconds despite its name (see
+					// RealBaseForAttr), so showing it raw here used to mislabel a
+					// number like 0.13 as "rounds/min".
+					if (greyed)
 					{
-						for (int g = 0; g < kGrenadeRowCount; ++g)
-							out[g] = { kGrenadeRows[g].key, profile.grenadeValues[g] };
-						out[kGrenadeRowCount] = { "infiniteCharges", profile.infiniteCharges ? 1.0f : 0.0f };
-					};
-					auto applyFields = [&profile](const PluginPresets::Field* f, int count)
-					{
-						for (int g = 0; g < kGrenadeRowCount && g < count; ++g)
-						{
-							profile.grenadeValues[g] = f[g].value;
-							SessionConfig::Set(ConfigKey(profile, kGrenadeRows[g].key, "value"), f[g].value);
-						}
-						if (count > kGrenadeRowCount)
-						{
-							profile.infiniteCharges = f[kGrenadeRowCount].value != 0.0f;
-							SessionConfig::Set(ConfigKey(profile, "infiniteCharges", "enabled"), profile.infiniteCharges);
-						}
-					};
-					// Only the built-ins above should be guarded against; a saved
-					// preset can't take one of their names.
-					auto isBuiltin = [](const char* name)
-					{
-						for (int i = 0; i < kGrenadePresetCount; ++i)
-							if (strcmp(kGrenadePresets[i].label, name) == 0)
-								return true;
-						return false;
-					};
-					// "<built-in> Custom" only when every row the preset touches
-					// matches AND every other row is still at its own default --
-					// same rule the weapon presets above use.
-					auto computeSuggest = [&profile](char* out, int cap)
-					{
-						for (int i = 0; i < kGrenadePresetCount; ++i)
-						{
-							const GrenadePreset& preset = kGrenadePresets[i];
-
-							bool touched[kGrenadeRowCount] = {};
-							bool matches = true;
-							for (const GrenadePresetVal& v : preset.vals)
-							{
-								if (v.row < 0) break;
-								if (std::fabs(profile.grenadeValues[v.row] - v.value) > BetterCheats::kActiveEpsilon)
-								{
-									matches = false;
-									break;
-								}
-								touched[v.row] = true;
-							}
-							if (matches)
-							{
-								for (int g = 0; g < kGrenadeRowCount && matches; ++g)
-									if (!touched[g] && BetterCheats::DiffersFromDefault(profile.grenadeValues[g], kGrenadeRows[g].defaultValue))
-										matches = false;
-							}
-							if (matches && profile.infiniteCharges)
-								matches = false;   // presets never set this -- a match must leave it off too
-
-							if (matches)
-							{
-								snprintf(out, cap, "%s Custom", preset.label);
-								return;
-							}
-						}
-						snprintf(out, cap, "Custom");
-					};
-
-					PluginPresets::RenderSavedRow(imgui, BetterCheats::g_presets, "grenade_saved_presets", presetGroup.c_str(),
-						presetFields, kGrenadePresetFieldCount,
-						getLive, applyFields, isBuiltin, computeSuggest, profile.presetRow);
-				}
-				imgui->Spacing();
-
-				if (imgui->Checkbox("Infinite charges", &profile.infiniteCharges))
-					SessionConfig::Set(ConfigKey(profile, "infiniteCharges", "enabled"), profile.infiniteCharges);
-				if (imgui->IsItemHovered())
-					imgui->SetTooltip("Refills your charge bar to full the moment it drops.\n"
-					                  "Same top-up 'Infinite magazine' uses for ammo, not a\n"
-					                  "permanent override.");
-
-				imgui->Spacing();
-
-				if (imgui->BeginTable("##grenade_attr_table", 3, kWeaponsTableFlags))
-				{
-					const float grenadeLabelReserve = BetterCheats::UI::PrescanLabelWidth(imgui, kGrenadeRowCount,
-						[](int g) { return kGrenadeRows[g].label; });
-
-					imgui->TableSetupColumn("Attribute", BetterCheats::UI::kColumnWidthFixed,
-						BetterCheats::UI::GetReadoutColumnWidth(imgui, grenadeLabelReserve));
-					imgui->TableSetupColumn("Value",     0, 0.54f);
-					imgui->TableSetupColumn("",          0, 0.10f);
-
-					for (int g = 0; g < kGrenadeRowCount; ++g)
-					{
-						const GrenadeRowDef& def   = kGrenadeRows[g];
-						float&                value = profile.grenadeValues[g];
-						const bool active = BetterCheats::DiffersFromDefault(value, def.defaultValue);
-
-						imgui->PushIDInt(g);
-						imgui->TableNextRow(0, 0.0f);
-
-						char changeDesc[24];
-						BetterCheats::UI::FormatChangeDesc(changeDesc, sizeof(changeDesc), kGrenadeModes[g], value);
-
-						BetterCheats::UI::RowSpec spec;
-						spec.label         = def.label;
-						spec.tooltip       = def.tooltip;
-						spec.value         = &value;
-						spec.minValue      = def.minValue;
-						spec.maxValue      = def.maxValue;
-						spec.step          = def.step;
-						spec.format        = def.format;
-						spec.resetValue    = def.defaultValue;
-						spec.active        = active;
-						spec.showLive      = true;
-						spec.expected      = g_dbgGrenadeExpected[g].load();
-						spec.game          = g_dbgGrenadeGame[g].load();
-						spec.composing     = active;
-						spec.hasBase       = false;   // no BaseValue split for these -- see the cost comment in Tick()
-						spec.unmodified    = g_dbgGrenadeUnmod[g].load();
-						spec.changeDesc    = changeDesc;
-						spec.labelReserve  = grenadeLabelReserve;
-						spec.greyed        = greyed;
-
-						if (BetterCheats::UI::BuildRow(imgui, spec).changed)
-							SessionConfig::Set(ConfigKey(profile, def.key, "value"), value);
-
-						imgui->PopID();
+						imgui->TextDisabled("  weapon base: -");
 					}
-
-					imgui->EndTable();
-				}
-
-				imgui->Spacing();
-				if (imgui->SmallButton("Reset this weapon to stock"))
-				{
-					profile.infiniteCharges = false;
-					SessionConfig::Set(ConfigKey(profile, "infiniteCharges", "enabled"), false);
-					for (int g = 0; g < kGrenadeRowCount; ++g)
+					else if (profile.baseResolved)
 					{
-						profile.grenadeValues[g] = kGrenadeRows[g].defaultValue;
-						SessionConfig::Set(ConfigKey(profile, kGrenadeRows[g].key, "value"), kGrenadeRows[g].defaultValue);
-					}
-				}
-				imgui->SameLine(0.0f, -1.0f);
-				imgui->TextDisabled(profile.raw.c_str());
-
-				// Fuse / Blast Radius / Throw Force: global, not per-weapon-type --
-				// shown (and editable) identically on every grenade tab, so "Reset
-				// this weapon to stock" above deliberately leaves these alone; each
-				// row resets itself with its own reset button.
-				imgui->Spacing();
-				imgui->SeparatorText("Blast (applies to every grenade type)");
-
-				if (imgui->BeginTable("##grenade_global_table", 3, kWeaponsTableFlags))
-				{
-					const float globalLabelReserve = BetterCheats::UI::PrescanLabelWidth(imgui, kGrenadeGlobalCount,
-						[](int g) { return kGrenadeGlobals[g].label; });
-
-					imgui->TableSetupColumn("Attribute", BetterCheats::UI::kColumnWidthFixed,
-						BetterCheats::UI::GetReadoutColumnWidth(imgui, globalLabelReserve));
-					imgui->TableSetupColumn("Value",     0, 0.54f);
-					imgui->TableSetupColumn("",          0, 0.10f);
-
-					for (int g = 0; g < kGrenadeGlobalCount; ++g)
-					{
-						const GrenadeGlobalDef& def = kGrenadeGlobals[g];
-						const bool resolved = greyed || g_grenadeGlobalHandle[g].ok;
-
-						float value = greyed ? def.defaultValue : g_grenadeGlobalValue[g].load();
-						const bool active = !greyed && resolved && BetterCheats::DiffersFromDefault(value, def.defaultValue);
-
-						imgui->PushIDInt(1000 + g);   // offset clear of the kGrenadeRowCount PushIDInt(g) block above
-						imgui->TableNextRow(0, 0.0f);
-
-						char changeDesc[24];
-						BetterCheats::UI::FormatChangeDesc(changeDesc, sizeof(changeDesc),
-							BetterCheats::ComposedAttribute::Mode::Multiply, value);
-
-						BetterCheats::UI::RowSpec spec;
-						spec.label         = def.label;
-						spec.tooltip       = resolved ? def.tooltip
-							: "Not resolved yet -- the grenade projectile/throw ability class hasn't\n"
-							  "loaded in this session. Usually resolves within a few seconds of\n"
-							  "your first grenade throw; check ModLoader.log if it never does.";
-						spec.value         = &value;
-						spec.minValue      = def.minValue;
-						spec.maxValue      = def.maxValue;
-						spec.step          = def.step;
-						spec.format        = def.format;
-						spec.resetValue    = def.defaultValue;
-						spec.active        = active;
-						spec.disableSlider = !resolved;
-						spec.showLive      = resolved;
-						spec.expected      = g_dbgGrenadeGlobalExpected[g].load();
-						spec.game          = g_dbgGrenadeGlobalGame[g].load();
-						spec.composing     = active;
-						spec.hasBase       = false;
-						spec.unmodified    = active ? g_composedGrenadeGlobal[g].GetGame() : g_dbgGrenadeGlobalGame[g].load();
-						spec.changeDesc    = changeDesc;
-						spec.labelReserve  = globalLabelReserve;
-						spec.greyed        = greyed;
-
-						if (BetterCheats::UI::BuildRow(imgui, spec).changed)
-						{
-							g_grenadeGlobalValue[g].store(value);
-							SessionConfig::Set(std::string("playerWeapons.") + def.key + ".value", value);
-						}
-
-						imgui->PopID();
-					}
-
-					imgui->EndTable();
-				}
-			}
-			else
-			{
-			// This weapon type's own base stats -- from its CDO (resolved once,
-			// see ResolveWeaponBaseFields), so they read correctly on every tab
-			// whether or not this is the weapon currently in hand. Magazine is
-			// the one exception: while EQUIPPED and our own override is active,
-			// show the live composed value instead of the captured original, same
-			// as the readout on the Magazine Size row below. "rounds/min" is the
-			// real rate (60 / RoundsPerMinute.Value) -- that CDO field is
-			// actually a per-shot interval in seconds despite its name (see
-			// RealBaseForAttr), so showing it raw here used to mislabel a
-			// number like 0.13 as "rounds/min".
-			if (greyed)
-			{
-				imgui->TextDisabled("  weapon base: -");
-			}
-			else if (profile.baseResolved)
-			{
-				char dmg[32], rpm[32], mag[32], range[32];
-				BetterCheats::UI::FormatLiveValue(dmg, sizeof(dmg), profile.baseDamage);
-				const float realBaseRpm = (profile.baseRoundsPerMinute > 0.0f) ? 60.0f / profile.baseRoundsPerMinute : 0.0f;
-				BetterCheats::UI::FormatLiveValue(rpm, sizeof(rpm), realBaseRpm);
-				const bool magazineLive = isEquipped && IsActive(kAttrMagazine, profile.values[kAttrMagazine]);
-				BetterCheats::UI::FormatLiveValue(mag, sizeof(mag),
-					magazineLive ? g_dbgWeaponBaseMagazine.load() : profile.baseMagazine);
-				BetterCheats::UI::FormatLiveValue(range, sizeof(range), profile.baseRange);
-				char line[220];
-				snprintf(line, sizeof(line),
-					"  weapon base: dmg %s  rounds/min %s  mag %s  range %s",
-					dmg, rpm, mag, range);
-				imgui->TextDisabled(line);
-			}
-			else
-			{
-				imgui->TextDisabled("  weapon base: not resolved yet.");
-			}
-			imgui->Spacing();
-
-			// A preset writes only into THIS weapon's profile, so every weapon carries its
-			// own independently. `match` gates presets that only make sense on one weapon.
-			const std::string loweredRaw = ToLower(profile.raw);
-			imgui->TextDisabled("Presets:");
-			bool anyPreset = false;
-			for (int i = 0; i < kPresetCount; ++i)
-			{
-				const Preset& preset = kPresets[i];
-				if (preset.match && *preset.match && loweredRaw.find(preset.match) == std::string::npos)
-					continue;
-
-				imgui->SameLine(0.0f, -1.0f);
-				anyPreset = true;
-
-				if (imgui->SmallButton(preset.label))
-				{
-					// A preset is a starting point, not a mode: clear the weapon first so
-					// leftovers from a previous preset don't silently survive underneath.
-					for (int a = 0; a < kAttrCount; ++a)
-					{
-						profile.values[a] = kAttrs[a].defaultValue;
-						SessionConfig::Set(ConfigKey(profile, kAttrs[a].key, "value"), kAttrs[a].defaultValue);
-					}
-					for (const PresetVal& v : preset.vals)
-					{
-						if (v.attr < 0) break;
-						profile.values[v.attr] = v.value;
-						SessionConfig::Set(ConfigKey(profile, kAttrs[v.attr].key, "value"), v.value);
-					}
-					LOG_INFO("Weapons: applied preset '%s' to '%s'", preset.label, profile.display.c_str());
-					profile.presetRow.ClearSelection();
-				}
-				if (imgui->IsItemHovered())
-				{
-					char tip[384];
-					snprintf(tip, sizeof(tip), "%s\n\nApplies to %s only.%s%s",
-						preset.tooltip, profile.display.c_str(),
-						preset.credit ? "\n\n" : "",
-						preset.credit ? preset.credit : "");
-					imgui->SetTooltip(tip);
-				}
-			}
-			if (!anyPreset) { imgui->SameLine(0.0f, -1.0f); imgui->TextDisabled("(none for this weapon)"); }
-
-			// Saved presets sit directly under the built-ins and above every
-			// control, same position in every group.
-			imgui->Spacing();
-			if (greyed)
-			{
-				BetterCheats::UI::UnavailablePresetRow(imgui, "weapon_saved_presets", "Weapon");
-			}
-			else
-			{
-				constexpr int kWeaponPresetFieldCount = kAttrCount + 2; // + oneHitKill + infiniteMagazine
-				PluginPresets::Field presetFields[kWeaponPresetFieldCount];
-				// See the grenade tab's identical comment above: group ids must
-				// never contain ':' (the store's own "[group:name]" delimiter),
-				// so this is "Weapon." not "Weapon:".
-				const std::string presetGroup = std::string("Weapon.") + profile.key;
-
-				auto getLive = [&profile](PluginPresets::Field* out)
-				{
-					for (int a = 0; a < kAttrCount; ++a)
-						out[a] = { kAttrs[a].key, profile.values[a] };
-					out[kAttrCount]     = { "oneHitKill",       profile.oneHitKill       ? 1.0f : 0.0f };
-					out[kAttrCount + 1] = { "infiniteMagazine", profile.infiniteMagazine ? 1.0f : 0.0f };
-				};
-				auto applyFields = [&profile](const PluginPresets::Field* f, int count)
-				{
-					for (int a = 0; a < kAttrCount && a < count; ++a)
-					{
-						profile.values[a] = f[a].value;
-						SessionConfig::Set(ConfigKey(profile, kAttrs[a].key, "value"), f[a].value);
-					}
-					if (count > kAttrCount)
-					{
-						profile.oneHitKill = f[kAttrCount].value != 0.0f;
-						SessionConfig::Set(ConfigKey(profile, "oneHitKill", "enabled"), profile.oneHitKill);
-					}
-					if (count > kAttrCount + 1)
-					{
-						profile.infiniteMagazine = f[kAttrCount + 1].value != 0.0f;
-						SessionConfig::Set(ConfigKey(profile, "infiniteMagazine", "enabled"), profile.infiniteMagazine);
-					}
-				};
-				// Only the built-ins that actually apply to THIS weapon (same
-				// `match` filtering the preset buttons above already use) --
-				// a name free on other weapons but taken here should still
-				// be refused, and vice versa.
-				auto isBuiltin = [&loweredRaw](const char* name)
-				{
-					for (int i = 0; i < kPresetCount; ++i)
-					{
-						const Preset& preset = kPresets[i];
-						if (preset.match && *preset.match && loweredRaw.find(preset.match) == std::string::npos)
-							continue;
-						if (strcmp(preset.label, name) == 0)
-							return true;
-					}
-					return false;
-				};
-				// "<built-in> Custom" only when every applicable-preset field
-				// matches AND every other row is still at its own default --
-				// a hand-tweaked mix that happens to overlap one preset's
-				// values isn't that preset.
-				auto computeSuggest = [&profile, &loweredRaw](char* out, int cap)
-				{
-					for (int i = 0; i < kPresetCount; ++i)
-					{
-						const Preset& preset = kPresets[i];
-						if (preset.match && *preset.match && loweredRaw.find(preset.match) == std::string::npos)
-							continue;
-
-						bool touched[kAttrCount] = {};
-						bool matches = true;
-						for (const PresetVal& v : preset.vals)
-						{
-							if (v.attr < 0) break;
-							if (std::fabs(profile.values[v.attr] - v.value) > BetterCheats::kActiveEpsilon)
-							{
-								matches = false;
-								break;
-							}
-							touched[v.attr] = true;
-						}
-						if (matches)
-						{
-							for (int a = 0; a < kAttrCount && matches; ++a)
-								if (!touched[a] && BetterCheats::DiffersFromDefault(profile.values[a], kAttrs[a].defaultValue))
-									matches = false;
-						}
-						if (matches && (profile.oneHitKill || profile.infiniteMagazine))
-							matches = false;   // presets never set these -- a match must leave them off too
-
-						if (matches)
-						{
-							snprintf(out, cap, "%s Custom", preset.label);
-							return;
-						}
-					}
-					snprintf(out, cap, "Custom");
-				};
-
-				PluginPresets::RenderSavedRow(imgui, BetterCheats::g_presets, "weapon_saved_presets", presetGroup.c_str(),
-					presetFields, kWeaponPresetFieldCount,
-					getLive, applyFields, isBuiltin, computeSuggest, profile.presetRow);
-			}
-			imgui->Spacing();
-
-			// ---- per-weapon toggles --------------------------------------------
-			if (imgui->Checkbox("One Hit Kill", &profile.oneHitKill))
-				SessionConfig::Set(ConfigKey(profile, "oneHitKill", "enabled"), profile.oneHitKill);
-			if (imgui->IsItemHovered())
-				imgui->SetTooltip("Overrides Damage with a flat 10000x while enabled. Turning it off\n"
-				                  "hands Damage back to the game (attachment bonuses included).");
-
-			imgui->SameLine(0.0f, -1.0f);
-			if (imgui->Checkbox("Infinite magazine", &profile.infiniteMagazine))
-				SessionConfig::Set(ConfigKey(profile, "infiniteMagazine", "enabled"), profile.infiniteMagazine);
-
-			imgui->Spacing();
-
-			// ---- attributes ----------------------------------------------------
-			if (!greyed && (ServerOwnsAttr(kAttrDamage) || ServerOwnsAttr(kAttrFireRate)))
-				RenderServerWeapon(imgui);
-
-			if (imgui->BeginTable("##weapon_attr_table", 3, kWeaponsTableFlags))
-			{
-				// Fixed, not stretched: must fit the label AND the live-values
-				// readout next to it (see GetReadoutColumnWidth) or the readout
-				// clips against the slider column. The other two stay stretched --
-				// the slider is capped anyway (GetSliderWidthCap), so they have
-				// slack to give up.
-				imgui->TableSetupColumn("Attribute", BetterCheats::UI::kColumnWidthFixed,
-					BetterCheats::UI::GetReadoutColumnWidth(imgui, labelReserve));
-				imgui->TableSetupColumn("Value",     0, 0.54f);
-				imgui->TableSetupColumn("",          0, 0.10f);
-
-				for (int a = 0; a < kAttrCount; ++a)
-				{
-					const AttrDef& def   = kAttrs[a];
-					float&         value = profile.values[a];
-
-					const bool ownedByOneHitKill = (a == kAttrDamage && profile.oneHitKill);
-					const bool rowActive         = IsActive(a, value) && !ownedByOneHitKill;
-
-					const bool serverRow = !greyed && ServerOwnsAttr(a);
-
-					imgui->PushIDInt(a);
-					imgui->TableNextRow(0, 0.0f);
-
-					char changeDesc[24];
-					BetterCheats::UI::FormatChangeDesc(changeDesc, sizeof(changeDesc),
-						ownedByOneHitKill ? BetterCheats::ComposedAttribute::Mode::Absolute : kAttrModes[a],
-						ownedByOneHitKill ? kOneHitKillDamage : value);
-
-					BetterCheats::UI::RowSpec spec;
-					spec.label         = def.label;
-					spec.tooltip       = def.tooltip;
-					spec.value         = &value;
-					spec.minValue      = def.minValue;
-					spec.maxValue      = def.maxValue;
-					spec.step          = def.step;
-					spec.format        = def.format;
-					spec.resetValue    = def.defaultValue;
-					spec.active        = rowActive;
-					spec.disableSlider = ownedByOneHitKill;
-					// Always on now -- live while this weapon is equipped, an estimate
-					// otherwise (see the two branches below). No more "Show live
-					// values" toggle to gate it.
-					spec.showLive      = true;
-					spec.estimate      = !isEquipped;
-					spec.composing     = rowActive || ownedByOneHitKill;
-					// Magazine composes onto the weapon data asset now, not a GAS
-					// attribute -- no BaseValue split, so no tag; "Unmodified" is the
-					// captured original (g_dbgWeaponBaseMagazine, same number the base-
-					// stats block above shows).
-					spec.hasBase       = (a != kAttrMagazine);
-
-					if (a == kAttrMagazine)
-					{
-						// Already a real number (Add mode onto the weapon data asset's
-						// own BaseMagazine field) -- no multiplier layer to convert.
-						// Estimate = the CDO's own base plus our own offset; no live
-						// mods signal exists for this field either way.
-						const float baseMag = profile.baseMagazine;
-						spec.expected   = isEquipped ? g_dbgAttrExpected[a].load() : (baseMag + (rowActive ? value : 0.0f));
-						spec.game       = isEquipped ? g_dbgAttrGame[a].load()     : spec.expected;
-						spec.unmodified = isEquipped ? g_dbgWeaponBaseMagazine.load() : baseMag;
-						spec.base       = 0.0f;
-						spec.hasOurs    = false;
-					}
-					else if (a == kAttrPierce)
-					{
-						// UCrWeaponAttributeSet::PossibleEnemiesHitPerTrace (what
-						// g_dbgAttrBase/Buffed read) is a dead Au-layer GAS field --
-						// BaseValue never gets written by the game at all (same
-						// permanently-zero pattern as every other row's inherited
-						// base, see the file comment above), so it never carried this
-						// weapon's real pierce count. The true base lives on the
-						// weapon TYPE's own CDO instead (profile.basePierce, see
-						// ResolveWeaponBaseFields) -- used for BOTH base and
-						// unmodified here, not just the tooltip's Base line: nothing
-						// in this plugin has a verified live source for a REAL
-						// attachment-driven pierce bonus, so comparing this base
-						// against the still-dead GAS aggregate would tag every
-						// weapon with a nonzero base as "+mods" for no real reason.
-						// Already a real number (Absolute mode, a literal count).
-						const float baseP = static_cast<float>(profile.basePierce);
-						spec.base       = baseP;
-						spec.unmodified = baseP;
-						spec.expected   = isEquipped ? g_dbgAttrExpected[a].load() : (rowActive ? value : baseP);
-						spec.game       = isEquipped ? g_dbgAttrGame[a].load()     : spec.expected;
-						spec.hasOurs    = false;
+						char dmg[32], rpm[32], mag[32], range[32];
+						BetterCheats::UI::FormatLiveValue(dmg, sizeof(dmg), profile.baseDamage);
+						const float realBaseRpm = (profile.baseRoundsPerMinute > 0.0f) ? 60.0f / profile.baseRoundsPerMinute : 0.0f;
+						BetterCheats::UI::FormatLiveValue(rpm, sizeof(rpm), realBaseRpm);
+						const bool magazineLive = isEquipped && IsActive(kAttrMagazine, profile.values[kAttrMagazine]);
+						BetterCheats::UI::FormatLiveValue(mag, sizeof(mag),
+						                                  magazineLive ? g_dbgWeaponBaseMagazine.load() : profile.baseMagazine);
+						BetterCheats::UI::FormatLiveValue(range, sizeof(range), profile.baseRange);
+						char line[220];
+						snprintf(line, sizeof(line), "  weapon base: dmg %s  rounds/min %s  mag %s  range %s", dmg, rpm, mag, range);
+						imgui->TextDisabled(line);
 					}
 					else
 					{
-						// Every other row composes a *ModMultiplier GAS attribute
-						// (Multiply mode), whose own BaseValue is a dead Au-layer
-						// field always sitting at its neutral 1.0 (see the file's
-						// Au-layer comment) -- true whether or not this weapon is
-						// the one in hand. While unequipped, the estimate reuses
-						// the exact "final = game + base*(k-1)" shape Tick()'s live
-						// compose already uses, just fed by the mods this weapon
-						// last showed (profile.cachedModsMult) instead of a fresh
-						// GAS read -- 0 (no mods) the first time it's ever equipped.
-						//
-						// Damage/Fire Rate/Reload/Falloff/Spread/ADS have a real per-
-						// stat base on the weapon's own CDO -- show the actual damage/
-						// rate/etc. (real = base x effective multiplier) instead of the
-						// bare multiplier the slider edits. Recoil/Sway have no single
-						// real field to convert (kAttrHasRealBase false) and stay "x".
-						BetterCheats::UI::MultiplyReadout readout;
-						readout.live       = isEquipped;
-						readout.base       = g_dbgAttrBase[a].load();
-						readout.unmodified = g_dbgAttrBuffed[a].load();
-						readout.game       = g_dbgAttrGame[a].load();
-						readout.cachedMods = profile.cachedModsMult[a];
-						readout.amount     = value;
-						readout.active     = rowActive;
-						readout.realBase   = kAttrHasRealBase[a] ? RealBaseForAttr(profile, a) : 0.0f;
-						BetterCheats::UI::SetMultiplyReadout(spec, readout);
+						imgui->TextDisabled("  weapon base: not resolved yet.");
+					}
+					imgui->Spacing();
 
-						// One Hit Kill forces Damage to a flat Absolute value that has
-						// nothing to do with the multiplier above (Tick() applies it
-						// the same way) -- set AFTER the real-unit scaling, not scaled
-						// itself.
-						if (ownedByOneHitKill)
+					// A preset writes only into THIS weapon's profile, so every weapon carries its
+					// own independently. `match` gates presets that only make sense on one weapon.
+					const std::string loweredRaw = ToLower(profile.raw);
+					imgui->TextDisabled("Presets:");
+					bool anyPreset = false;
+					for (int i = 0; i < kPresetCount; ++i)
+					{
+						const Preset& preset = kPresets[i];
+						if (preset.match && *preset.match && loweredRaw.find(preset.match) == std::string::npos) continue;
+
+						imgui->SameLine(0.0f, -1.0f);
+						anyPreset = true;
+
+						if (imgui->SmallButton(preset.label))
 						{
-							spec.hasOurs  = false;
-							spec.ours     = 0.0f;
-							spec.expected = isEquipped ? g_dbgAttrExpected[a].load() : kOneHitKillDamage;
-							spec.game     = isEquipped ? g_dbgAttrGame[a].load()     : kOneHitKillDamage;
+							// A preset is a starting point, not a mode: clear the weapon first so
+							// leftovers from a previous preset don't silently survive underneath.
+							for (int a = 0; a < kAttrCount; ++a)
+							{
+								profile.values[a] = kAttrs[a].defaultValue;
+								SessionConfig::Set(ConfigKey(profile, kAttrs[a].key, "value"), kAttrs[a].defaultValue);
+							}
+							for (const PresetVal& v : preset.vals)
+							{
+								if (v.attr < 0) break;
+								profile.values[v.attr] = v.value;
+								SessionConfig::Set(ConfigKey(profile, kAttrs[v.attr].key, "value"), v.value);
+							}
+							LOG_INFO("Weapons: applied preset '%s' to '%s'", preset.label, profile.display.c_str());
+							profile.presetRow.ClearSelection();
+						}
+						if (imgui->IsItemHovered())
+						{
+							char tip[384];
+							snprintf(tip, sizeof(tip), "%s\n\nApplies to %s only.%s%s", preset.tooltip, profile.display.c_str(),
+							         preset.credit ? "\n\n" : "", preset.credit ? preset.credit : "");
+							imgui->SetTooltip(tip);
 						}
 					}
+					if (!anyPreset)
+					{
+						imgui->SameLine(0.0f, -1.0f);
+						imgui->TextDisabled("(none for this weapon)");
+					}
 
-					spec.changeDesc    = changeDesc;
-					spec.tagWord       = "mods";
-					spec.baseLabel     = "Base (no attachments)";
-					spec.labelReserve  = labelReserve;
-					spec.greyed        = greyed;
+					// Saved presets sit directly under the built-ins and above every
+					// control, same position in every group.
+					imgui->Spacing();
+					if (greyed)
+					{
+						BetterCheats::UI::UnavailablePresetRow(imgui, "weapon_saved_presets", "Weapon");
+					}
+					else
+					{
+						constexpr int        kWeaponPresetFieldCount = kAttrCount + 2; // + oneHitKill + infiniteMagazine
+						PluginPresets::Field presetFields[kWeaponPresetFieldCount];
+						// See the grenade tab's identical comment above: group ids must
+						// never contain ':' (the store's own "[group:name]" delimiter),
+						// so this is "Weapon." not "Weapon:".
+						const std::string presetGroup = std::string("Weapon.") + profile.key;
 
-					imgui->BeginDisabled(serverRow);
-					if (BetterCheats::UI::BuildRow(imgui, spec).changed)
-						SessionConfig::Set(ConfigKey(profile, def.key, "value"), value);
-					imgui->EndDisabled();
+						auto getLive = [&profile](PluginPresets::Field* out)
+						{
+							for (int a = 0; a < kAttrCount; ++a)
+								out[a] = { kAttrs[a].key, profile.values[a] };
+							out[kAttrCount]     = { "oneHitKill", profile.oneHitKill ? 1.0f : 0.0f };
+							out[kAttrCount + 1] = { "infiniteMagazine", profile.infiniteMagazine ? 1.0f : 0.0f };
+						};
+						auto applyFields = [&profile](const PluginPresets::Field* f, int count)
+						{
+							for (int a = 0; a < kAttrCount && a < count; ++a)
+							{
+								profile.values[a] = f[a].value;
+								SessionConfig::Set(ConfigKey(profile, kAttrs[a].key, "value"), f[a].value);
+							}
+							if (count > kAttrCount)
+							{
+								profile.oneHitKill = f[kAttrCount].value != 0.0f;
+								SessionConfig::Set(ConfigKey(profile, "oneHitKill", "enabled"), profile.oneHitKill);
+							}
+							if (count > kAttrCount + 1)
+							{
+								profile.infiniteMagazine = f[kAttrCount + 1].value != 0.0f;
+								SessionConfig::Set(ConfigKey(profile, "infiniteMagazine", "enabled"), profile.infiniteMagazine);
+							}
+						};
+						// Only the built-ins that actually apply to THIS weapon (same
+						// `match` filtering the preset buttons above already use) --
+						// a name free on other weapons but taken here should still
+						// be refused, and vice versa.
+						auto isBuiltin = [&loweredRaw](const char* name)
+						{
+							for (int i = 0; i < kPresetCount; ++i)
+							{
+								const Preset& preset = kPresets[i];
+								if (preset.match && *preset.match && loweredRaw.find(preset.match) == std::string::npos) continue;
+								if (strcmp(preset.label, name) == 0) return true;
+							}
+							return false;
+						};
+						// "<built-in> Custom" only when every applicable-preset field
+						// matches AND every other row is still at its own default --
+						// a hand-tweaked mix that happens to overlap one preset's
+						// values isn't that preset.
+						auto computeSuggest = [&profile, &loweredRaw](char* out, int cap)
+						{
+							for (int i = 0; i < kPresetCount; ++i)
+							{
+								const Preset& preset = kPresets[i];
+								if (preset.match && *preset.match && loweredRaw.find(preset.match) == std::string::npos) continue;
 
-					imgui->PopID();
-				}
+								bool touched[kAttrCount] = {};
+								bool matches             = true;
+								for (const PresetVal& v : preset.vals)
+								{
+									if (v.attr < 0) break;
+									if (std::fabs(profile.values[v.attr] - v.value) > BetterCheats::kActiveEpsilon)
+									{
+										matches = false;
+										break;
+									}
+									touched[v.attr] = true;
+								}
+								if (matches)
+								{
+									for (int a = 0; a < kAttrCount && matches; ++a)
+										if (!touched[a] && BetterCheats::DiffersFromDefault(profile.values[a], kAttrs[a].defaultValue))
+											matches = false;
+								}
+								if (matches && (profile.oneHitKill || profile.infiniteMagazine))
+									matches = false; // presets never set these -- a match must leave them off too
 
-				imgui->EndTable();
+								if (matches)
+								{
+									snprintf(out, cap, "%s Custom", preset.label);
+									return;
+								}
+							}
+							snprintf(out, cap, "Custom");
+						};
+
+						PluginPresets::RenderSavedRow(imgui, BetterCheats::g_presets, "weapon_saved_presets", presetGroup.c_str(),
+						                              presetFields, kWeaponPresetFieldCount, getLive, applyFields, isBuiltin,
+						                              computeSuggest, profile.presetRow);
+					}
+					imgui->Spacing();
+
+					// ---- per-weapon toggles --------------------------------------------
+					if (imgui->Checkbox("One Hit Kill", &profile.oneHitKill))
+						SessionConfig::Set(ConfigKey(profile, "oneHitKill", "enabled"), profile.oneHitKill);
+					if (imgui->IsItemHovered())
+						imgui->SetTooltip("Overrides Damage with a flat 10000x while enabled. Turning it off\n"
+						                  "hands Damage back to the game (attachment bonuses included).");
+
+					imgui->SameLine(0.0f, -1.0f);
+					if (imgui->Checkbox("Infinite magazine", &profile.infiniteMagazine))
+						SessionConfig::Set(ConfigKey(profile, "infiniteMagazine", "enabled"), profile.infiniteMagazine);
+
+					imgui->Spacing();
+
+					// ---- attributes ----------------------------------------------------
+					if (!greyed && (ServerOwnsAttr(kAttrDamage) || ServerOwnsAttr(kAttrFireRate))) RenderServerWeapon(imgui);
+
+					if (imgui->BeginTable("##weapon_attr_table", 3, kWeaponsTableFlags))
+					{
+						// Fixed, not stretched: must fit the label AND the live-values
+						// readout next to it (see GetReadoutColumnWidth) or the readout
+						// clips against the slider column. The other two stay stretched --
+						// the slider is capped anyway (GetSliderWidthCap), so they have
+						// slack to give up.
+						imgui->TableSetupColumn("Attribute", BetterCheats::UI::kColumnWidthFixed,
+						                        BetterCheats::UI::GetReadoutColumnWidth(imgui, labelReserve));
+						imgui->TableSetupColumn("Value", 0, 0.54f);
+						imgui->TableSetupColumn("", 0, 0.10f);
+
+						for (int a = 0; a < kAttrCount; ++a)
+						{
+							const AttrDef& def   = kAttrs[a];
+							float&         value = profile.values[a];
+
+							const bool ownedByOneHitKill = (a == kAttrDamage && profile.oneHitKill);
+							const bool rowActive         = IsActive(a, value) && !ownedByOneHitKill;
+
+							const bool serverRow = !greyed && ServerOwnsAttr(a);
+
+							imgui->PushIDInt(a);
+							imgui->TableNextRow(0, 0.0f);
+
+							char changeDesc[24];
+							BetterCheats::UI::FormatChangeDesc(changeDesc, sizeof(changeDesc),
+							                                   ownedByOneHitKill ? BetterCheats::ComposedAttribute::Mode::Absolute
+							                                                     : kAttrModes[a],
+							                                   ownedByOneHitKill ? kOneHitKillDamage : value);
+
+							BetterCheats::UI::RowSpec spec;
+							spec.label         = def.label;
+							spec.tooltip       = def.tooltip;
+							spec.value         = &value;
+							spec.minValue      = def.minValue;
+							spec.maxValue      = def.maxValue;
+							spec.step          = def.step;
+							spec.format        = def.format;
+							spec.resetValue    = def.defaultValue;
+							spec.active        = rowActive;
+							spec.disableSlider = ownedByOneHitKill;
+							// Always on now -- live while this weapon is equipped, an estimate
+							// otherwise (see the two branches below). No more "Show live
+							// values" toggle to gate it.
+							spec.showLive  = true;
+							spec.estimate  = !isEquipped;
+							spec.composing = rowActive || ownedByOneHitKill;
+							// Magazine composes onto the weapon data asset now, not a GAS
+							// attribute -- no BaseValue split, so no tag; "Unmodified" is the
+							// captured original (g_dbgWeaponBaseMagazine, same number the base-
+							// stats block above shows).
+							spec.hasBase = (a != kAttrMagazine);
+
+							if (a == kAttrMagazine)
+							{
+								// Already a real number (Add mode onto the weapon data asset's
+								// own BaseMagazine field) -- no multiplier layer to convert.
+								// Estimate = the CDO's own base plus our own offset; no live
+								// mods signal exists for this field either way.
+								const float baseMag = profile.baseMagazine;
+								spec.expected       = isEquipped ? g_dbgAttrExpected[a].load() : (baseMag + (rowActive ? value : 0.0f));
+								spec.game           = isEquipped ? g_dbgAttrGame[a].load() : spec.expected;
+								spec.unmodified     = isEquipped ? g_dbgWeaponBaseMagazine.load() : baseMag;
+								spec.base           = 0.0f;
+								spec.hasOurs        = false;
+							}
+							else if (a == kAttrPierce)
+							{
+								// UCrWeaponAttributeSet::PossibleEnemiesHitPerTrace (what
+								// g_dbgAttrBase/Buffed read) is a dead Au-layer GAS field --
+								// BaseValue never gets written by the game at all (same
+								// permanently-zero pattern as every other row's inherited
+								// base, see the file comment above), so it never carried this
+								// weapon's real pierce count. The true base lives on the
+								// weapon TYPE's own CDO instead (profile.basePierce, see
+								// ResolveWeaponBaseFields) -- used for BOTH base and
+								// unmodified here, not just the tooltip's Base line: nothing
+								// in this plugin has a verified live source for a REAL
+								// attachment-driven pierce bonus, so comparing this base
+								// against the still-dead GAS aggregate would tag every
+								// weapon with a nonzero base as "+mods" for no real reason.
+								// Already a real number (Absolute mode, a literal count).
+								const float baseP = static_cast<float>(profile.basePierce);
+								spec.base         = baseP;
+								spec.unmodified   = baseP;
+								spec.expected     = isEquipped ? g_dbgAttrExpected[a].load() : (rowActive ? value : baseP);
+								spec.game         = isEquipped ? g_dbgAttrGame[a].load() : spec.expected;
+								spec.hasOurs      = false;
+							}
+							else
+							{
+								// Every other row composes a *ModMultiplier GAS attribute
+								// (Multiply mode), whose own BaseValue is a dead Au-layer
+								// field always sitting at its neutral 1.0 (see the file's
+								// Au-layer comment) -- true whether or not this weapon is
+								// the one in hand. While unequipped, the estimate reuses
+								// the exact "final = game + base*(k-1)" shape Tick()'s live
+								// compose already uses, just fed by the mods this weapon
+								// last showed (profile.cachedModsMult) instead of a fresh
+								// GAS read -- 0 (no mods) the first time it's ever equipped.
+								//
+								// Damage/Fire Rate/Reload/Falloff/Spread/ADS have a real per-
+								// stat base on the weapon's own CDO -- show the actual damage/
+								// rate/etc. (real = base x effective multiplier) instead of the
+								// bare multiplier the slider edits. Recoil/Sway have no single
+								// real field to convert (kAttrHasRealBase false) and stay "x".
+								BetterCheats::UI::MultiplyReadout readout;
+								readout.live       = isEquipped;
+								readout.base       = g_dbgAttrBase[a].load();
+								readout.unmodified = g_dbgAttrBuffed[a].load();
+								readout.game       = g_dbgAttrGame[a].load();
+								readout.cachedMods = profile.cachedModsMult[a];
+								readout.amount     = value;
+								readout.active     = rowActive;
+								readout.realBase   = kAttrHasRealBase[a] ? RealBaseForAttr(profile, a) : 0.0f;
+								BetterCheats::UI::SetMultiplyReadout(spec, readout);
+
+								// One Hit Kill forces Damage to a flat Absolute value that has
+								// nothing to do with the multiplier above (Tick() applies it
+								// the same way) -- set AFTER the real-unit scaling, not scaled
+								// itself.
+								if (ownedByOneHitKill)
+								{
+									spec.hasOurs  = false;
+									spec.ours     = 0.0f;
+									spec.expected = isEquipped ? g_dbgAttrExpected[a].load() : kOneHitKillDamage;
+									spec.game     = isEquipped ? g_dbgAttrGame[a].load() : kOneHitKillDamage;
+								}
+							}
+
+							spec.changeDesc   = changeDesc;
+							spec.tagWord      = "mods";
+							spec.baseLabel    = "Base (no attachments)";
+							spec.labelReserve = labelReserve;
+							spec.greyed       = greyed;
+
+							imgui->BeginDisabled(serverRow);
+							if (BetterCheats::UI::BuildRow(imgui, spec).changed)
+								SessionConfig::Set(ConfigKey(profile, def.key, "value"), value);
+							imgui->EndDisabled();
+
+							imgui->PopID();
+						}
+
+						imgui->EndTable();
+					}
+
+					// Fixed, always-reserved spot below every row -- text only while
+					// estimating, so switching tabs never shifts anything below this
+					// point (a note that used to sit ABOVE the rows, conditionally,
+					// was exactly what made tabs jump when switching between an
+					// equipped and unequipped weapon).
+					imgui->TextDisabled((isEquipped || greyed) ? "" : "Estimated. Live values show once this weapon is equipped.");
+
+					imgui->Spacing();
+					if (imgui->SmallButton("Reset this weapon to stock"))
+					{
+						profile.oneHitKill       = false;
+						profile.infiniteMagazine = false;
+						SessionConfig::Set(ConfigKey(profile, "oneHitKill", "enabled"), false);
+						SessionConfig::Set(ConfigKey(profile, "infiniteMagazine", "enabled"), false);
+						for (int a = 0; a < kAttrCount; ++a)
+						{
+							profile.values[a] = kAttrs[a].defaultValue;
+							SessionConfig::Set(ConfigKey(profile, kAttrs[a].key, "value"), kAttrs[a].defaultValue);
+						}
+					}
+					imgui->SameLine(0.0f, -1.0f);
+					imgui->TextDisabled(profile.raw.c_str());
+				} // else (!profile.isGrenade)
+
+				imgui->PopID();
+				imgui->EndTabItem();
 			}
-
-			// Fixed, always-reserved spot below every row -- text only while
-			// estimating, so switching tabs never shifts anything below this
-			// point (a note that used to sit ABOVE the rows, conditionally,
-			// was exactly what made tabs jump when switching between an
-			// equipped and unequipped weapon).
-			imgui->TextDisabled((isEquipped || greyed) ? "" : "Estimated. Live values show once this weapon is equipped.");
-
-			imgui->Spacing();
-			if (imgui->SmallButton("Reset this weapon to stock"))
-			{
-				profile.oneHitKill       = false;
-				profile.infiniteMagazine = false;
-				SessionConfig::Set(ConfigKey(profile, "oneHitKill", "enabled"), false);
-				SessionConfig::Set(ConfigKey(profile, "infiniteMagazine", "enabled"), false);
-				for (int a = 0; a < kAttrCount; ++a)
-				{
-					profile.values[a] = kAttrs[a].defaultValue;
-					SessionConfig::Set(ConfigKey(profile, kAttrs[a].key, "value"), kAttrs[a].defaultValue);
-				}
-			}
-			imgui->SameLine(0.0f, -1.0f);
-			imgui->TextDisabled(profile.raw.c_str());
-			} // else (!profile.isGrenade)
-
-			imgui->PopID();
-			imgui->EndTabItem();
-		}
 
 		} // profilesLock
 

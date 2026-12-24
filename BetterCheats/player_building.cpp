@@ -51,17 +51,14 @@ namespace BetterCheats::Panels::Building
 		// part. The list is the server's text, so only an exact entry counts.
 		bool ServerHasPart(ServerLink::Op op, const char* part)
 		{
-			if (ServerLink::RouteOf(op) != ServerLink::Route::Server)
-				return false;
-			const std::string parts = ServerLink::LastResult(op).Value("parts");
-			const size_t length = std::strlen(part);
-			for (size_t start = 0; start <= parts.size(); )
+			if (ServerLink::RouteOf(op) != ServerLink::Route::Server) return false;
+			const std::string parts  = ServerLink::LastResult(op).Value("parts");
+			const size_t      length = std::strlen(part);
+			for (size_t start = 0; start <= parts.size();)
 			{
 				size_t end = parts.find(',', start);
-				if (end == std::string::npos)
-					end = parts.size();
-				if (end - start == length && parts.compare(start, length, part) == 0)
-					return true;
+				if (end == std::string::npos) end = parts.size();
+				if (end - start == length && parts.compare(start, length, part) == 0) return true;
 				start = end + 1;
 			}
 			return false;
@@ -144,9 +141,9 @@ namespace BetterCheats::Panels::Building
 
 		bool g_unlockAllBuildings     = false;
 		bool g_prevUnlockAllBuildings = false;
-		bool g_keeperUnlockWritten    = false;	// we set the keeper's flag, so it is ours to take back
+		bool g_keeperUnlockWritten    = false; // we set the keeper's flag, so it is ours to take back
 
-		using CheckAvailableBuildingsFn = void(__fastcall*)(void* self, void* corporation, int64_t reputation);
+		using CheckAvailableBuildingsFn                     = void(__fastcall*)(void* self, void* corporation, int64_t reputation);
 		CheckAvailableBuildingsFn g_checkAvailableBuildings = nullptr;
 
 		// -------------------------------------------------------------------------
@@ -159,13 +156,12 @@ namespace BetterCheats::Panels::Building
 		using IsRecipeUnlockedFn = bool(__fastcall*)(void* self, void* recipe);
 
 		IsRecipeUnlockedFn g_originalIsRecipeUnlocked = nullptr;
-		HookHandle         g_hookIsRecipeUnlocked      = nullptr;
-		bool               g_unlockAllRecipes          = false;
+		HookHandle         g_hookIsRecipeUnlocked     = nullptr;
+		bool               g_unlockAllRecipes         = false;
 
 		bool __fastcall Detour_IsRecipeUnlocked(void* self, void* recipe)
 		{
-			if (g_unlockAllRecipes && Features::Usable(Features::BuildUnlock) && !Defer::DeferredTo("unlock-all-recipes"))
-				return true;
+			if (g_unlockAllRecipes && Features::Usable(Features::BuildUnlock) && !Defer::DeferredTo("unlock-all-recipes")) return true;
 
 			return g_originalIsRecipeUnlocked(self, recipe);
 		}
@@ -180,7 +176,7 @@ namespace BetterCheats::Panels::Building
 		// writes nothing, so running it twice changes nothing else.
 		// -------------------------------------------------------------------------
 
-		using FindDeconstructibleTargetFn = SDK::AActor*(__fastcall*)(SDK::ACrPlayerControllerBase* self, const void* traceData);
+		using FindDeconstructibleTargetFn = SDK::AActor*(__fastcall*)(SDK::ACrPlayerControllerBase * self, const void* traceData);
 
 		FindDeconstructibleTargetFn g_originalFindDeconstructibleTarget = nullptr;
 		HookHandle                  g_hookFindDeconstructibleTarget     = nullptr;
@@ -203,21 +199,19 @@ namespace BetterCheats::Panels::Building
 		void ReportMissingIds(std::atomic<bool>& off, const std::string& missing, const char* row)
 		{
 			off = !missing.empty();
-			if (off)
-				LOG_WARN("Building: no building named %s on this game build; %s is off", missing.c_str(), row);
+			if (off) LOG_WARN("Building: no building named %s on this game build; %s is off", missing.c_str(), row);
 		}
 
 		void ReadBuildingIds()
 		{
-			if (g_buildingIdsRead)
-				return;
+			if (g_buildingIdsRead) return;
 			g_buildingIdsRead = true;
 
-			bool noEnum = false;
+			bool       noEnum = false;
 			const auto lookup = [&noEnum](const char* name, int64_t& value)
 			{
 				const auto result = PluginMap::EnumValue("ECrBuildingID", name, value);
-				noEnum = noEnum || result == PluginMap::EnumLookup::EnumMissing;
+				noEnum            = noEnum || result == PluginMap::EnumLookup::EnumMissing;
 				return result == PluginMap::EnumLookup::Found;
 			};
 
@@ -237,10 +231,8 @@ namespace BetterCheats::Panels::Building
 
 				const std::string separator = habitats.empty() ? "" : ", ";
 				ReportMissingIds(g_noDeconstructIds, windows, "Deconstruct Windows During Waves");
-				ReportMissingIds(g_noWindowIds, windows.empty() ? habitats : windows + separator + habitats,
-					"Build Windows Anywhere");
-				ReportMissingIds(g_noBenchIds, benches.empty() ? habitats : benches + separator + habitats,
-					"Build Benches Anywhere");
+				ReportMissingIds(g_noWindowIds, windows.empty() ? habitats : windows + separator + habitats, "Build Windows Anywhere");
+				ReportMissingIds(g_noBenchIds, benches.empty() ? habitats : benches + separator + habitats, "Build Benches Anywhere");
 			}
 			catch (...)
 			{
@@ -258,8 +250,7 @@ namespace BetterCheats::Panels::Building
 		bool TryGetBuildingId(SDK::AActor* actor, SDK::ECrBuildingID& out)
 		{
 			SDK::UClass* buildingClass = SDK::ACrBuildingActorBase::StaticClass();
-			if (!actor || !buildingClass || !actor->IsA(buildingClass))
-				return false;
+			if (!actor || !buildingClass || !actor->IsA(buildingClass)) return false;
 
 			out = static_cast<SDK::ACrBuildingActorBase*>(actor)->GetBuildingID();
 			return true;
@@ -280,8 +271,7 @@ namespace BetterCheats::Panels::Building
 			std::lock_guard<std::mutex> lock(g_heatGateLock);
 
 			DWORD oldProtect = 0;
-			if (!VirtualProtect(g_heatGate, sizeof(bytes), PAGE_EXECUTE_READWRITE, &oldProtect))
-				return false;
+			if (!VirtualProtect(g_heatGate, sizeof(bytes), PAGE_EXECUTE_READWRITE, &oldProtect)) return false;
 
 			memcpy(g_heatGate, bytes, sizeof(bytes));
 			VirtualProtect(g_heatGate, sizeof(bytes), oldProtect, &oldProtect);
@@ -295,14 +285,13 @@ namespace BetterCheats::Panels::Building
 			HeatGateBypass()
 			{
 				static constexpr uint8_t kNops[2] = { 0x90, 0x90 };
-				m_open = WriteHeatGate(kNops);
+				m_open                            = WriteHeatGate(kNops);
 			}
 			~HeatGateBypass()
 			{
-				if (m_open)
-					WriteHeatGate(g_heatGateBytes);
+				if (m_open) WriteHeatGate(g_heatGateBytes);
 			}
-			HeatGateBypass(const HeatGateBypass&) = delete;
+			HeatGateBypass(const HeatGateBypass&)            = delete;
 			HeatGateBypass& operator=(const HeatGateBypass&) = delete;
 
 			explicit operator bool() const { return m_open; }
@@ -314,13 +303,13 @@ namespace BetterCheats::Panels::Building
 		SDK::AActor* __fastcall Detour_FindDeconstructibleTarget(SDK::ACrPlayerControllerBase* self, const void* traceData)
 		{
 			SDK::AActor* target = g_originalFindDeconstructibleTarget(self, traceData);
-			if (target || !g_deconstructWindowsDuringWaves.load() || !Features::Usable(Features::DeconstructWindows) || Defer::DeferredTo("deconstruct-windows"))
+			if (target || !g_deconstructWindowsDuringWaves.load() || !Features::Usable(Features::DeconstructWindows) ||
+			    Defer::DeferredTo("deconstruct-windows"))
 				return target;
 
 			{
 				HeatGateBypass bypass;
-				if (!bypass)
-					return nullptr;
+				if (!bypass) return nullptr;
 				target = g_originalFindDeconstructibleTarget(self, traceData);
 			}
 
@@ -361,7 +350,7 @@ namespace BetterCheats::Panels::Building
 
 		using CheckMainMeshCollisionFn = uint8_t(__fastcall*)(SDK::ACrAPHelper* self, const void* placementData);
 		using GetBoxCollisionResultFn  = uint8_t(__fastcall*)(SDK::ACrAPHelper* self, const void* min, const void* max,
-			const void* ignoredActors, const void* ignoredClasses, bool flag);
+		                                                      const void* ignoredActors, const void* ignoredClasses, bool flag);
 
 		constexpr uint8_t kPlacementValid    = 1;  // EAuAPlacementConditionResult::Valid
 		constexpr uint8_t kIsColliding       = 40; // EAuAPlacementConditionResult::IsColliding
@@ -373,7 +362,7 @@ namespace BetterCheats::Panels::Building
 		HookHandle               g_hookGetBoxCollisionResult      = nullptr;
 		std::atomic<bool>        g_buildWindowsAnywhere{ false };
 
-		std::atomic<bool>        g_buildBenchesAnywhere{ false };
+		std::atomic<bool> g_buildBenchesAnywhere{ false };
 
 		// What the detours read: the saved setting, unless another mod has the
 		// feature. The saved setting itself is never changed.
@@ -397,16 +386,14 @@ namespace BetterCheats::Panels::Building
 		bool IsHabitat(SDK::AActor* actor)
 		{
 			SDK::ECrBuildingID id{};
-			if (!TryGetBuildingId(actor, id))
-				return false;
+			if (!TryGetBuildingId(actor, id)) return false;
 			ReadBuildingIds();
 			return g_habitatIds.Has(static_cast<int64_t>(id));
 		}
 
 		bool IsRelaxedPiece(SDK::ECrBuildingID id)
 		{
-			return (IsWindowId(id) && WindowsAnywhereOn())
-			    || (IsBenchId(id) && BenchesAnywhereOn());
+			return (IsWindowId(id) && WindowsAnywhereOn()) || (IsBenchId(id) && BenchesAnywhereOn());
 		}
 
 		// More snapped actors than this means the member is not the array it should be.
@@ -414,8 +401,8 @@ namespace BetterCheats::Panels::Building
 
 		bool UsesSnapState()
 		{
-			return PluginMap::IsResolved(BetterCheats::Fields::CrAPHelper_SnapState)
-			    && PluginMap::IsResolved(BetterCheats::Fields::CrHelperSnapState_SnappedActors);
+			return PluginMap::IsResolved(BetterCheats::Fields::CrAPHelper_SnapState) &&
+			       PluginMap::IsResolved(BetterCheats::Fields::CrHelperSnapState_SnappedActors);
 		}
 
 		// The helper's snapped actors, or null when this build has no known place
@@ -426,7 +413,7 @@ namespace BetterCheats::Panels::Building
 			if (UsesSnapState())
 			{
 				uint8_t* const state = BetterCheats::Fields::CrAPHelper_SnapState.In(static_cast<void*>(helper));
-				snapped = BetterCheats::Fields::CrHelperSnapState_SnappedActors.In(static_cast<const void*>(state));
+				snapped              = BetterCheats::Fields::CrHelperSnapState_SnappedActors.In(static_cast<const void*>(state));
 			}
 			else
 			{
@@ -434,13 +421,14 @@ namespace BetterCheats::Panels::Building
 				snapped = BetterCheats::Fields::CrAPHelper_SnappedActors.In(pluginHooks ? pluginHooks->ObjectProperties : nullptr, helper);
 			}
 
-			const bool sane = snapped && snapped->Num() >= 0 && snapped->Num() <= kMaxSnappedActors
-			    && snapped->Max() >= snapped->Num() && (snapped->Num() == 0 || snapped->IsValid());
+			const bool sane = snapped && snapped->Num() >= 0 && snapped->Num() <= kMaxSnappedActors && snapped->Max() >= snapped->Num() &&
+			                  (snapped->Num() == 0 || snapped->IsValid());
 			if (!sane)
 			{
 				static std::atomic<bool> s_logged{ false };
 				if (!s_logged.exchange(true))
-					LOG_WARN("Building: the snapped actor list was not found or not usable on this game build; benches and windows anywhere will not relax collision");
+					LOG_WARN(
+						"Building: the snapped actor list was not found or not usable on this game build; benches and windows anywhere will not relax collision");
 				return nullptr;
 			}
 			return snapped;
@@ -449,21 +437,18 @@ namespace BetterCheats::Panels::Building
 		bool IsRelaxedPieceInHabitatSlot(SDK::ACrAPHelper* helper)
 		{
 			// The snapped actors, read below, are part of this feature: without them, or with the feature off, collision is left alone.
-			if (!Features::Usable(Features::BuildAnywhere))
-				return false;
+			if (!Features::Usable(Features::BuildAnywhere)) return false;
 
 			SDK::UCrBuildingData* buildingData = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrAPHelper_BuildingData, helper);
-			const SDK::ECrBuildingID* const buildingId = buildingData ? BetterCheats::Fields::AuActorPlacementData_BuildingID.In(static_cast<const void*>(buildingData)) : nullptr;
-			if (!helper || !buildingId || !IsRelaxedPiece(*buildingId))
-				return false;
+			const SDK::ECrBuildingID* const buildingId =
+				buildingData ? BetterCheats::Fields::AuActorPlacementData_BuildingID.In(static_cast<const void*>(buildingData)) : nullptr;
+			if (!helper || !buildingId || !IsRelaxedPiece(*buildingId)) return false;
 
 			const SDK::TArray<SDK::AActor*>* snappedActors = SnappedActorsOf(helper);
-			if (!snappedActors)
-				return false;
+			if (!snappedActors) return false;
 			for (SDK::AActor* snapped : *snappedActors)
 			{
-				if (IsHabitat(snapped))
-					return true;
+				if (IsHabitat(snapped)) return true;
 			}
 			return false;
 		}
@@ -472,9 +457,7 @@ namespace BetterCheats::Panels::Building
 		// only BuildingColliding matters there.
 		uint8_t RelaxForHabitatPiece(SDK::ACrAPHelper* helper, uint8_t result)
 		{
-			if ((result != kBuildingColliding && result != kIsColliding)
-			    || (!WindowsAnywhereOn() && !BenchesAnywhereOn()))
-				return result;
+			if ((result != kBuildingColliding && result != kIsColliding) || (!WindowsAnywhereOn() && !BenchesAnywhereOn())) return result;
 
 			try
 			{
@@ -491,8 +474,8 @@ namespace BetterCheats::Panels::Building
 			return RelaxForHabitatPiece(self, g_originalCheckMainMeshCollision(self, placementData));
 		}
 
-		uint8_t __fastcall Detour_GetBoxCollisionResult(SDK::ACrAPHelper* self, const void* min, const void* max,
-			const void* ignoredActors, const void* ignoredClasses, bool flag)
+		uint8_t __fastcall Detour_GetBoxCollisionResult(SDK::ACrAPHelper* self, const void* min, const void* max, const void* ignoredActors,
+		                                                const void* ignoredClasses, bool flag)
 		{
 			return RelaxForHabitatPiece(self, g_originalGetBoxCollisionResult(self, min, max, ignoredActors, ignoredClasses, flag));
 		}
@@ -501,8 +484,7 @@ namespace BetterCheats::Panels::Building
 		{
 			for (HookHandle* hook : { &g_hookGetBoxCollisionResult, &g_hookCheckMainMeshCollision })
 			{
-				if (*hook)
-					hooks->Remove(*hook);
+				if (*hook) hooks->Remove(*hook);
 				*hook = nullptr;
 			}
 			g_originalGetBoxCollisionResult  = nullptr;
@@ -525,9 +507,9 @@ namespace BetterCheats::Panels::Building
 		// the collision rules above.
 		// -------------------------------------------------------------------------
 
-		using GetSnappedSocketFn = void*(__fastcall*)(void* self, const SDK::UAuActorPlacementData* data, void* a3, void* a4,
-			void* a5, void* a6, void* a7, void* a8, void* a9, void* a10);
-		using IsSocketFreeFn = bool(__fastcall*)(void* self, SDK::AActor* building, const void* socket);
+		using GetSnappedSocketFn = void*(__fastcall*)(void* self, const SDK::UAuActorPlacementData* data, void* a3, void* a4, void* a5,
+		                                              void* a6, void* a7, void* a8, void* a9, void* a10);
+		using IsSocketFreeFn     = bool(__fastcall*)(void* self, SDK::AActor* building, const void* socket);
 
 		GetSnappedSocketFn g_originalGetSnappedSocket = nullptr;
 		IsSocketFreeFn     g_originalIsSocketFree     = nullptr;
@@ -538,21 +520,21 @@ namespace BetterCheats::Panels::Building
 		// placement helper's tick.
 		thread_local bool t_snappingBench = false;
 
-		void* __fastcall Detour_GetSnappedSocket(void* self, const SDK::UAuActorPlacementData* data, void* a3, void* a4,
-			void* a5, void* a6, void* a7, void* a8, void* a9, void* a10)
+		void* __fastcall Detour_GetSnappedSocket(void* self, const SDK::UAuActorPlacementData* data, void* a3, void* a4, void* a5, void* a6,
+		                                         void* a7, void* a8, void* a9, void* a10)
 		{
-			const bool bench = BenchesAnywhereOn() && Features::Usable(Features::BuildAnywhere) && data && IsBenchId(BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuActorPlacementData_BuildingID, data));
-			t_snappingBench = bench;
-			void* socket = g_originalGetSnappedSocket(self, data, a3, a4, a5, a6, a7, a8, a9, a10);
-			t_snappingBench = false;
+			const bool bench = BenchesAnywhereOn() && Features::Usable(Features::BuildAnywhere) && data &&
+			                   IsBenchId(BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuActorPlacementData_BuildingID, data));
+			t_snappingBench  = bench;
+			void* socket     = g_originalGetSnappedSocket(self, data, a3, a4, a5, a6, a7, a8, a9, a10);
+			t_snappingBench  = false;
 			return socket;
 		}
 
 		bool __fastcall Detour_IsSocketFree(void* self, SDK::AActor* building, const void* socket)
 		{
 			const bool isFree = g_originalIsSocketFree(self, building, socket);
-			if (isFree || !t_snappingBench)
-				return isFree;
+			if (isFree || !t_snappingBench) return isFree;
 
 			try
 			{
@@ -568,8 +550,7 @@ namespace BetterCheats::Panels::Building
 		{
 			for (HookHandle* hook : { &g_hookIsSocketFree, &g_hookGetSnappedSocket })
 			{
-				if (*hook)
-					hooks->Remove(*hook);
+				if (*hook) hooks->Remove(*hook);
 				*hook = nullptr;
 			}
 			g_originalIsSocketFree     = nullptr;
@@ -583,8 +564,14 @@ namespace BetterCheats::Panels::Building
 		SDK::ACrPlayerControllerBase* GetLocalController()
 		{
 			SDK::UWorld* world = nullptr;
-			try { world = PluginSdkRuntime::GetWorld(); }
-			catch (...) { return nullptr; }
+			try
+			{
+				world = PluginSdkRuntime::GetWorld();
+			}
+			catch (...)
+			{
+				return nullptr;
+			}
 			if (!world) return nullptr;
 
 			SDK::APlayerController* pc = SDK::UGameplayStatics::GetPlayerController(world, 0);
@@ -601,8 +588,14 @@ namespace BetterCheats::Panels::Building
 		SDK::ACrTechnologyKeeper* GetTechnologyKeeper()
 		{
 			SDK::UWorld* world = nullptr;
-			try { world = PluginSdkRuntime::GetWorld(); }
-			catch (...) { return nullptr; }
+			try
+			{
+				world = PluginSdkRuntime::GetWorld();
+			}
+			catch (...)
+			{
+				return nullptr;
+			}
 			if (!world) return nullptr;
 
 			SDK::AGameStateBase* gs = SDK::UGameplayStatics::GetGameState(world);
@@ -613,7 +606,8 @@ namespace BetterCheats::Panels::Building
 			SDK::UClass* gameStateClass = SDK::ACrGameStateBase::StaticClass();
 			if (!gameStateClass || !gs->IsA(gameStateClass)) return nullptr;
 
-			return BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrGameStateBase_TechnologyKeeper, static_cast<SDK::ACrGameStateBase*>(gs));
+			return BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrGameStateBase_TechnologyKeeper,
+			                                     static_cast<SDK::ACrGameStateBase*>(gs));
 		}
 	}
 
@@ -633,12 +627,10 @@ namespace BetterCheats::Panels::Building
 		AOB::ResolvedAddresses aob = AOB::Resolved();
 		if (!Features::Built(Features::BuildFree))
 			aob.GetPlacementResourceConditionResult = aob.CheckStability_Custom = aob.CheckStability_DynamicPillar = 0;
-		if (!Features::Built(Features::BuildUnlock))
-			aob.CheckAvailableBuildings = aob.IsRecipeUnlocked = 0;
+		if (!Features::Built(Features::BuildUnlock)) aob.CheckAvailableBuildings = aob.IsRecipeUnlocked = 0;
 		if (!Features::Built(Features::BuildAnywhere))
 			aob.CheckMainMeshCollision_Custom = aob.GetBoxCollisionResult = aob.GetSnappedSocket = aob.IsSocketFree = 0;
-		if (!Features::Built(Features::DeconstructWindows))
-			aob.FindDeconstructibleTarget = aob.FindDeconstructibleTarget_HeatGate = 0;
+		if (!Features::Built(Features::DeconstructWindows)) aob.FindDeconstructibleTarget = aob.FindDeconstructibleTarget_HeatGate = 0;
 
 		uintptr_t addr = aob.GetPlacementResourceConditionResult;
 		if (!addr)
@@ -647,10 +639,9 @@ namespace BetterCheats::Panels::Building
 		}
 		else
 		{
-			g_hookGetPlacementResourceConditionResult = hooks->Install(
-				addr,
-				reinterpret_cast<void*>(&Detour_GetPlacementResourceConditionResult),
-				reinterpret_cast<void**>(&g_originalGetPlacementResourceConditionResult));
+			g_hookGetPlacementResourceConditionResult =
+				hooks->Install(addr, reinterpret_cast<void*>(&Detour_GetPlacementResourceConditionResult),
+				               reinterpret_cast<void**>(&g_originalGetPlacementResourceConditionResult));
 
 			if (!g_hookGetPlacementResourceConditionResult)
 			{
@@ -680,10 +671,8 @@ namespace BetterCheats::Panels::Building
 		}
 		else
 		{
-			g_hookIsRecipeUnlocked = hooks->Install(
-				recipeAddr,
-				reinterpret_cast<void*>(&Detour_IsRecipeUnlocked),
-				reinterpret_cast<void**>(&g_originalIsRecipeUnlocked));
+			g_hookIsRecipeUnlocked = hooks->Install(recipeAddr, reinterpret_cast<void*>(&Detour_IsRecipeUnlocked),
+			                                        reinterpret_cast<void**>(&g_originalIsRecipeUnlocked));
 
 			if (!g_hookIsRecipeUnlocked)
 				LOG_WARN("Building: failed to install IsRecipeUnlocked hook");
@@ -698,10 +687,8 @@ namespace BetterCheats::Panels::Building
 		}
 		else
 		{
-			g_hookCheckStabilityCustom = hooks->Install(
-				stabilityCustomAddr,
-				reinterpret_cast<void*>(&Detour_CheckStabilityCustom),
-				reinterpret_cast<void**>(&g_originalCheckStabilityCustom));
+			g_hookCheckStabilityCustom = hooks->Install(stabilityCustomAddr, reinterpret_cast<void*>(&Detour_CheckStabilityCustom),
+			                                            reinterpret_cast<void**>(&g_originalCheckStabilityCustom));
 
 			if (!g_hookCheckStabilityCustom)
 				LOG_WARN("Building: failed to install CheckStability_Custom hook");
@@ -716,10 +703,9 @@ namespace BetterCheats::Panels::Building
 		}
 		else
 		{
-			g_hookCheckStabilityDynamicPillar = hooks->Install(
-				stabilityPillarAddr,
-				reinterpret_cast<void*>(&Detour_CheckStabilityDynamicPillar),
-				reinterpret_cast<void**>(&g_originalCheckStabilityDynamicPillar));
+			g_hookCheckStabilityDynamicPillar =
+				hooks->Install(stabilityPillarAddr, reinterpret_cast<void*>(&Detour_CheckStabilityDynamicPillar),
+				               reinterpret_cast<void**>(&g_originalCheckStabilityDynamicPillar));
 
 			if (!g_hookCheckStabilityDynamicPillar)
 				LOG_WARN("Building: failed to install CheckStability_DynamicPillar hook");
@@ -733,10 +719,9 @@ namespace BetterCheats::Panels::Building
 			g_heatGate = reinterpret_cast<uint8_t*>(aob.FindDeconstructibleTarget_HeatGate);
 			memcpy(g_heatGateBytes, g_heatGate, sizeof(g_heatGateBytes));
 
-			g_hookFindDeconstructibleTarget = hooks->Install(
-				aob.FindDeconstructibleTarget,
-				reinterpret_cast<void*>(&Detour_FindDeconstructibleTarget),
-				reinterpret_cast<void**>(&g_originalFindDeconstructibleTarget));
+			g_hookFindDeconstructibleTarget =
+				hooks->Install(aob.FindDeconstructibleTarget, reinterpret_cast<void*>(&Detour_FindDeconstructibleTarget),
+				               reinterpret_cast<void**>(&g_originalFindDeconstructibleTarget));
 			if (!g_hookFindDeconstructibleTarget)
 				LOG_WARN("Building: failed to install FindDeconstructibleTarget hook - Deconstruct Windows During Waves stays off");
 			else
@@ -746,42 +731,38 @@ namespace BetterCheats::Panels::Building
 		// Both hooks or neither: one alone would relax only half the verdict.
 		if (aob.CheckMainMeshCollision_Custom)
 		{
-			g_hookCheckMainMeshCollision = hooks->Install(
-				aob.CheckMainMeshCollision_Custom,
-				reinterpret_cast<void*>(&Detour_CheckMainMeshCollision),
-				reinterpret_cast<void**>(&g_originalCheckMainMeshCollision));
-			g_hookGetBoxCollisionResult = hooks->Install(
-				aob.GetBoxCollisionResult,
-				reinterpret_cast<void*>(&Detour_GetBoxCollisionResult),
-				reinterpret_cast<void**>(&g_originalGetBoxCollisionResult));
+			g_hookCheckMainMeshCollision =
+				hooks->Install(aob.CheckMainMeshCollision_Custom, reinterpret_cast<void*>(&Detour_CheckMainMeshCollision),
+				               reinterpret_cast<void**>(&g_originalCheckMainMeshCollision));
+			g_hookGetBoxCollisionResult = hooks->Install(aob.GetBoxCollisionResult, reinterpret_cast<void*>(&Detour_GetBoxCollisionResult),
+			                                             reinterpret_cast<void**>(&g_originalGetBoxCollisionResult));
 
 			if (g_hookCheckMainMeshCollision && g_hookGetBoxCollisionResult)
 			{
 				LOG_INFO("Building: CheckMainMeshCollision and GetBoxCollisionResult hooks installed");
 				if (UsesSnapState())
-					LOG_INFO("Building: snapped actors read through ACrAPHelper::SnapState (+0x%X, list +0x%X), offsets answered by the loader from the game's reflection data",
+					LOG_INFO(
+						"Building: snapped actors read through ACrAPHelper::SnapState (+0x%X, list +0x%X), offsets answered by the loader from the game's reflection data",
 						BetterCheats::Fields::CrAPHelper_SnapState.offset, BetterCheats::Fields::CrHelperSnapState_SnappedActors.offset);
 				else
-					LOG_INFO("Building: ACrAPHelper::SnapState did not resolve on this game build; snapped actors are looked up by name as ACrAPHelper::SnappedActors in the game's reflection data");
+					LOG_INFO(
+						"Building: ACrAPHelper::SnapState did not resolve on this game build; snapped actors are looked up by name as ACrAPHelper::SnappedActors in the game's reflection data");
 			}
 			else
 			{
 				RemoveWindowsAnywhereHooks(hooks);
-				LOG_WARN("Building: failed to install the collision hooks - Build Windows Anywhere and Build Benches Anywhere will do nothing");
+				LOG_WARN(
+					"Building: failed to install the collision hooks - Build Windows Anywhere and Build Benches Anywhere will do nothing");
 			}
 		}
 
 		// Benches need the collision hooks as well as these two.
 		if (g_hookCheckMainMeshCollision && aob.GetSnappedSocket)
 		{
-			g_hookGetSnappedSocket = hooks->Install(
-				aob.GetSnappedSocket,
-				reinterpret_cast<void*>(&Detour_GetSnappedSocket),
-				reinterpret_cast<void**>(&g_originalGetSnappedSocket));
-			g_hookIsSocketFree = hooks->Install(
-				aob.IsSocketFree,
-				reinterpret_cast<void*>(&Detour_IsSocketFree),
-				reinterpret_cast<void**>(&g_originalIsSocketFree));
+			g_hookGetSnappedSocket = hooks->Install(aob.GetSnappedSocket, reinterpret_cast<void*>(&Detour_GetSnappedSocket),
+			                                        reinterpret_cast<void**>(&g_originalGetSnappedSocket));
+			g_hookIsSocketFree     = hooks->Install(aob.IsSocketFree, reinterpret_cast<void*>(&Detour_IsSocketFree),
+			                                        reinterpret_cast<void**>(&g_originalIsSocketFree));
 
 			if (g_hookGetSnappedSocket && g_hookIsSocketFree)
 			{
@@ -803,13 +784,13 @@ namespace BetterCheats::Panels::Building
 		{
 			if (SDK::ACrTechnologyKeeper* keeper = GetTechnologyKeeper())
 			{
-				if (bool* unlockAll = BetterCheats::Fields::CrTechnologyKeeper_bUnlockAllBuildings.In(keeper))
-					*unlockAll = false;
-				if (g_checkAvailableBuildings)
-					g_checkAvailableBuildings(keeper, nullptr, 0);
+				if (bool* unlockAll = BetterCheats::Fields::CrTechnologyKeeper_bUnlockAllBuildings.In(keeper)) *unlockAll = false;
+				if (g_checkAvailableBuildings) g_checkAvailableBuildings(keeper, nullptr, 0);
 			}
 		}
-		catch (...) {}
+		catch (...)
+		{
+		}
 	}
 
 	// Sets the tech keeper's unlock-all flag and has the game rebuild the
@@ -819,18 +800,16 @@ namespace BetterCheats::Panels::Building
 		try
 		{
 			SDK::ACrTechnologyKeeper* keeper = GetTechnologyKeeper();
-			if (!keeper)
-				return;
+			if (!keeper) return;
 			LOG_DEBUG("Building: TechnologyKeeper = 0x%llx", reinterpret_cast<unsigned long long>(keeper));
 			if (bool* unlockAll = BetterCheats::Fields::CrTechnologyKeeper_bUnlockAllBuildings.In(keeper))
 			{
-				*unlockAll = true;
+				*unlockAll            = true;
 				g_keeperUnlockWritten = true;
 			}
 			if (g_checkAvailableBuildings)
 			{
-				LOG_DEBUG("Building: calling CheckAvailableBuildings (keeper=0x%llx)",
-					reinterpret_cast<unsigned long long>(keeper));
+				LOG_DEBUG("Building: calling CheckAvailableBuildings (keeper=0x%llx)", reinterpret_cast<unsigned long long>(keeper));
 				g_checkAvailableBuildings(keeper, nullptr, 0);
 				LOG_DEBUG("Building: CheckAvailableBuildings returned");
 			}
@@ -839,7 +818,10 @@ namespace BetterCheats::Panels::Building
 				LOG_WARN("Building: CheckAvailableBuildings not resolved — menu will not refresh");
 			}
 		}
-		catch (...) { LOG_WARN("Building: exception in unlock all buildings toggle"); }
+		catch (...)
+		{
+			LOG_WARN("Building: exception in unlock all buildings toggle");
+		}
 	}
 
 	void ReleaseValues()
@@ -847,8 +829,7 @@ namespace BetterCheats::Panels::Building
 		// The user's choice stays (g_unlockAllBuildings); only the write into the
 		// keeper is undone, and Tick writes it again if the section comes back on.
 		g_prevUnlockAllBuildings = false;
-		if (!g_keeperUnlockWritten)
-			return;
+		if (!g_keeperUnlockWritten) return;
 
 		g_keeperUnlockWritten = false;
 		ClearKeeperUnlock();
@@ -888,8 +869,8 @@ namespace BetterCheats::Panels::Building
 		if (hooks && g_hookIsRecipeUnlocked)
 		{
 			hooks->Remove(g_hookIsRecipeUnlocked);
-			g_hookIsRecipeUnlocked      = nullptr;
-			g_originalIsRecipeUnlocked  = nullptr;
+			g_hookIsRecipeUnlocked     = nullptr;
+			g_originalIsRecipeUnlocked = nullptr;
 		}
 		g_unlockAllRecipes = false;
 
@@ -914,8 +895,7 @@ namespace BetterCheats::Panels::Building
 			g_hookFindDeconstructibleTarget     = nullptr;
 			g_originalFindDeconstructibleTarget = nullptr;
 		}
-		if (g_heatGate)
-			WriteHeatGate(g_heatGateBytes);
+		if (g_heatGate) WriteHeatGate(g_heatGateBytes);
 		g_deconstructWindowsDuringWaves = false;
 
 		if (hooks)
@@ -926,8 +906,7 @@ namespace BetterCheats::Panels::Building
 		g_buildWindowsAnywhere = false;
 		g_buildBenchesAnywhere = false;
 
-		if (BetterCheats::IsGameThread())
-			ReleaseValues();
+		if (BetterCheats::IsGameThread()) ReleaseValues();
 		g_unlockAllBuildings      = false;
 		g_prevUnlockAllBuildings  = false;
 		g_keeperUnlockWritten     = false;
@@ -960,8 +939,8 @@ namespace BetterCheats::Panels::Building
 				// The server makes a joined player's unlock, and it stands for every
 				// player. The copy here follows its word, whatever this player's own
 				// rules say about asking for it.
-				if (!Features::Built(Features::BuildUnlock) || !ServerLink::HoldsUnlock()
-					|| ServerLink::RouteOf(ServerLink::Op::BuildUnlock) != ServerLink::Route::Server)
+				if (!Features::Built(Features::BuildUnlock) || !ServerLink::HoldsUnlock() ||
+				    ServerLink::RouteOf(ServerLink::Op::BuildUnlock) != ServerLink::Route::Server)
 					ReleaseValues();
 				else if (!g_keeperUnlockWritten)
 					WriteKeeperUnlock();
@@ -1004,8 +983,7 @@ namespace BetterCheats::Panels::Building
 
 	void ApplySavedConfig()
 	{
-		if (!SessionConfig::IsLoaded())
-			return;
+		if (!SessionConfig::IsLoaded()) return;
 
 		if (Features::Usable(Features::BuildFree))
 		{
@@ -1035,24 +1013,20 @@ namespace BetterCheats::Panels::Building
 		{
 			switch (Features::StateOf(feature))
 			{
-			case Features::Why::Live:
-				return true;
-			case Features::Why::Off:
-				imgui->TextDisabled("Off");
-				return false;
-			default:
-				imgui->BeginDisabled(true);
-				BetterCheats::UI::UnavailableCheckbox(imgui, id);
-				imgui->EndDisabled();
-				return false;
+				case Features::Why::Live: return true;
+				case Features::Why::Off: imgui->TextDisabled("Off"); return false;
+				default:
+					imgui->BeginDisabled(true);
+					BetterCheats::UI::UnavailableCheckbox(imgui, id);
+					imgui->EndDisabled();
+					return false;
 			}
 		}
 
 		// RowOn for a row that also needs building names this game build may lack.
 		bool NamedRowOn(IModLoaderImGui* imgui, const PluginMap::Feature& feature, const char* id, bool noNames)
 		{
-			if (!noNames)
-				return RowOn(imgui, feature, id);
+			if (!noNames) return RowOn(imgui, feature, id);
 			imgui->TextDisabled("Off");
 			return false;
 		}
@@ -1060,33 +1034,26 @@ namespace BetterCheats::Panels::Building
 		// A live row held for the server: the reason or the server's last answer
 		// under the description. Two rows that share an op each give the reason,
 		// and only the one last clicked the answer.
-		void ServerNote(IModLoaderImGui* imgui, const PluginMap::Feature& feature, ServerLink::Row row,
-			bool showAnswer = true)
+		void ServerNote(IModLoaderImGui* imgui, const PluginMap::Feature& feature, ServerLink::Row row, bool showAnswer = true)
 		{
-			if (Features::StateOf(feature) != Features::Why::Live || !ServerLink::ServerOwns(row))
-				return;
+			if (Features::StateOf(feature) != Features::Why::Live || !ServerLink::ServerOwns(row)) return;
 			const ServerLink::Route route = ServerLink::RouteOf(row.op);
-			if (!showAnswer && route == ServerLink::Route::Server)
-				return;
-			const std::string text = route == ServerLink::Route::Server
-				? ServerLink::LastResult(row.op).text : ServerLink::Blocker(row.op);
-			if (!text.empty())
-				ServerLink::Say(imgui, text);
+			if (!showAnswer && route == ServerLink::Route::Server) return;
+			const std::string text = route == ServerLink::Route::Server ? ServerLink::LastResult(row.op).text : ServerLink::Blocker(row.op);
+			if (!text.empty()) ServerLink::Say(imgui, text);
 		}
 
 		// A joined player's checkbox for one part of a build rule. It shows what
 		// the server says is on, a click asks the server, and it is disabled when
 		// the server can't run the rule. The saved setting is never touched. True
 		// when a click asked.
-		bool ServerCheckbox(IModLoaderImGui* imgui, ServerLink::Op op, const char* rule, const char* part,
-			const char* id, bool serverOn)
+		bool ServerCheckbox(IModLoaderImGui* imgui, ServerLink::Op op, const char* rule, const char* part, const char* id, bool serverOn)
 		{
 			const bool live = ServerLink::RouteOf(op) == ServerLink::Route::Server;
-			bool on = live && serverOn;
+			bool       on   = live && serverOn;
 			imgui->BeginDisabled(!live);
 			const bool asked = imgui->Checkbox(id, &on) && live;
-			if (asked)
-				ServerLink::Queue(op, { { "rule", rule }, { "on", on ? "on" : "off" }, { "part", part } });
+			if (asked) ServerLink::Queue(op, { { "rule", rule }, { "on", on ? "on" : "off" }, { "part", part } });
 			imgui->EndDisabled();
 			return asked;
 		}
@@ -1116,8 +1083,7 @@ namespace BetterCheats::Panels::Building
 		{
 			const Features::Why why = Features::StateOf(Features::BuildFree);
 			for (const PluginMap::Feature* other : { &Features::DeconstructWindows, &Features::BuildAnywhere, &Features::BuildUnlock })
-				if (Features::StateOf(*other) != why)
-					return Features::Why::Live;
+				if (Features::StateOf(*other) != why) return Features::Why::Live;
 			return ServerHolds(why) ? why : Features::Why::Live;
 		}
 
@@ -1125,27 +1091,24 @@ namespace BetterCheats::Panels::Building
 		void HeldBack(IModLoaderImGui* imgui, const PluginMap::Feature& feature)
 		{
 			const Features::Why why = Features::StateOf(feature);
-			if (ServerHolds(why) && why != SharedHold())
-				Description(imgui, Features::ReasonText(why));
+			if (ServerHolds(why) && why != SharedHold()) Description(imgui, Features::ReasonText(why));
 		}
 	}
 
 	void RenderImGui(IModLoaderImGui* imgui)
 	{
 		// ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingStretchProp
-		constexpr int kTableFlags    = (1 << 6) | (1 << 9) | (3 << 13);
+		constexpr int kTableFlags = (1 << 6) | (1 << 9) | (3 << 13);
 
 		// With nothing left to set here, a page of greyed rows says no more than this.
-		if (Defer::DeferredTo("no-build-cost") && Defer::DeferredTo("no-stability-check")
-			&& Defer::DeferredTo("deconstruct-windows") && Defer::DeferredTo("build-anywhere")
-			&& Defer::DeferredTo("unlock-all-buildings") && Defer::DeferredTo("unlock-all-recipes"))
+		if (Defer::DeferredTo("no-build-cost") && Defer::DeferredTo("no-stability-check") && Defer::DeferredTo("deconstruct-windows") &&
+		    Defer::DeferredTo("build-anywhere") && Defer::DeferredTo("unlock-all-buildings") && Defer::DeferredTo("unlock-all-recipes"))
 		{
 			imgui->TextWrapped("Best Builder handles building. Its settings are in Best Builder's page.");
 			return;
 		}
 
-		if (const Features::Why shared = SharedHold(); shared != Features::Why::Live)
-			imgui->TextWrapped(Features::ReasonText(shared));
+		if (const Features::Why shared = SharedHold(); shared != Features::Why::Live) imgui->TextWrapped(Features::ReasonText(shared));
 
 		imgui->SeparatorText("Placement");
 		const bool anywhereDeferred = Defer::DeferredTo("build-anywhere");
@@ -1156,17 +1119,15 @@ namespace BetterCheats::Panels::Building
 
 		if (imgui->BeginTable("##building_placement_table", 2, kTableFlags))
 		{
-			imgui->TableSetupColumn("Option",  0, 0.85f);
+			imgui->TableSetupColumn("Option", 0, 0.85f);
 			imgui->TableSetupColumn("Enabled", 0, 0.15f);
 
 			imgui->TableNextRow(0, 0.0f);
 			imgui->TableSetColumnIndex(0);
 			imgui->Text("No Build Cost");
-			Description(imgui,
-				"Lets you place buildings without having the resources for them.");
+			Description(imgui, "Lets you place buildings without having the resources for them.");
 			const bool noBuildCostDeferred = Defer::DeferredTo("no-build-cost");
-			if (noBuildCostDeferred)
-				ControlledByOtherMod(imgui);
+			if (noBuildCostDeferred) ControlledByOtherMod(imgui);
 			HeldBack(imgui, Features::BuildFree);
 			ServerNote(imgui, Features::BuildFree, ServerLink::Rows::FreeCost, costAnswers);
 			imgui->TableSetColumnIndex(1);
@@ -1186,11 +1147,9 @@ namespace BetterCheats::Panels::Building
 			imgui->TableNextRow(0, 0.0f);
 			imgui->TableSetColumnIndex(0);
 			imgui->Text("No Stability Check");
-			Description(imgui,
-				"Lets you place buildings that the stability check would otherwise refuse.");
+			Description(imgui, "Lets you place buildings that the stability check would otherwise refuse.");
 			const bool noStabilityDeferred = Defer::DeferredTo("no-stability-check");
-			if (noStabilityDeferred)
-				ControlledByOtherMod(imgui);
+			if (noStabilityDeferred) ControlledByOtherMod(imgui);
 			HeldBack(imgui, Features::BuildFree);
 			ServerNote(imgui, Features::BuildFree, ServerLink::Rows::FreeStability, !costAnswers);
 			imgui->TableSetColumnIndex(1);
@@ -1199,7 +1158,8 @@ namespace BetterCheats::Panels::Building
 			{
 				if (ServerLink::ServerOwns(ServerLink::Rows::FreeStability))
 				{
-					if (ServerCheckbox(imgui, ServerLink::Op::BuildFree, "free", "stability", "##no_stability_check", g_serverFreeStability.load()))
+					if (ServerCheckbox(imgui, ServerLink::Op::BuildFree, "free", "stability", "##no_stability_check",
+					                   g_serverFreeStability.load()))
 						costAnswers = false;
 				}
 				else if (imgui->Checkbox("##no_stability_check", &g_noStabilityCheck))
@@ -1211,15 +1171,15 @@ namespace BetterCheats::Panels::Building
 			imgui->TableSetColumnIndex(0);
 			imgui->Text("Deconstruct Windows During Waves");
 			Description(imgui,
-				"Lets habitat windows be deconstructed while a wave has heated them. Other heated buildings stay protected.");
+			            "Lets habitat windows be deconstructed while a wave has heated them. Other heated buildings stay protected.");
 			const bool deconstructDeferred = Defer::DeferredTo("deconstruct-windows");
-			if (deconstructDeferred)
-				ControlledByOtherMod(imgui);
+			if (deconstructDeferred) ControlledByOtherMod(imgui);
 			HeldBack(imgui, Features::DeconstructWindows);
 			imgui->TableSetColumnIndex(1);
 			bool deconstructWindows = g_deconstructWindowsDuringWaves.load();
 			imgui->BeginDisabled(deconstructDeferred);
-			if (NamedRowOn(imgui, Features::DeconstructWindows, "##deconstruct_windows_waves", g_noDeconstructIds.load()) && imgui->Checkbox("##deconstruct_windows_waves", &deconstructWindows))
+			if (NamedRowOn(imgui, Features::DeconstructWindows, "##deconstruct_windows_waves", g_noDeconstructIds.load()) &&
+			    imgui->Checkbox("##deconstruct_windows_waves", &deconstructWindows))
 			{
 				g_deconstructWindowsDuringWaves = deconstructWindows;
 				SessionConfig::Set("playerBuilding.deconstructWindowsDuringWaves", deconstructWindows);
@@ -1229,12 +1189,10 @@ namespace BetterCheats::Panels::Building
 			imgui->TableNextRow(0, 0.0f);
 			imgui->TableSetColumnIndex(0);
 			imgui->Text("Build Windows Anywhere");
-			Description(imgui,
-				"Lets a window go into a habitat or Hub wall slot even when a machine or anything else is in it, "
-				"except players and drones in its collision box. "
-				"Applies to your own placements, also as a client. Other pieces keep the normal rules.");
-			if (anywhereDeferred)
-				ControlledByOtherMod(imgui);
+			Description(imgui, "Lets a window go into a habitat or Hub wall slot even when a machine or anything else is in it, "
+			                   "except players and drones in its collision box. "
+			                   "Applies to your own placements, also as a client. Other pieces keep the normal rules.");
+			if (anywhereDeferred) ControlledByOtherMod(imgui);
 			HeldBack(imgui, Features::BuildAnywhere);
 			ServerNote(imgui, Features::BuildAnywhere, ServerLink::Rows::Windows, windowsAnswers);
 			imgui->TableSetColumnIndex(1);
@@ -1244,7 +1202,8 @@ namespace BetterCheats::Panels::Building
 			{
 				if (ServerLink::ServerOwns(ServerLink::Rows::Windows))
 				{
-					if (ServerCheckbox(imgui, ServerLink::Op::BuildAnywhere, "anywhere", "windows", "##build_windows_anywhere", g_serverWindows.load()))
+					if (ServerCheckbox(imgui, ServerLink::Op::BuildAnywhere, "anywhere", "windows", "##build_windows_anywhere",
+					                   g_serverWindows.load()))
 						windowsAnswers = true;
 				}
 				else if (imgui->Checkbox("##build_windows_anywhere", &buildWindowsAnywhere))
@@ -1258,12 +1217,12 @@ namespace BetterCheats::Panels::Building
 			imgui->TableNextRow(0, 0.0f);
 			imgui->TableSetColumnIndex(0);
 			imgui->Text("Build Benches Anywhere");
-			Description(imgui,
+			Description(
+				imgui,
 				"Lets a habitat machine (Item Printer, Food Processor, Suit Workshop and the rest) go into a habitat or Hub "
 				"wall slot even when a window, another piece or anything else is in it, except players and drones in its collision box. "
 				"Applies to your own placements, also as a client. Other pieces keep the normal rules.");
-			if (anywhereDeferred)
-				ControlledByOtherMod(imgui);
+			if (anywhereDeferred) ControlledByOtherMod(imgui);
 			HeldBack(imgui, Features::BuildAnywhere);
 			ServerNote(imgui, Features::BuildAnywhere, ServerLink::Rows::Benches, !windowsAnswers);
 			imgui->TableSetColumnIndex(1);
@@ -1273,7 +1232,8 @@ namespace BetterCheats::Panels::Building
 			{
 				if (ServerLink::ServerOwns(ServerLink::Rows::Benches))
 				{
-					if (ServerCheckbox(imgui, ServerLink::Op::BuildAnywhere, "anywhere", "benches", "##build_benches_anywhere", g_serverBenches.load()))
+					if (ServerCheckbox(imgui, ServerLink::Op::BuildAnywhere, "anywhere", "benches", "##build_benches_anywhere",
+					                   g_serverBenches.load()))
 						windowsAnswers = false;
 				}
 				else if (imgui->Checkbox("##build_benches_anywhere", &buildBenchesAnywhere))
@@ -1295,17 +1255,15 @@ namespace BetterCheats::Panels::Building
 
 		if (imgui->BeginTable("##building_research_table", 2, kTableFlags))
 		{
-			imgui->TableSetupColumn("Option",  0, 0.85f);
+			imgui->TableSetupColumn("Option", 0, 0.85f);
 			imgui->TableSetupColumn("Enabled", 0, 0.15f);
 
 			imgui->TableNextRow(0, 0.0f);
 			imgui->TableSetColumnIndex(0);
 			imgui->Text("Unlock All Buildings");
-			Description(imgui,
-				"Makes every building available in the build menu, without the research or reputation it needs.");
+			Description(imgui, "Makes every building available in the build menu, without the research or reputation it needs.");
 			const bool unlockBuildingsDeferred = Defer::DeferredTo("unlock-all-buildings");
-			if (unlockBuildingsDeferred)
-				ControlledByOtherMod(imgui);
+			if (unlockBuildingsDeferred) ControlledByOtherMod(imgui);
 			HeldBack(imgui, Features::BuildUnlock);
 			ServerNote(imgui, Features::BuildUnlock, ServerLink::Rows::UnlockAll);
 			imgui->TableSetColumnIndex(1);
@@ -1332,11 +1290,9 @@ namespace BetterCheats::Panels::Building
 			imgui->TableNextRow(0, 0.0f);
 			imgui->TableSetColumnIndex(0);
 			imgui->Text("Unlock All Recipes");
-			Description(imgui,
-				"Makes every crafting recipe available, researched or not.");
+			Description(imgui, "Makes every crafting recipe available, researched or not.");
 			const bool unlockRecipesDeferred = Defer::DeferredTo("unlock-all-recipes");
-			if (unlockRecipesDeferred)
-				ControlledByOtherMod(imgui);
+			if (unlockRecipesDeferred) ControlledByOtherMod(imgui);
 			HeldBack(imgui, Features::BuildUnlock);
 			imgui->TableSetColumnIndex(1);
 			imgui->BeginDisabled(unlockRecipesDeferred);

@@ -33,13 +33,13 @@ namespace BetterCheats::Panels::Items
 
 		struct ItemEntry
 		{
-			SDK::FAssetData       assetData;        // re-resolve the CDO fresh at give-time — a cached CDO can be garbage-collected
-			                                         // if its Blueprint class/package gets unloaded before "Give Item" is clicked.
-			std::string           name;
-			std::string           uniqueName;     // Fields::ItemKeyOf(item): the unique name, or the asset name where there is none
-			std::string           assetPath;      // "<package>.<asset>", what a server is asked for
-			int                   maxStack        = 1;
-			PluginImageId         imageId         = 0;      // from the image table; 0 where the loader has none
+			SDK::FAssetData assetData; // re-resolve the CDO fresh at give-time — a cached CDO can be garbage-collected
+									   // if its Blueprint class/package gets unloaded before "Give Item" is clicked.
+			std::string   name;
+			std::string   uniqueName; // Fields::ItemKeyOf(item): the unique name, or the asset name where there is none
+			std::string   assetPath;  // "<package>.<asset>", what a server is asked for
+			int           maxStack = 1;
+			PluginImageId imageId  = 0; // from the image table; 0 where the loader has none
 		};
 
 		// -------------------------------------------------------------------------
@@ -62,8 +62,8 @@ namespace BetterCheats::Panels::Items
 		int                    g_selectedIndex = -1;
 		int                    g_stacks        = 1;
 
-		char                   g_searchBuf[128] = {};
-		std::vector<int>       g_filteredIndices;
+		char             g_searchBuf[128] = {};
+		std::vector<int> g_filteredIndices;
 
 		// Lower-cases ASCII letters; item names are plain English so this is sufficient
 		// for case-insensitive substring matching without pulling in locale machinery.
@@ -71,8 +71,7 @@ namespace BetterCheats::Panels::Items
 		{
 			std::string out = s;
 			for (char& c : out)
-				if (c >= 'A' && c <= 'Z')
-					c = static_cast<char>(c - 'A' + 'a');
+				if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
 			return out;
 		}
 
@@ -83,8 +82,7 @@ namespace BetterCheats::Panels::Items
 			const std::string needle = ToLowerAscii(g_searchBuf);
 			for (int i = 0; i < static_cast<int>(g_items.size()); ++i)
 			{
-				if (needle.empty() || ToLowerAscii(g_items[i].name).find(needle) != std::string::npos)
-					g_filteredIndices.push_back(i);
+				if (needle.empty() || ToLowerAscii(g_items[i].name).find(needle) != std::string::npos) g_filteredIndices.push_back(i);
 			}
 		}
 
@@ -99,8 +97,14 @@ namespace BetterCheats::Panels::Items
 		SDK::ACrPlayerControllerBase* GetLocalController()
 		{
 			SDK::UWorld* world = nullptr;
-			try { world = PluginSdkRuntime::GetWorld(); }
-			catch (...) { return nullptr; }
+			try
+			{
+				world = PluginSdkRuntime::GetWorld();
+			}
+			catch (...)
+			{
+				return nullptr;
+			}
 			if (!world) return nullptr;
 
 			SDK::APlayerController* pc = SDK::UGameplayStatics::GetPlayerController(world, 0);
@@ -121,16 +125,15 @@ namespace BetterCheats::Panels::Items
 		// the add was rejected (no space / not authority), a populated one lists what
 		// was actually added.
 		// `result` is a TArray<FAuAddedItem>, stepped by the live size (PluginMap::ElementAt).
-		using AddNewItemFn = void*(__fastcall*)(
-			SDK::UAuItemsComponent* self, void* result, const SDK::UAuItemDataBase* newItem, uint32_t amount);
+		using AddNewItemFn = void*(__fastcall*)(SDK::UAuItemsComponent * self, void* result, const SDK::UAuItemDataBase* newItem,
+		                                        uint32_t amount);
 
-		AddNewItemFn g_addNewItem            = nullptr;
+		AddNewItemFn g_addNewItem             = nullptr;
 		bool         g_addNewItemResolveTried = false;
 
 		AddNewItemFn ResolveAddNewItem()
 		{
-			if (g_addNewItemResolveTried)
-				return g_addNewItem;
+			if (g_addNewItemResolveTried) return g_addNewItem;
 
 			g_addNewItemResolveTried = true;
 
@@ -168,18 +171,17 @@ namespace BetterCheats::Panels::Items
 		{
 			std::vector<ItemEntry> items;
 
-			IPluginSelf* self = GetSelf();
+			IPluginSelf*   self   = GetSelf();
 			IPluginSplash* splash = (self && self->hooks) ? self->hooks->Splash : nullptr;
 
 			// The list stays unloaded, so the next draw asks again.
 			// A server that gives items still needs this list, which only reads.
-			const bool serverGives = Features::StateOf(Features::Items) == Features::Why::ServerOnly
-				&& BetterCheats::ServerLink::Blocker(BetterCheats::ServerLink::Op::Give).empty();
+			const bool serverGives = Features::StateOf(Features::Items) == Features::Why::ServerOnly &&
+			                         BetterCheats::ServerLink::Blocker(BetterCheats::ServerLink::Op::Give).empty();
 			if (BetterCheats::GameContext::IsBetweenWorlds() || (!Features::Usable(Features::Items) && !serverGives))
 			{
 				g_refreshInFlight.store(false, std::memory_order_release);
-				if (splash)
-					splash->ReleaseSplashHold();
+				if (splash) splash->ReleaseSplashHold();
 				return;
 			}
 
@@ -201,8 +203,8 @@ namespace BetterCheats::Panels::Items
 				else
 				{
 					SDK::TArray<SDK::FAssetData> assetData;
-					if (!BetterCheats::ItemRegistry::GetAssetsByClass(registry,
-						BetterCheats::ItemRegistry::ItemBlueprintClassPath(), assetData))
+					if (!BetterCheats::ItemRegistry::GetAssetsByClass(registry, BetterCheats::ItemRegistry::ItemBlueprintClassPath(),
+					                                                  assetData))
 					{
 						LOG_WARN("Item Spawner: IAssetRegistry::GetAssetsByClass failed.");
 					}
@@ -210,8 +212,8 @@ namespace BetterCheats::Panels::Items
 					const int rawCount = assetData.Num();
 					LOG_INFO("Item Spawner: asset registry reports %d AuItemBlueprint asset(s).", rawCount);
 
-					int unresolvedCount = 0;
-					int noIconCount     = 0;
+					int                            unresolvedCount = 0;
+					int                            noIconCount     = 0;
 					[[maybe_unused]] constexpr int kMaxVerboseLogs = 25;
 					for (int i = 0; i < rawCount; ++i)
 					{
@@ -221,9 +223,9 @@ namespace BetterCheats::Panels::Items
 						const bool verbose = false;
 #endif
 						if (verbose)
-							LOG_DEBUG("Item Spawner: [%d/%d] resolving '%s' (PackageName '%s', PackagePath '%s', AssetClass '%s')", i + 1, rawCount,
-								assetData[i].AssetName.ToString().c_str(), assetData[i].PackageName.GetRawString().c_str(),
-								assetData[i].PackagePath.GetRawString().c_str(), assetData[i].AssetClass.GetRawString().c_str());
+							LOG_DEBUG("Item Spawner: [%d/%d] resolving '%s' (PackageName '%s', PackagePath '%s', AssetClass '%s')", i + 1,
+							          rawCount, assetData[i].AssetName.ToString().c_str(), assetData[i].PackageName.GetRawString().c_str(),
+							          assetData[i].PackagePath.GetRawString().c_str(), assetData[i].AssetClass.GetRawString().c_str());
 
 						SDK::UAuItemDataBase* item = BetterCheats::ItemRegistry::ResolveItemFromBlueprintAsset(assetData[i], verbose);
 						if (!item)
@@ -233,33 +235,38 @@ namespace BetterCheats::Panels::Items
 						}
 
 						ItemEntry entry;
-						entry.assetData  = assetData[i];
+						entry.assetData             = assetData[i];
 						const std::string assetName = assetData[i].AssetName.ToString();
-						entry.assetPath  = assetData[i].PackageName.GetRawString() + "." + assetName;
-						if (entry.assetPath.size() > BetterCheats::ServerProtocol::kMaxAssetPath)
-							entry.assetPath = assetName;
-						SDK::UTexture2D* icon = GetItemIconResource(item);
-						bool iconIsTexture2D = false;
-						if (icon) { try { iconIsTexture2D = icon->IsA(SDK::UTexture2D::StaticClass()); } catch (...) {} }
+						entry.assetPath             = assetData[i].PackageName.GetRawString() + "." + assetName;
+						if (entry.assetPath.size() > BetterCheats::ServerProtocol::kMaxAssetPath) entry.assetPath = assetName;
+						SDK::UTexture2D* icon            = GetItemIconResource(item);
+						bool             iconIsTexture2D = false;
+						if (icon)
+						{
+							try
+							{
+								iconIsTexture2D = icon->IsA(SDK::UTexture2D::StaticClass());
+							}
+							catch (...)
+							{
+							}
+						}
 						const int stackSize = BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuItemDataBase_MaxStack, item);
-						entry.maxStack   = stackSize > 0 ? stackSize : 1;
-						entry.uniqueName = BetterCheats::Fields::ItemKeyOf(item);
-						entry.name       = BetterCheats::Fields::DisplayNameOf(item);
+						entry.maxStack      = stackSize > 0 ? stackSize : 1;
+						entry.uniqueName    = BetterCheats::Fields::ItemKeyOf(item);
+						entry.name          = BetterCheats::Fields::DisplayNameOf(item);
 						if (entry.name.empty() || entry.name == "<MISSING STRING TABLE ENTRY>")
 							entry.name = BetterCheats::Fields::UniqueNameOf(item);
 
 						// Skip placeholder/stub items that have no real presence in the game.
-						if (entry.name == "None")
-							continue;
+						if (entry.name == "None") continue;
 						// Skip raw "...Blueprint" entries — these are the Blueprint assets
 						// themselves, not usable items.
-						if (entry.name.size() >= 9 && entry.name.compare(entry.name.size() - 9, 9, "Blueprint") == 0)
-							continue;
+						if (entry.name.size() >= 9 && entry.name.compare(entry.name.size() - 9, 9, "Blueprint") == 0) continue;
 						if (icon)
 						{
 							const std::string iconName = ToLowerAscii(icon->GetName());
-							if (iconName.find("whitesquaretexture") != std::string::npos)
-								continue;
+							if (iconName.find("whitesquaretexture") != std::string::npos) continue;
 						}
 
 						if (!icon || !iconIsTexture2D)
@@ -273,11 +280,9 @@ namespace BetterCheats::Panels::Items
 
 					if (unresolvedCount > 0)
 						LOG_INFO("Item Spawner: %d Blueprint asset(s) could not be resolved to an item.", unresolvedCount);
-					if (noIconCount > 0)
-						LOG_INFO("Item Spawner: %d item(s) have no icon resource.", noIconCount);
+					if (noIconCount > 0) LOG_INFO("Item Spawner: %d item(s) have no icon resource.", noIconCount);
 
-					std::sort(items.begin(), items.end(),
-						[](const ItemEntry& a, const ItemEntry& b) { return a.name < b.name; });
+					std::sort(items.begin(), items.end(), [](const ItemEntry& a, const ItemEntry& b) { return a.name < b.name; });
 
 					LOG_INFO("Item Spawner: loaded %d item(s) from the asset registry.", static_cast<int>(items.size()));
 				}
@@ -307,8 +312,7 @@ namespace BetterCheats::Panels::Items
 		void RequestRefreshItemList()
 		{
 			bool expected = false;
-			if (!g_refreshInFlight.compare_exchange_strong(expected, true))
-				return;
+			if (!g_refreshInFlight.compare_exchange_strong(expected, true)) return;
 
 			IPluginHooks* hooks = GetHooks();
 			if (!hooks)
@@ -327,8 +331,7 @@ namespace BetterCheats::Panels::Items
 		{
 			IPluginHooks* hooks = GetHooks();
 			IPluginSelf*  self  = GetSelf();
-			if (!hooks || !hooks->Images || !self)
-				return;
+			if (!hooks || !hooks->Images || !self) return;
 
 			for (ItemEntry& entry : g_items)
 				entry.imageId = hooks->Images->Item(self, entry.uniqueName.c_str());
@@ -341,15 +344,14 @@ namespace BetterCheats::Panels::Items
 			std::vector<ItemEntry> incoming;
 			{
 				std::lock_guard<std::mutex> lock(g_pendingMutex);
-				if (!g_pendingItemsReady)
-					return;
+				if (!g_pendingItemsReady) return;
 
 				incoming = std::move(g_pendingItems);
 				g_pendingItems.clear();
 				g_pendingItemsReady = false;
 			}
 
-			g_items         = std::move(incoming);
+			g_items = std::move(incoming);
 			AssignImageIds();
 			g_itemsLoaded   = true;
 			g_selectedIndex = -1;
@@ -377,8 +379,8 @@ namespace BetterCheats::Panels::Items
 			std::unique_ptr<GiveItemContext> ctx(static_cast<GiveItemContext*>(context));
 
 			// The click came from the render thread, a frame or more ago.
-			if (!Features::Usable(Features::Items) || !BetterCheats::GameContext::AreCheatsAllowed()
-				|| BetterCheats::GameContext::IsBetweenWorlds())
+			if (!Features::Usable(Features::Items) || !BetterCheats::GameContext::AreCheatsAllowed() ||
+			    BetterCheats::GameContext::IsBetweenWorlds())
 				return;
 
 			try
@@ -393,7 +395,9 @@ namespace BetterCheats::Panels::Items
 
 				// Class-checked: the pawn is not always the player character (level transition, join).
 				SDK::ACrCharacterPlayerBase* character = BetterCheats::GetLocalCharacter();
-				SDK::UCrInventoryComponent* inventory = character ? BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_InventoryComponent, character) : nullptr;
+				SDK::UCrInventoryComponent*  inventory =
+					character ? BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_InventoryComponent, character)
+					          : nullptr;
 				if (!inventory)
 				{
 					LOG_WARN("Item Spawner: no local inventory component found — cannot give item.");
@@ -421,27 +425,26 @@ namespace BetterCheats::Panels::Items
 				LOG_DEBUG("Item Spawner: addNewItem=%p", reinterpret_cast<void*>(addNewItem));
 
 				SDK::TArray<SDK::FAuAddedItem> added{};
-				LOG_DEBUG("Item Spawner: calling AddNewItem(self=%p, result=%p, item=%p, amount=%u)...",
-					inventory, &added, itemData, static_cast<uint32_t>(ctx->amount));
+				LOG_DEBUG("Item Spawner: calling AddNewItem(self=%p, result=%p, item=%p, amount=%u)...", inventory, &added, itemData,
+				          static_cast<uint32_t>(ctx->amount));
 				addNewItem(inventory, &added, itemData, static_cast<uint32_t>(ctx->amount));
 				LOG_DEBUG("Item Spawner: AddNewItem returned, added.Num()=%d", added.Num());
 
 				if (added.Num() == 0)
 				{
 					LOG_INFO("Item Spawner: failed to give %d x \"%s\" [%s] — AddNewItem returned no items "
-						"(not enough inventory space, or not authoritative).",
-						ctx->amount, ctx->displayName.c_str(), ctx->uniqueName.c_str());
+					         "(not enough inventory space, or not authoritative).",
+					         ctx->amount, ctx->displayName.c_str(), ctx->uniqueName.c_str());
 					return;
 				}
 
 				int32_t totalAdded = 0;
 				for (int32_t i = 0; i < added.Num(); ++i)
 					totalAdded += BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuAddedItem_Amount,
-						PluginMap::ElementAt(added, i, BetterCheats::Fields::AuAddedItem_Size));
+					                                            PluginMap::ElementAt(added, i, BetterCheats::Fields::AuAddedItem_Size));
 
-				LOG_INFO("Item Spawner: gave %d x \"%s\" [%s] (%d stack(s) of %d, %d entr%s added).",
-					totalAdded, ctx->displayName.c_str(), ctx->uniqueName.c_str(), ctx->stacks, ctx->maxStack,
-					added.Num(), added.Num() == 1 ? "y" : "ies");
+				LOG_INFO("Item Spawner: gave %d x \"%s\" [%s] (%d stack(s) of %d, %d entr%s added).", totalAdded, ctx->displayName.c_str(),
+				         ctx->uniqueName.c_str(), ctx->stacks, ctx->maxStack, added.Num(), added.Num() == 1 ? "y" : "ies");
 			}
 			catch (...)
 			{
@@ -449,13 +452,14 @@ namespace BetterCheats::Panels::Items
 			}
 		}
 
-		void RequestGiveItem(const std::string& uniqueName, int32_t amount, int stacks, int maxStack, const std::string& displayName, const SDK::FAssetData& assetData)
+		void RequestGiveItem(const std::string& uniqueName, int32_t amount, int stacks, int maxStack, const std::string& displayName,
+		                     const SDK::FAssetData& assetData)
 		{
 			IPluginHooks* hooks = GetHooks();
-			if (!hooks)
-				return;
+			if (!hooks) return;
 
-			hooks->Engine->PostToGameThread(&GiveItemOnGameThread, new GiveItemContext{ uniqueName, amount, stacks, maxStack, displayName, assetData });
+			hooks->Engine->PostToGameThread(&GiveItemOnGameThread,
+			                                new GiveItemContext{ uniqueName, amount, stacks, maxStack, displayName, assetData });
 		}
 	}
 
@@ -463,14 +467,12 @@ namespace BetterCheats::Panels::Items
 	{
 		ResolveAddNewItem();
 
-		IPluginSelf* self = GetSelf();
+		IPluginSelf*  self  = GetSelf();
 		IPluginHooks* hooks = GetHooks();
-		if (hooks && hooks->Images && self)
-			hooks->Images->UseSets(self, PLUGIN_IMAGE_SET_ITEMS);
+		if (hooks && hooks->Images && self) hooks->Images->UseSets(self, PLUGIN_IMAGE_SET_ITEMS);
 
 		IPluginSplash* splash = (self && self->hooks) ? self->hooks->Splash : nullptr;
-		if (splash && splash->IsVisible())
-			splash->AcquireSplashHold();
+		if (splash && splash->IsVisible()) splash->AcquireSplashHold();
 
 #ifndef _DEBUG
 		RequestRefreshItemList();
@@ -502,17 +504,16 @@ namespace BetterCheats::Panels::Items
 		if (!server && !ResolveAddNewItem())
 		{
 			imgui->TextWrapped("Item Spawner is unavailable — UAuItemsComponent::AddNewItem could not be "
-				"located in this game build.");
+			                   "located in this game build.");
 			return;
 		}
 
 		AdoptPendingItemsIfReady();
 
-		if (!g_itemsLoaded)
-			RequestRefreshItemList();
+		if (!g_itemsLoaded) RequestRefreshItemList();
 
 		imgui->TextWrapped("Pick an item and a number of stacks, then give it to your "
-			"local player. The total amount given is stacks \xC3\x97 the item's stack size.");
+		                   "local player. The total amount given is stacks \xC3\x97 the item's stack size.");
 		imgui->Spacing();
 
 		if (g_items.empty())
@@ -521,8 +522,8 @@ namespace BetterCheats::Panels::Items
 			return;
 		}
 
-		const bool hasSelection = g_selectedIndex >= 0 && g_selectedIndex < static_cast<int>(g_items.size());
-		const ItemEntry* selected = hasSelection ? &g_items[g_selectedIndex] : nullptr;
+		const bool       hasSelection = g_selectedIndex >= 0 && g_selectedIndex < static_cast<int>(g_items.size());
+		const ItemEntry* selected     = hasSelection ? &g_items[g_selectedIndex] : nullptr;
 
 		const int maxStack    = selected ? selected->maxStack : 1;
 		const int totalAmount = (g_stacks > 0 ? g_stacks : 1) * maxStack;
@@ -531,15 +532,14 @@ namespace BetterCheats::Panels::Items
 		char searchHint[64];
 		snprintf(searchHint, sizeof(searchHint), "Search %d items...", static_cast<int>(g_items.size()));
 		imgui->SetNextItemWidth(-1.0f);
-		if (imgui->InputTextWithHint("##item_search", searchHint, g_searchBuf, sizeof(g_searchBuf)))
-			RefreshFilteredItems();
+		if (imgui->InputTextWithHint("##item_search", searchHint, g_searchBuf, sizeof(g_searchBuf))) RefreshFilteredItems();
 
 		imgui->Spacing();
 
 		// --- Bottom controls height estimate (stacks row + give button + spacing) ---
 		// Reserve enough room so the list fills everything above the controls.
-		const float lineH    = imgui->GetFrameHeightWithSpacing();
-		const float bottomH  = lineH * 3.0f + imgui->GetTextLineHeight() + 8.0f;
+		const float lineH   = imgui->GetFrameHeightWithSpacing();
+		const float bottomH = lineH * 3.0f + imgui->GetTextLineHeight() + 8.0f;
 
 		float availX, availY;
 		imgui->GetContentRegionAvail(&availX, &availY);
@@ -555,17 +555,16 @@ namespace BetterCheats::Panels::Items
 
 			for (int pos = 0; pos < static_cast<int>(g_filteredIndices.size()); ++pos)
 			{
-				const int filteredIndex = g_filteredIndices[pos];
-				const ItemEntry& entry = g_items[filteredIndex];
+				const int        filteredIndex = g_filteredIndices[pos];
+				const ItemEntry& entry         = g_items[filteredIndex];
 
-				const bool isSelected  = filteredIndex == g_selectedIndex;
+				const bool isSelected = filteredIndex == g_selectedIndex;
 
 				imgui->PushIDInt(filteredIndex);
 
 				// Highlight selected row — ImGuiCol_Header (21) is the correct target for
 				// selectables; ImGuiCol_ChildBg only tints child windows, not their contents.
-				if (isSelected)
-					imgui->PushStyleColor(21 /*ImGuiCol_Header*/, 0.26f, 0.59f, 0.98f, 0.35f);
+				if (isSelected) imgui->PushStyleColor(21 /*ImGuiCol_Header*/, 0.26f, 0.59f, 0.98f, 0.35f);
 
 				// Record Y before the selectable so we can restore it for custom content.
 				const float rowTopY = imgui->GetCursorPosY();
@@ -573,8 +572,7 @@ namespace BetterCheats::Panels::Items
 				// ImGuiSelectableFlags_AllowOverlap (1<<4 in this ImGui build) lets the selectable
 				// register clicks even though the icon, text, and button widgets are drawn on top of it.
 				// Width must be 0.0f (not -1) so ImGui expands it to full available width.
-				if (imgui->SelectableFull("##row", isSelected, 1 << 4, 0.0f, rowH))
-					g_selectedIndex = filteredIndex;
+				if (imgui->SelectableFull("##row", isSelected, 1 << 4, 0.0f, rowH)) g_selectedIndex = filteredIndex;
 
 				// Restore cursor to top of row + small top padding so text sits inside the row.
 				const float textLineH = imgui->GetTextLineHeight();
@@ -598,8 +596,7 @@ namespace BetterCheats::Panels::Items
 				}
 				imgui->EndGroup();
 
-				if (isSelected)
-					imgui->PopStyleColor(1);
+				if (isSelected) imgui->PopStyleColor(1);
 
 				// Restore cursor to the row's true bottom so layout isn't corrupted by the
 				// manually-positioned overlapping widgets (which leave the cursor above rowTopY+rowH).
@@ -620,8 +617,7 @@ namespace BetterCheats::Panels::Items
 		// Stacks input + give button on same line
 		imgui->SetNextItemWidth(80.0f);
 		imgui->InputInt("Stacks##stacks_input", &g_stacks, 1, 10);
-		if (g_stacks < 1)
-			g_stacks = 1;
+		if (g_stacks < 1) g_stacks = 1;
 
 		imgui->SameLine(0.0f, 8.0f);
 
@@ -637,22 +633,22 @@ namespace BetterCheats::Panels::Items
 		{
 			// A server takes at most 9999 items in one request.
 			constexpr int64_t kServerMost = 9999;
-			const int64_t serverCount = std::clamp<int64_t>(static_cast<int64_t>(g_stacks) * maxStack, 1, kServerMost);
-			const bool capped = server && static_cast<int64_t>(g_stacks) * maxStack > kServerMost;
+			const int64_t     serverCount = std::clamp<int64_t>(static_cast<int64_t>(g_stacks) * maxStack, 1, kServerMost);
+			const bool        capped      = server && static_cast<int64_t>(g_stacks) * maxStack > kServerMost;
 			if (imgui->Button("Give Item"))
 			{
 				if (server)
 				{
 					BetterCheats::ServerLink::Queue(BetterCheats::ServerLink::Op::Give,
-						{ { "item", selected->assetPath }, { "count", std::to_string(serverCount) } });
+					                                { { "item", selected->assetPath }, { "count", std::to_string(serverCount) } });
 				}
 				else
 					RequestGiveItem(selected->uniqueName, totalAmount, g_stacks, maxStack, selected->name, selected->assetData);
 			}
 			imgui->SameLine(0.0f, 6.0f);
 			char totalLabel[64];
-			snprintf(totalLabel, sizeof(totalLabel), "x%d  (stack %d%s)",
-				capped ? static_cast<int>(serverCount) : totalAmount, maxStack, capped ? ", most per click" : "");
+			snprintf(totalLabel, sizeof(totalLabel), "x%d  (stack %d%s)", capped ? static_cast<int>(serverCount) : totalAmount, maxStack,
+			         capped ? ", most per click" : "");
 			imgui->TextDisabled(totalLabel);
 		}
 

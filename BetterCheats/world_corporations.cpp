@@ -19,12 +19,12 @@ namespace BetterCheats::Panels::Corporations
 		// -------------------------------------------------------------------------
 		struct CorporationsSnapshot
 		{
-			bool ownerFound  = false;
-			int  dataPoints  = 0;
+			bool ownerFound = false;
+			int  dataPoints = 0;
 		};
 
-		std::mutex            g_snapshotMutex;
-		CorporationsSnapshot  g_snapshot;
+		std::mutex           g_snapshotMutex;
+		CorporationsSnapshot g_snapshot;
 
 		SDK::ACrCorporationsOwner* GetCorporationsOwner()
 		{
@@ -39,7 +39,8 @@ namespace BetterCheats::Panels::Corporations
 				SDK::UClass* gameStateClass = SDK::ACrGameStateBase::StaticClass();
 				if (!gameStateClass || !world->GameState->IsA(gameStateClass)) return nullptr;
 
-				return BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrGameStateBase_CorporationsOwner, static_cast<SDK::ACrGameStateBase*>(world->GameState));
+				return BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrGameStateBase_CorporationsOwner,
+				                                     static_cast<SDK::ACrGameStateBase*>(world->GameState));
 			}
 			catch (...)
 			{
@@ -69,13 +70,13 @@ namespace BetterCheats::Panels::Corporations
 
 		void ApplyPendingEdit()
 		{
-			if (!g_pending.exchange(false))
-				return;
+			if (!g_pending.exchange(false)) return;
 
 			try
 			{
 				if (SDK::ACrCorporationsOwner* owner = GetCorporationsOwner())
-					BetterCheats::Fields::Store(BetterCheats::Fields::CrCorporationsOwner_DataPoints, owner, static_cast<int32_t>(g_pendingValue.load()));
+					BetterCheats::Fields::Store(BetterCheats::Fields::CrCorporationsOwner_DataPoints, owner,
+					                            static_cast<int32_t>(g_pendingValue.load()));
 			}
 			catch (...)
 			{
@@ -93,13 +94,13 @@ namespace BetterCheats::Panels::Corporations
 		void SetupCorporationsTableColumns(IModLoaderImGui* imgui)
 		{
 			imgui->TableSetupColumn("Property", kColumnFixed, 130.0f);
-			imgui->TableSetupColumn("Value",    0,            0.0f);
-			imgui->TableSetupColumn("Action",   kColumnFixed, 80.0f);
+			imgui->TableSetupColumn("Value", 0, 0.0f);
+			imgui->TableSetupColumn("Action", kColumnFixed, 80.0f);
 		}
 	}
 
 	void Initialize() {}
-	void Shutdown()   {}
+	void Shutdown() {}
 
 	void Tick(float /*deltaSeconds*/)
 	{
@@ -113,8 +114,8 @@ namespace BetterCheats::Panels::Corporations
 		{
 			imgui->Spacing();
 			imgui->TextColored(1.0f, 0.3f, 0.3f, 1.0f,
-				"Note: Setting Data Points here will persist in the player save file, "
-				"even if BetterCheats is later removed.");
+			                   "Note: Setting Data Points here will persist in the player save file, "
+			                   "even if BetterCheats is later removed.");
 		}
 
 		// The controls with no values: nothing here comes from the game.
@@ -126,7 +127,8 @@ namespace BetterCheats::Panels::Corporations
 				SetupCorporationsTableColumns(imgui);
 
 				imgui->TableNextRow(0, 0.0f);
-				imgui->TableSetColumnIndex(0); imgui->Text("Data Points");
+				imgui->TableSetColumnIndex(0);
+				imgui->Text("Data Points");
 				imgui->TableSetColumnIndex(1);
 				imgui->SetNextItemWidth(-1.0f);
 				int noValue = 0;
@@ -168,11 +170,11 @@ namespace BetterCheats::Panels::Corporations
 			return;
 		}
 
-		static int  editValue = 0;
-		static bool  editValueInit = false;
+		static int  editValue     = 0;
+		static bool editValueInit = false;
 		if (!editValueInit)
 		{
-			editValue = snap.dataPoints;
+			editValue     = snap.dataPoints;
 			editValueInit = true;
 		}
 
@@ -181,7 +183,8 @@ namespace BetterCheats::Panels::Corporations
 			SetupCorporationsTableColumns(imgui);
 
 			imgui->TableNextRow(0, 0.0f);
-			imgui->TableSetColumnIndex(0); imgui->Text("Data Points");
+			imgui->TableSetColumnIndex(0);
+			imgui->Text("Data Points");
 			imgui->TableSetColumnIndex(1);
 			imgui->SetNextItemWidth(-1.0f);
 			char fmt[32];
@@ -190,8 +193,7 @@ namespace BetterCheats::Panels::Corporations
 			// Typing a value beyond INT_MAX wraps negative inside InputInt's own
 			// text parsing before we ever see it — clamp back to 0 every frame so
 			// the field never holds (or applies) a negative DataPoints value.
-			if (editValue < 0)
-				editValue = 0;
+			if (editValue < 0) editValue = 0;
 			imgui->SetItemTooltip(fmt);
 			imgui->TableSetColumnIndex(2);
 			if (imgui->SmallButton("Apply"))

@@ -17,15 +17,22 @@ namespace BetterCheats::ServerLink
 
 	namespace
 	{
-		constexpr uint64_t    kRetryMs   = 1000;
+		constexpr uint64_t    kRetryMs    = 1000;
 		constexpr uint64_t    kCapAgainMs = 10000;
-		constexpr size_t      kOpCount   = static_cast<size_t>(Op::Count);
-		constexpr const char* kChecking  = "Asking the server what it can do...";
-		constexpr const char* kSending   = "Waiting for the server...";
-		constexpr const char* kDone      = "Done.";
-		constexpr size_t      kMaxKept   = 32;
+		constexpr size_t      kOpCount    = static_cast<size_t>(Op::Count);
+		constexpr const char* kChecking   = "Asking the server what it can do...";
+		constexpr const char* kSending    = "Waiting for the server...";
+		constexpr const char* kDone       = "Done.";
+		constexpr size_t      kMaxKept    = 32;
 
-		enum class Kind { Click, Cap, State, Watch, List };
+		enum class Kind
+		{
+			Click,
+			Cap,
+			State,
+			Watch,
+			List
+		};
 
 		struct What
 		{
@@ -33,7 +40,7 @@ namespace BetterCheats::ServerLink
 			Kind     kind  = Kind::Click;
 			uint64_t order = 0;
 			// A cheat.power click that puts every building back.
-			bool     resetsAllPower = false;
+			bool resetsAllPower = false;
 		};
 
 		struct Queued
@@ -42,50 +49,56 @@ namespace BetterCheats::ServerLink
 			Protocol::Fields fields;
 		};
 
-		enum class Cap { NotSent, Waiting, Got, Failed };
+		enum class Cap
+		{
+			NotSent,
+			Waiting,
+			Got,
+			Failed
+		};
 
-		std::mutex               g_mutex;
-		std::atomic<uint32_t>    g_connection{ 0 };
+		std::mutex            g_mutex;
+		std::atomic<uint32_t> g_connection{ 0 };
 		// Counts from the clock, so a RELOAD does not hand out the same ids again
 		// while a reply to one of them may still arrive.
-		Protocol::Waiting<What>  g_waiting{ static_cast<uint32_t>(GetTickCount64() % Protocol::kMaxId) };
-		std::vector<Queued>      g_queued;
+		Protocol::Waiting<What>      g_waiting{ static_cast<uint32_t>(GetTickCount64() % Protocol::kMaxId) };
+		std::vector<Queued>          g_queued;
 		std::array<Result, kOpCount> g_results;
 		// Never reset, so no stamp or send order is used twice.
-		uint64_t                 g_stamp          = 0;
-		uint64_t                 g_order          = 0;
+		uint64_t g_stamp = 0;
+		uint64_t g_order = 0;
 		// What is on for this player is asked after every cap answer and every
 		// change of a feature flag.
-		Protocol::StateRequest   g_state;
-		uint32_t                 g_flags          = 0;
-		bool                     g_flagsSeen      = false;
+		Protocol::StateRequest g_state;
+		uint32_t               g_flags     = 0;
+		bool                   g_flagsSeen = false;
 		// The server's last word on Unlock All Buildings. The server tells every
 		// player, whatever their own rules, so it is not part of a slot's result.
-		std::atomic<bool>        g_unlockHeld{ false };
-		uint64_t                 g_unlockOrder    = 0;
+		std::atomic<bool> g_unlockHeld{ false };
+		uint64_t          g_unlockOrder = 0;
 		// The edited power values, asked for while the power page is shown.
-		PowerList                g_power;
-		bool                     g_powerEdited    = false;
-		bool                     g_powerDue       = false;
-		bool                     g_powerWaiting   = false;
+		PowerList g_power;
+		bool      g_powerEdited  = false;
+		bool      g_powerDue     = false;
+		bool      g_powerWaiting = false;
 		// A list sent at or before this send order is out of date.
-		uint64_t                 g_powerFloor     = 0;
-		uint64_t                 g_powerSentMs    = 0;
-		std::atomic<bool>        g_powerShown{ false };
-		Cap                      g_cap = Cap::NotSent;
-		Protocol::Reply          g_capReply;
-		std::string              g_capFailure;
-		bool                     g_capRefused     = false;
-		uint64_t                 g_capRetryMs     = 0;
-		uint64_t                 g_notReadySince  = 0;
-		bool                     g_wasReady       = false;
-		bool                     g_neverReady     = false;
-		bool                     g_capStale       = false;
-		uint64_t                 g_capSentMs      = 0;
+		uint64_t          g_powerFloor  = 0;
+		uint64_t          g_powerSentMs = 0;
+		std::atomic<bool> g_powerShown{ false };
+		Cap               g_cap = Cap::NotSent;
+		Protocol::Reply   g_capReply;
+		std::string       g_capFailure;
+		bool              g_capRefused    = false;
+		uint64_t          g_capRetryMs    = 0;
+		uint64_t          g_notReadySince = 0;
+		bool              g_wasReady      = false;
+		bool              g_neverReady    = false;
+		bool              g_capStale      = false;
+		uint64_t          g_capSentMs     = 0;
 		// From the ready callback, which fires once per connection, so a world
 		// ending must not forget it.
-		std::string              g_serverTag;
-		bool                     g_serverTagSeen  = false;
+		std::string g_serverTag;
+		bool        g_serverTagSeen = false;
 
 		IPluginSelf*      g_self = nullptr;
 		std::atomic<bool> g_canSend{ false };
@@ -103,21 +116,21 @@ namespace BetterCheats::ServerLink
 
 		// In Op order.
 		const OpInfo kOps[] = {
-			{ "cheat.give",   &Features::Items, {} },
-			{ "cheat.wave",   &Features::Wave, Held::Wave },
-			{ "cheat.stack",  &Features::StackSize, Held::Stack },
-			{ "cheat.corp",   &Features::Corporations, Held::Corp },
-			{ "cheat.power",  &Features::Power, Held::Power },
-			{ "cheat.enemy",  &Features::Enemies, Held::Enemy },
+			{ "cheat.give", &Features::Items, {} },
+			{ "cheat.wave", &Features::Wave, Held::Wave },
+			{ "cheat.stack", &Features::StackSize, Held::Stack },
+			{ "cheat.corp", &Features::Corporations, Held::Corp },
+			{ "cheat.power", &Features::Power, Held::Power },
+			{ "cheat.enemy", &Features::Enemies, Held::Enemy },
 			{ "cheat.weapon", &Features::Weapons, Held::Weapon },
-			{ "cheat.grid",   &Features::Inventory, Held::Grid },
-			{ "cheat.plant",  &Features::Inventory, Held::Plant },
-			{ "cheat.mine",   &Features::Mining, Held::Mine },
-			{ "cheat.stat",   &Features::Stats, Held::Stat },
-			{ "cheat.build",  &Features::BuildFree, Held::BuildParts, "free" },
-			{ "cheat.build",  &Features::BuildAnywhere, Held::BuildParts, "anywhere" },
-			{ "cheat.build",  &Features::BuildUnlock, Held::BuildUnlock, "unlock" },
-			{ "cheat.move",   &Features::Movement, Held::Move },
+			{ "cheat.grid", &Features::Inventory, Held::Grid },
+			{ "cheat.plant", &Features::Inventory, Held::Plant },
+			{ "cheat.mine", &Features::Mining, Held::Mine },
+			{ "cheat.stat", &Features::Stats, Held::Stat },
+			{ "cheat.build", &Features::BuildFree, Held::BuildParts, "free" },
+			{ "cheat.build", &Features::BuildAnywhere, Held::BuildParts, "anywhere" },
+			{ "cheat.build", &Features::BuildUnlock, Held::BuildUnlock, "unlock" },
+			{ "cheat.move", &Features::Movement, Held::Move },
 		};
 		static_assert(sizeof(kOps) / sizeof(kOps[0]) == kOpCount);
 
@@ -131,19 +144,29 @@ namespace BetterCheats::ServerLink
 		// One bit per feature, to see that one changed.
 		uint32_t FlagBits()
 		{
-			return Features::WithAll([](const auto&... features)
-			{
-				uint32_t bits = 0;
-				((bits = (bits << 1) | (features.On() ? 1u : 0u)), ...);
-				return bits;
-			});
+			return Features::WithAll(
+				[](const auto&... features)
+				{
+					uint32_t bits = 0;
+					((bits = (bits << 1) | (features.On() ? 1u : 0u)), ...);
+					return bits;
+				});
 		}
 
-		const char* OpName(Op op) { return kOps[static_cast<size_t>(op)].name; }
+		const char* OpName(Op op)
+		{
+			return kOps[static_cast<size_t>(op)].name;
+		}
 
-		const PluginMap::Feature& FeatureOf(Op op) { return *kOps[static_cast<size_t>(op)].feature; }
+		const PluginMap::Feature& FeatureOf(Op op)
+		{
+			return *kOps[static_cast<size_t>(op)].feature;
+		}
 
-		Result& ResultOf(Op op) { return g_results[static_cast<size_t>(op)]; }
+		Result& ResultOf(Op op)
+		{
+			return g_results[static_cast<size_t>(op)];
+		}
 
 		IPluginNetworkChannel* Network()
 		{
@@ -159,10 +182,10 @@ namespace BetterCheats::ServerLink
 			for (Result& result : g_results)
 				result.stamp = ++g_stamp;
 			g_state.Clear();
-			g_flagsSeen   = false;
-			g_unlockHeld  = false;
-			g_unlockOrder = 0;
-			g_power = {};
+			g_flagsSeen    = false;
+			g_unlockHeld   = false;
+			g_unlockOrder  = 0;
+			g_power        = {};
 			g_power.stamp  = ++g_stamp;
 			g_powerEdited  = false;
 			g_powerDue     = false;
@@ -170,8 +193,8 @@ namespace BetterCheats::ServerLink
 			g_powerFloor   = 0;
 			g_powerSentMs  = 0;
 			g_powerShown   = false;
-			g_cap = Cap::NotSent;
-			g_capReply = {};
+			g_cap          = Cap::NotSent;
+			g_capReply     = {};
 			g_capFailure.clear();
 			g_capRefused    = false;
 			g_capRetryMs    = 0;
@@ -186,16 +209,15 @@ namespace BetterCheats::ServerLink
 		// asked again only when some building still has an edited value.
 		void PowerChangedLocked(uint64_t order, bool anyEdited)
 		{
-			g_power = {};
+			g_power       = {};
 			g_power.stamp = ++g_stamp;
 			g_powerEdited = g_powerDue = anyEdited;
-			g_powerFloor  = order;
+			g_powerFloor               = order;
 		}
 
 		bool ServerListsLocked(const char* op)
 		{
-			if (g_cap != Cap::Got)
-				return false;
+			if (g_cap != Cap::Got) return false;
 			const Protocol::Handler handler = Protocol::HandlerOf(g_capReply, op);
 			return handler.version && handler.on;
 		}
@@ -210,8 +232,7 @@ namespace BetterCheats::ServerLink
 		// has changed.
 		void NoteRefusalLocked(const Protocol::Reply& reply, const char* op)
 		{
-			if (reply.reason == Protocol::kNotOnThisBuild && ServerListsLocked(op))
-				g_capStale = true;
+			if (reply.reason == Protocol::kNotOnThisBuild && ServerListsLocked(op)) g_capStale = true;
 		}
 
 		bool ServerLoaderTooOldLocked()
@@ -229,7 +250,7 @@ namespace BetterCheats::ServerLink
 
 		void FailCapLocked(std::string why)
 		{
-			g_cap = Cap::Failed;
+			g_cap        = Cap::Failed;
 			g_capFailure = std::move(why);
 			DropQueuedLocked();
 		}
@@ -244,15 +265,14 @@ namespace BetterCheats::ServerLink
 		void SendFailedLocked(const What& what, int result)
 		{
 			const char* text = Protocol::SendFailureText(result);
-			const bool cap = what.kind == Kind::Cap;
+			const bool  cap  = what.kind == Kind::Cap;
 			if (result == -1)
 				FailCapLocked(text);
 			else if (what.kind == Kind::Watch)
-				return;     // the next one asks again
+				return; // the next one asks again
 			else if (what.kind == Kind::State)
 			{
-				if (result == 0)
-					g_state.Want();     // not ready after all: asked again shortly
+				if (result == 0) g_state.Want(); // not ready after all: asked again shortly
 			}
 			else if (what.kind == Kind::List)
 			{
@@ -263,37 +283,33 @@ namespace BetterCheats::ServerLink
 					g_power.note = text;
 			}
 			else if (cap && g_cap == Cap::Got)
-				g_capStale = true;      // asking again failed: the last answer stands for now
+				g_capStale = true; // asking again failed: the last answer stands for now
 			else if (cap && result == 0)
-				g_cap = Cap::NotSent;   // not ready after all: asked again shortly
+				g_cap = Cap::NotSent; // not ready after all: asked again shortly
 			else if (cap)
 				FailCapLocked(text);
 
-			if (what.kind == Kind::Click)
-				ResultOf(what.op).text = text;
+			if (what.kind == Kind::Click) ResultOf(what.op).text = text;
 		}
 
 		void Send(uint32_t id, const What& what, const std::string& message)
 		{
 			IPluginNetworkChannel* network = Network();
-			const auto send = PluginOptSendToServerPlugin(network);
-			const int result = send
-				? send(g_self, Protocol::kTarget, Protocol::kTag,
-					reinterpret_cast<const uint8_t*>(message.data()), message.size())
-				: -2;
-			if (result == 1)
-				return;
+			const auto             send    = PluginOptSendToServerPlugin(network);
+			const int              result =
+				send ? send(g_self, Protocol::kTarget, Protocol::kTag, reinterpret_cast<const uint8_t*>(message.data()), message.size())
+				     : -2;
+			if (result == 1) return;
 
 			std::lock_guard<std::mutex> lock(g_mutex);
-			if (g_waiting.Take(id))
-				SendFailedLocked(what, result);
+			if (g_waiting.Take(id)) SendFailedLocked(what, result);
 		}
 
 		void OnServerReady(const char* serverBuildTag)
 		{
 			std::lock_guard<std::mutex> lock(g_mutex);
 			ResetLocked();
-			g_serverTag = serverBuildTag ? Protocol::Clip(serverBuildTag, 64) : std::string();
+			g_serverTag     = serverBuildTag ? Protocol::Clip(serverBuildTag, 64) : std::string();
 			g_serverTagSeen = true;
 		}
 
@@ -303,12 +319,10 @@ namespace BetterCheats::ServerLink
 		{
 			for (size_t i = 0; i < kOpCount; ++i)
 			{
-				if (movementOnly && static_cast<Op>(i) != Op::Move)
-					continue;
+				if (movementOnly && static_cast<Op>(i) != Op::Move) continue;
 				Result& result = g_results[i];
-				if (!kOps[i].held || !kOps[i].feature->On() || order <= result.order)
-					continue;
-				result.fields = Protocol::HeldFields(state, *kOps[i].held);
+				if (!kOps[i].held || !kOps[i].feature->On() || order <= result.order) continue;
+				result.fields   = Protocol::HeldFields(state, *kOps[i].held);
 				result.order    = order;
 				result.stamp    = ++g_stamp;
 				result.readBack = true;
@@ -322,21 +336,19 @@ namespace BetterCheats::ServerLink
 			if (!movementOnly && order > g_unlockOrder)
 			{
 				const std::string* unlock = state.Find("unlock");
-				g_unlockHeld  = unlock && *unlock == "on";
-				g_unlockOrder = order;
+				g_unlockHeld              = unlock && *unlock == "on";
+				g_unlockOrder             = order;
 			}
 		}
 
 		void OnMessage(const char* /*pluginName*/, const char* /*typeTag*/, const uint8_t* data, size_t size)
 		{
 			auto reply = Protocol::ParseReply(data, size);
-			if (!reply)
-				return;
+			if (!reply) return;
 
 			std::lock_guard<std::mutex> lock(g_mutex);
-			const auto entry = g_waiting.Take(reply->id);
-			if (!entry)
-				return;
+			const auto                  entry = g_waiting.Take(reply->id);
+			if (!entry) return;
 
 			if (entry->what.kind == Kind::State || entry->what.kind == Kind::Watch)
 			{
@@ -346,8 +358,7 @@ namespace BetterCheats::ServerLink
 					return;
 				}
 				// Refused: what earlier replies reported stands.
-				if (reply->reason == Protocol::kRateLimited)
-					g_state.Unanswered(entry->id);
+				if (reply->reason == Protocol::kRateLimited) g_state.Unanswered(entry->id);
 				NoteRefusalLocked(*reply, Protocol::kStateOp);
 				return;
 			}
@@ -355,8 +366,7 @@ namespace BetterCheats::ServerLink
 			if (entry->what.kind == Kind::List)
 			{
 				g_powerWaiting = false;
-				if (entry->what.order <= g_powerFloor)
-					return;
+				if (entry->what.order <= g_powerFloor) return;
 				if (reply->status != Protocol::Status::Ok)
 				{
 					// Not asked again by itself: the page says why and has Rescan.
@@ -365,10 +375,10 @@ namespace BetterCheats::ServerLink
 					return;
 				}
 				Protocol::PowerList list = Protocol::ParsePowerList(*reply);
-				g_power.values = std::move(list.entries);
-				g_power.more   = list.more;
+				g_power.values           = std::move(list.entries);
+				g_power.more             = list.more;
 				g_power.note.clear();
-				g_power.stamp  = ++g_stamp;
+				g_power.stamp = ++g_stamp;
 				return;
 			}
 
@@ -377,12 +387,12 @@ namespace BetterCheats::ServerLink
 				if (reply->status == Protocol::Status::Ok)
 				{
 					g_capReply = std::move(*reply);
-					g_cap = Cap::Got;
+					g_cap      = Cap::Got;
 					g_state.Want();
 				}
 				else if (g_cap == Cap::Got)
 				{
-					g_capStale = true;   // asking again failed: the last answer stands for now
+					g_capStale = true; // asking again failed: the last answer stands for now
 				}
 				else
 				{
@@ -393,14 +403,13 @@ namespace BetterCheats::ServerLink
 			}
 
 			Result& result = ResultOf(entry->what.op);
-			result.text = reply->reason.empty() ? kDone : reply->reason;
+			result.text    = reply->reason.empty() ? kDone : reply->reason;
 			if (reply->status != Protocol::Status::Ok)
 			{
 				NoteRefusalLocked(*reply, OpName(entry->what.op));
 				// This game runs flight by what was last reported, and a refusal
 				// doesn't say what stands now.
-				if (entry->what.op == Op::Move)
-					g_state.Want();
+				if (entry->what.op == Op::Move) g_state.Want();
 				return;
 			}
 
@@ -414,21 +423,19 @@ namespace BetterCheats::ServerLink
 				PowerChangedLocked(entry->what.order, !entry->what.resetsAllPower);
 
 			// The reply names one stat, so the list of locks is asked for again.
-			if (entry->what.op == Op::Stat)
-				g_state.Want();
+			if (entry->what.op == Op::Stat) g_state.Want();
 
-			if (entry->what.order < result.order)
-				return;
+			if (entry->what.order < result.order) return;
 			result.order = entry->what.order;
 			// The count of edited power values only comes with cheat.state, so a
 			// change makes the one held out of date.
-			result.fields.erase(std::remove_if(result.fields.begin(), result.fields.end(),
-				[](const auto& field) { return field.first == "edited"; }), result.fields.end());
+			result.fields.erase(
+				std::remove_if(result.fields.begin(), result.fields.end(), [](const auto& field) { return field.first == "edited"; }),
+				result.fields.end());
 
 			for (auto& [key, value] : reply->fields)
 			{
-				auto kept = std::find_if(result.fields.begin(), result.fields.end(),
-					[&](const auto& field) { return field.first == key; });
+				auto kept = std::find_if(result.fields.begin(), result.fields.end(), [&](const auto& field) { return field.first == key; });
 				if (kept != result.fields.end())
 					kept->second = std::move(value);
 				else if (result.fields.size() < kMaxKept)
@@ -439,11 +446,10 @@ namespace BetterCheats::ServerLink
 
 	void Initialize(IPluginSelf* self)
 	{
-		g_self = self;
+		g_self                         = self;
 		IPluginNetworkChannel* network = Network();
 		// Null below interface 83: nothing is registered and nothing is sent.
-		if (!PluginOptSendToServerPlugin(network))
-			return;
+		if (!PluginOptSendToServerPlugin(network)) return;
 
 		g_canSend = true;
 		network->RegisterMessageHandler(self, Protocol::kTag, &OnMessage);
@@ -476,8 +482,7 @@ namespace BetterCheats::ServerLink
 
 	void Tick()
 	{
-		if (!g_canSend)
-			return;
+		if (!g_canSend) return;
 		if (!GameContext::IsJoinedClient())
 		{
 			Reset();
@@ -485,21 +490,23 @@ namespace BetterCheats::ServerLink
 		}
 
 		IPluginNetworkChannel* network = Network();
-		if (!network)
-			return;
-		const bool ready = network->IsServerReady();
-		const uint64_t now = GetTickCount64();
+		if (!network) return;
+		const bool     ready = network->IsServerReady();
+		const uint64_t now   = GetTickCount64();
 
-		struct Outgoing { uint32_t id; What what; std::string message; };
+		struct Outgoing
+		{
+			uint32_t    id;
+			What        what;
+			std::string message;
+		};
 		std::vector<Outgoing> outgoing;
 		{
 			std::lock_guard<std::mutex> lock(g_mutex);
 			if (!ready)
 			{
-				if (g_wasReady)
-					ResetLocked();
-				if (g_notReadySince == 0)
-					g_notReadySince = now;
+				if (g_wasReady) ResetLocked();
+				if (g_notReadySince == 0) g_notReadySince = now;
 				g_neverReady = now - g_notReadySince >= Protocol::kTimeoutMs;
 				return;
 			}
@@ -508,24 +515,19 @@ namespace BetterCheats::ServerLink
 
 			// A deny puts the server's toggles back, so what it reported is void.
 			for (size_t i = 0; i < kOpCount; ++i)
-				if (!kOps[i].feature->On())
-					g_results[i] = {};
-			if (!Features::Power.On())
-				PowerChangedLocked(g_order, false);
+				if (!kOps[i].feature->On()) g_results[i] = {};
+			if (!Features::Power.On()) PowerChangedLocked(g_order, false);
 
 			const uint32_t flags = FlagBits();
-			if (g_flagsSeen && flags != g_flags)
-				g_state.Want();
+			if (g_flagsSeen && flags != g_flags) g_state.Want();
 			g_flags     = flags;
 			g_flagsSeen = true;
 
 			const bool modOn = ModOn();
-			if (!modOn)
-				g_state.Drop();
+			if (!modOn) g_state.Drop();
 			// A server without cheat.state can't say the unlock still stands for a
 			// player whose own rules switched it off.
-			if (!modOn || (!Features::BuildUnlock.On() && !ServerListsLocked(Protocol::kStateOp)))
-				g_unlockHeld = false;
+			if (!modOn || (!Features::BuildUnlock.On() && !ServerListsLocked(Protocol::kStateOp))) g_unlockHeld = false;
 
 			for (const auto& expired : g_waiting.Expire(now))
 			{
@@ -538,8 +540,7 @@ namespace BetterCheats::ServerLink
 				if (expired.what.kind == Kind::List)
 				{
 					g_powerWaiting = false;
-					if (expired.what.order > g_powerFloor)
-						g_power.note = Protocol::kNoAnswer;
+					if (expired.what.order > g_powerFloor) g_power.note = Protocol::kNoAnswer;
 					continue;
 				}
 				if (expired.what.kind == Kind::Cap && g_cap == Cap::Got)
@@ -550,8 +551,7 @@ namespace BetterCheats::ServerLink
 				{
 					ResultOf(expired.what.op).text = Protocol::kNoAnswer;
 					// The server may have acted on it all the same.
-					if (expired.what.op == Op::Move)
-						g_state.Want();
+					if (expired.what.op == Op::Move) g_state.Want();
 				}
 			}
 
@@ -565,10 +565,9 @@ namespace BetterCheats::ServerLink
 					if (auto message = Protocol::BuildRequest(id, "cap", {}))
 					{
 						// Asking again keeps the last answer until the new one is in.
-						if (firstCap)
-							g_cap = Cap::Waiting;
-						g_capStale  = false;
-						g_capSentMs = now;
+						if (firstCap) g_cap = Cap::Waiting;
+						g_capStale   = false;
+						g_capSentMs  = now;
 						g_capRetryMs = now + kRetryMs;
 						outgoing.push_back({ id, what, std::move(*message) });
 					}
@@ -579,10 +578,10 @@ namespace BetterCheats::ServerLink
 			if (g_cap == Cap::Got && g_state.Due(now))
 			{
 				if (!modOn || !ServerListsLocked(Protocol::kStateOp))
-					g_state.Drop();     // an older server: nothing shows as on
+					g_state.Drop(); // an older server: nothing shows as on
 				else if (!g_waiting.Full())
 				{
-					const What what{ Op::Give, Kind::State, ++g_order };
+					const What     what{ Op::Give, Kind::State, ++g_order };
 					const uint32_t id = g_waiting.Add(what, now);
 					if (auto message = Protocol::BuildRequest(id, Protocol::kStateOp, {}))
 					{
@@ -593,10 +592,10 @@ namespace BetterCheats::ServerLink
 			}
 			// Only movement is taken from this one: a full read-back every few
 			// seconds would reset what the menu is editing elsewhere.
-			else if (modOn && g_cap == Cap::Got && g_state.WatchDue(now) && ServerListsLocked(Protocol::kStateOp)
-				&& MovementOnLocked() && !g_waiting.Full())
+			else if (modOn && g_cap == Cap::Got && g_state.WatchDue(now) && ServerListsLocked(Protocol::kStateOp) && MovementOnLocked() &&
+			         !g_waiting.Full())
 			{
-				const What what{ Op::Give, Kind::Watch, ++g_order };
+				const What     what{ Op::Give, Kind::Watch, ++g_order };
 				const uint32_t id = g_waiting.Add(what, now);
 				if (auto message = Protocol::BuildRequest(id, Protocol::kStateOp, {}))
 				{
@@ -613,10 +612,10 @@ namespace BetterCheats::ServerLink
 					ResultOf(queued.op).text.clear();
 					continue;
 				}
-				const bool resetsAllPower = queued.op == Op::Power
-					&& std::any_of(queued.fields.begin(), queued.fields.end(),
-						[](const auto& field) { return field.first == "do" && field.second == "reset-all"; });
-				const What what{ queued.op, Kind::Click, ++g_order, resetsAllPower };
+				const bool resetsAllPower =
+					queued.op == Op::Power && std::any_of(queued.fields.begin(), queued.fields.end(), [](const auto& field)
+					                                      { return field.first == "do" && field.second == "reset-all"; });
+				const What     what{ queued.op, Kind::Click, ++g_order, resetsAllPower };
 				const uint32_t id = g_waiting.Add(what, now);
 				if (id == 0)
 				{
@@ -636,11 +635,11 @@ namespace BetterCheats::ServerLink
 
 			// After the clicks, so the list holds what they changed. Only while the
 			// page is shown, and one at a time.
-			if (g_powerShown.exchange(false) && g_powerDue && !g_powerWaiting && Features::Power.On()
-				&& now - g_powerSentMs >= Protocol::kStateSpacingMs && !g_waiting.Full()
-				&& ServerListsLocked(Protocol::kStateOp) && ServerListsLocked(OpName(Op::Power)))
+			if (g_powerShown.exchange(false) && g_powerDue && !g_powerWaiting && Features::Power.On() &&
+			    now - g_powerSentMs >= Protocol::kStateSpacingMs && !g_waiting.Full() && ServerListsLocked(Protocol::kStateOp) &&
+			    ServerListsLocked(OpName(Op::Power)))
 			{
-				const What what{ Op::Power, Kind::List, ++g_order };
+				const What     what{ Op::Power, Kind::List, ++g_order };
 				const uint32_t id = g_waiting.Add(what, now);
 				if (auto message = Protocol::BuildRequest(id, OpName(Op::Power), { { "do", "list" } }))
 				{
@@ -664,62 +663,52 @@ namespace BetterCheats::ServerLink
 
 	std::string Blocker(Op op)
 	{
-		if (!g_canSend)
-			return Protocol::kNeedsClientLoader;
+		if (!g_canSend) return Protocol::kNeedsClientLoader;
 
 		std::lock_guard<std::mutex> lock(g_mutex);
-		if (g_wasReady && ServerLoaderTooOldLocked())
-			return Protocol::kNeedsServerLoader;
+		if (g_wasReady && ServerLoaderTooOldLocked()) return Protocol::kNeedsServerLoader;
 
 		switch (g_cap)
 		{
-		case Cap::Failed:
-			return g_capFailure;
-		case Cap::Got:
-		{
-			const Protocol::Handler handler = HandlerLocked(op);
-			return handler.version && handler.on ? std::string() : std::string(Protocol::kNotOnThisBuild);
-		}
-		default:
-			// A server that never acknowledges the loader has none that can.
-			return g_neverReady ? Protocol::kNeedsServerLoader : kChecking;
+			case Cap::Failed: return g_capFailure;
+			case Cap::Got:
+			{
+				const Protocol::Handler handler = HandlerLocked(op);
+				return handler.version && handler.on ? std::string() : std::string(Protocol::kNotOnThisBuild);
+			}
+			default:
+				// A server that never acknowledges the loader has none that can.
+				return g_neverReady ? Protocol::kNeedsServerLoader : kChecking;
 		}
 	}
 
 	Route RouteOf(Op op)
 	{
-		if (!GameContext::IsJoinedClient())
-			return Route::Local;
+		if (!GameContext::IsJoinedClient()) return Route::Local;
 
 		const std::string blocker = Blocker(op);
-		if (blocker.empty())
-			return Route::Server;
-		if (blocker == kChecking)
-			return Route::Checking;
+		if (blocker.empty()) return Route::Server;
+		if (blocker == kChecking) return Route::Checking;
 
 		std::lock_guard<std::mutex> lock(g_mutex);
-		if (g_cap == Cap::Failed)
-			return g_capRefused ? Route::Refused : Route::Local;
+		if (g_cap == Cap::Failed) return g_capRefused ? Route::Refused : Route::Local;
 		const Protocol::Handler handler = HandlerLocked(op);
 		return g_cap == Cap::Got && handler.version && !handler.on ? Route::Refused : Route::Local;
 	}
 
 	std::optional<std::string> StatLocks()
 	{
-		if (RouteOf(Op::Stat) != Route::Server)
-			return std::nullopt;
+		if (RouteOf(Op::Stat) != Route::Server) return std::nullopt;
 
 		std::lock_guard<std::mutex> lock(g_mutex);
 		for (const auto& [key, value] : ResultOf(Op::Stat).fields)
-			if (key == "locks")
-				return value;
+			if (key == "locks") return value;
 		return std::nullopt;
 	}
 
 	std::optional<Protocol::Movement> ServerMovement()
 	{
-		if (RouteOf(Op::Move) != Route::Server)
-			return std::nullopt;
+		if (RouteOf(Op::Move) != Route::Server) return std::nullopt;
 
 		const Result result = LastResult(Op::Move);
 		return Protocol::MovementOf(result.Value("fly"), result.Value("speed"));
@@ -728,8 +717,7 @@ namespace BetterCheats::ServerLink
 	void ForgetMovement()
 	{
 		std::lock_guard<std::mutex> lock(g_mutex);
-		if (!ServerListsLocked(OpName(Op::Move)))
-			return;
+		if (!ServerListsLocked(OpName(Op::Move))) return;
 
 		// A reply to anything sent before now is no longer taken for movement.
 		Result& result = ResultOf(Op::Move);
@@ -740,8 +728,7 @@ namespace BetterCheats::ServerLink
 
 	bool ServerOwns(Row row)
 	{
-		if (!GameContext::IsJoinedClient())
-			return false;
+		if (!GameContext::IsJoinedClient()) return false;
 		return row.without == Without::Grey || RouteOf(row.op) != Route::Local;
 	}
 
@@ -749,12 +736,10 @@ namespace BetterCheats::ServerLink
 	{
 		// Taken first: a click judged against one connection never joins the next.
 		const uint32_t connection = g_connection;
-		if (!FeatureOf(op).On() || !Blocker(op).empty())
-			return;
+		if (!FeatureOf(op).On() || !Blocker(op).empty()) return;
 
 		std::lock_guard<std::mutex> lock(g_mutex);
-		if (connection != g_connection)
-			return;
+		if (connection != g_connection) return;
 		if (g_queued.size() + g_waiting.Size() >= Protocol::kMaxWaiting)
 		{
 			ResultOf(op).text = Protocol::kTooManyWaiting;
@@ -791,6 +776,6 @@ namespace BetterCheats::ServerLink
 
 	void Say(IModLoaderImGui* imgui, const std::string& text)
 	{
-		imgui->TextWrapped(text.c_str());   // the loader prints it through "%s"
+		imgui->TextWrapped(text.c_str()); // the loader prints it through "%s"
 	}
 }

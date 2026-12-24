@@ -42,16 +42,16 @@ namespace BetterCheats::Panels::Enemies
 			ObjectRef<SDK::AMassEnemyCharacterBase> actor;
 			ObjectRef<SDK::UMassAgentComponent>     agent;
 			// The brain Disable AI has stopped since this entry was scanned.
-			ObjectRef<SDK::UBrainComponent>         stoppedBrain;
+			ObjectRef<SDK::UBrainComponent> stoppedBrain;
 			// Disable AI has called Disable() on the agent. Carried across rescans.
-			bool                                    agentDisabled = false;
+			bool agentDisabled = false;
 		};
 
 		// Enemies are Mass Entity actors that pool in/out of existence constantly —
 		// unlike the singleton subsystems other panels scan for, this list needs a
 		// periodic re-scan rather than a one-shot lookup on world load.
-		float                          g_rescanTimer = 0.0f;
-		std::vector<TrackedEnemy>      g_enemies;
+		float                     g_rescanTimer = 0.0f;
+		std::vector<TrackedEnemy> g_enemies;
 
 		// Tracks which actors we've already called UMassAgentComponent::KillEntity on,
 		// so One-Hit Kill fires exactly once per enemy instead of every tick. Cleared
@@ -84,15 +84,16 @@ namespace BetterCheats::Panels::Enemies
 		// `mov rdx, [rdx]` as its first step (confirmed via raw disassembly), so
 		// the second parameter must be the address of a variable holding the
 		// actor pointer, not the actor pointer's own value.
-		using WeakObjectPtrAssignFn = void(__fastcall*)(SDK::FWeakObjectPtr* self, void* const* objectPtrAddr);
-		using GetEntityHandleFromActorFn = SDK::FMassEntityHandle*(__fastcall*)(
-			SDK::UMassActorSubsystem* self, SDK::FMassEntityHandle* result, SDK::FWeakObjectPtr actorKey);
-		using InternalGetFragmentDataPtrFn = void*(__fastcall*)(
-			void* entityManager, SDK::FMassEntityHandle entity, const SDK::UScriptStruct* fragmentType);
+		using WeakObjectPtrAssignFn        = void(__fastcall*)(SDK::FWeakObjectPtr* self, void* const* objectPtrAddr);
+		using GetEntityHandleFromActorFn   = SDK::FMassEntityHandle*(__fastcall*)(SDK::UMassActorSubsystem * self,
+		                                                                          SDK::FMassEntityHandle* result,
+		                                                                          SDK::FWeakObjectPtr     actorKey);
+		using InternalGetFragmentDataPtrFn = void*(__fastcall*)(void* entityManager, SDK::FMassEntityHandle entity,
+		                                                        const SDK::UScriptStruct* fragmentType);
 
-		WeakObjectPtrAssignFn        g_buildActorKey      = nullptr;
-		GetEntityHandleFromActorFn   g_getEntityHandle    = nullptr;
-		InternalGetFragmentDataPtrFn g_getFragmentDataPtr = nullptr;
+		WeakObjectPtrAssignFn        g_buildActorKey        = nullptr;
+		GetEntityHandleFromActorFn   g_getEntityHandle      = nullptr;
+		InternalGetFragmentDataPtrFn g_getFragmentDataPtr   = nullptr;
 		SDK::UScriptStruct*          g_healthFragmentStruct = nullptr;
 
 		// Re-resolved every rescan (cheap — both are per-world singletons), and
@@ -131,9 +132,12 @@ namespace BetterCheats::Panels::Enemies
 		};
 		std::unordered_map<SDK::AMassEnemyCharacterBase*, LoweredHealth> g_loweredHealth;
 
-		struct EnemiesSnapshot { int count = 0; };
-		std::mutex        g_snapshotMutex;
-		EnemiesSnapshot   g_snapshot;
+		struct EnemiesSnapshot
+		{
+			int count = 0;
+		};
+		std::mutex      g_snapshotMutex;
+		EnemiesSnapshot g_snapshot;
 
 		void* ResolveHealthFragment(SDK::AMassEnemyCharacterBase* actor, SDK::FMassEntityHandle* entity = nullptr);
 
@@ -145,13 +149,11 @@ namespace BetterCheats::Panels::Enemies
 			g_actorSubsystem.Reset();
 
 			SDK::TUObjectArray* arr = SDK::UObject::GObjects.GetTypedPtr();
-			if (!arr)
-				return;
+			if (!arr) return;
 
 			SDK::UClass* entityClass = SDK::UMassEntitySubsystem::StaticClass();
 			SDK::UClass* actorClass  = SDK::UMassActorSubsystem::StaticClass();
-			if (!entityClass || !actorClass)
-				return;
+			if (!entityClass || !actorClass) return;
 
 			const SDK::UObject* entityCDO = SDK::UMassEntitySubsystem::GetDefaultObj();
 			const SDK::UObject* actorCDO  = SDK::UMassActorSubsystem::GetDefaultObj();
@@ -189,36 +191,31 @@ namespace BetterCheats::Panels::Enemies
 			for (const TrackedEnemy& enemy : g_enemies)
 			{
 				SDK::UMassAgentComponent* agent = enemy.agent.Get();
-				if (agent && enemy.agentDisabled)
-					disabledAgents.insert(agent);
+				if (agent && enemy.agentDisabled) disabledAgents.insert(agent);
 			}
 			g_enemies.clear();
 
 			SDK::TUObjectArray* arr = SDK::UObject::GObjects.GetTypedPtr();
-			if (!arr)
-				return;
+			if (!arr) return;
 
 			SDK::UClass* enemyClass = SDK::AMassEnemyCharacterBase::StaticClass();
 			SDK::UClass* agentClass = SDK::UMassAgentComponent::StaticClass();
-			if (!enemyClass)
-				return;
+			if (!enemyClass) return;
 
 			for (int i = 0; i < arr->Num(); ++i)
 			{
 				SDK::UObject* obj = arr->GetByIndex(i);
-				if (!obj || !obj->Class || !obj->IsA(enemyClass))
-					continue;
+				if (!obj || !obj->Class || !obj->IsA(enemyClass)) continue;
 
-				if (obj->Flags & SDK::EObjectFlags::ClassDefaultObject)
-					continue;
+				if (obj->Flags & SDK::EObjectFlags::ClassDefaultObject) continue;
 
 				// A destroyed or garbage-marked actor stays in the array until it
 				// is collected, and a ProcessEvent on it crashes the game.
-				if (!ObjectRef<SDK::UObject>(obj).Get())
-					continue;
+				if (!ObjectRef<SDK::UObject>(obj).Get()) continue;
 
 				auto* enemy = static_cast<SDK::AMassEnemyCharacterBase*>(obj);
-				if (BetterCheats::Fields::ValueOr(BetterCheats::Fields::MassEnemyCharacterBase_bIsInPool, enemy)) // pooled/inactive — not a live world actor
+				if (BetterCheats::Fields::ValueOr(BetterCheats::Fields::MassEnemyCharacterBase_bIsInPool,
+				                                  enemy)) // pooled/inactive — not a live world actor
 					continue;
 
 				SDK::UMassAgentComponent* agent = nullptr;
@@ -255,25 +252,21 @@ namespace BetterCheats::Panels::Enemies
 		// state or whether it has a UMassAgentComponent attached.
 		void* ResolveHealthFragment(SDK::AMassEnemyCharacterBase* actor, SDK::FMassEntityHandle* entity)
 		{
-			if (!actor || !g_buildActorKey || !g_getEntityHandle || !g_getFragmentDataPtr || !g_healthFragmentStruct)
-				return nullptr;
+			if (!actor || !g_buildActorKey || !g_getEntityHandle || !g_getFragmentDataPtr || !g_healthFragmentStruct) return nullptr;
 
 			SDK::UMassEntitySubsystem* entitySubsystem = g_entitySubsystem.Get();
 			SDK::UMassActorSubsystem*  actorSubsystem  = g_actorSubsystem.Get();
-			void* entityManager = PluginMap::MassEntityManagerOf(entitySubsystem);
-			if (!entityManager || !actorSubsystem)
-				return nullptr;
+			void*                      entityManager   = PluginMap::MassEntityManagerOf(entitySubsystem);
+			if (!entityManager || !actorSubsystem) return nullptr;
 
 			SDK::FWeakObjectPtr actorKey{};
-			void* actorPtr = actor;
+			void*               actorPtr = actor;
 			g_buildActorKey(&actorKey, &actorPtr);
 
 			SDK::FMassEntityHandle handle{};
 			g_getEntityHandle(actorSubsystem, &handle, actorKey);
-			if (handle.Index == 0)
-				return nullptr;
-			if (entity)
-				*entity = handle;
+			if (handle.Index == 0) return nullptr;
+			if (entity) *entity = handle;
 
 			return g_getFragmentDataPtr(entityManager, handle, g_healthFragmentStruct);
 		}
@@ -283,28 +276,29 @@ namespace BetterCheats::Panels::Enemies
 		SDK::AAIController* AsAIController(SDK::AMassEnemyCharacterBase* actor)
 		{
 			SDK::AController* controller = actor->Controller;
-			if (!controller || !controller->IsA(SDK::AAIController::StaticClass()))
-				return nullptr;
+			if (!controller || !controller->IsA(SDK::AAIController::StaticClass())) return nullptr;
 
 			return static_cast<SDK::AAIController*>(controller);
 		}
 
 		void EnforceDisableAI(SDK::AMassEnemyCharacterBase* actor, TrackedEnemy& enemy)
 		{
-			SDK::UMassAgentComponent* agent = enemy.agent.Get();
-			SDK::AAIController* aiController = AsAIController(actor);
-			auto* brain = aiController ? aiController->BrainComponent : nullptr;
+			SDK::UMassAgentComponent* agent        = enemy.agent.Get();
+			SDK::AAIController*       aiController = AsAIController(actor);
+			auto*                     brain        = aiController ? aiController->BrainComponent : nullptr;
 
 			// The agent has no readable on/off state; the brain's tick has.
 			AttackRangeCache& cache = g_attackRangeCache[actor];
 			if (cache.actor.Get() != actor)
 			{
-				cache.brainSeen = false;
+				cache.brainSeen   = false;
 				cache.brainTicked = false;
 				cache.actor.Set(actor);
-				cache.distance         = BetterCheats::Fields::ValueOr(BetterCheats::Fields::MassEnemyCharacterBase_AllowedAttackDistance, actor);
-				cache.coneHalfAngle    = BetterCheats::Fields::ValueOr(BetterCheats::Fields::MassEnemyCharacterBase_AllowedAttackConeHalfAngle, actor);
-				cache.buildingDistance = BetterCheats::Fields::ValueOr(BetterCheats::Fields::MassEnemyCharacterBase_AllowedBuildingAttackDistance, actor);
+				cache.distance = BetterCheats::Fields::ValueOr(BetterCheats::Fields::MassEnemyCharacterBase_AllowedAttackDistance, actor);
+				cache.coneHalfAngle =
+					BetterCheats::Fields::ValueOr(BetterCheats::Fields::MassEnemyCharacterBase_AllowedAttackConeHalfAngle, actor);
+				cache.buildingDistance =
+					BetterCheats::Fields::ValueOr(BetterCheats::Fields::MassEnemyCharacterBase_AllowedBuildingAttackDistance, actor);
 			}
 			cache.agent.Set(agent);
 
@@ -345,8 +339,7 @@ namespace BetterCheats::Panels::Enemies
 				const AttackRangeCache& cache = entry.second;
 
 				SDK::AMassEnemyCharacterBase* actor = cache.actor.Get();
-				if (!actor)
-					continue;
+				if (!actor) continue;
 
 				try
 				{
@@ -354,8 +347,7 @@ namespace BetterCheats::Panels::Enemies
 					// switch on when it hands the actor out again.
 					if (!BetterCheats::Fields::ValueOr(BetterCheats::Fields::MassEnemyCharacterBase_bIsInPool, actor))
 					{
-						if (SDK::UMassAgentComponent* agent = cache.agent.Get())
-							agent->Enable();
+						if (SDK::UMassAgentComponent* agent = cache.agent.Get()) agent->Enable();
 
 						if (SDK::AAIController* aiController = AsAIController(actor))
 						{
@@ -365,8 +357,10 @@ namespace BetterCheats::Panels::Enemies
 					}
 
 					BetterCheats::Fields::Store(BetterCheats::Fields::MassEnemyCharacterBase_AllowedAttackDistance, actor, cache.distance);
-					BetterCheats::Fields::Store(BetterCheats::Fields::MassEnemyCharacterBase_AllowedAttackConeHalfAngle, actor, cache.coneHalfAngle);
-					BetterCheats::Fields::Store(BetterCheats::Fields::MassEnemyCharacterBase_AllowedBuildingAttackDistance, actor, cache.buildingDistance);
+					BetterCheats::Fields::Store(BetterCheats::Fields::MassEnemyCharacterBase_AllowedAttackConeHalfAngle, actor,
+					                            cache.coneHalfAngle);
+					BetterCheats::Fields::Store(BetterCheats::Fields::MassEnemyCharacterBase_AllowedBuildingAttackDistance, actor,
+					                            cache.buildingDistance);
 				}
 				catch (...)
 				{
@@ -392,22 +386,18 @@ namespace BetterCheats::Panels::Enemies
 				const LoweredHealth& lowered = entry.second;
 
 				SDK::AMassEnemyCharacterBase* actor = lowered.actor.Get();
-				if (!actor)
-					continue;
+				if (!actor) continue;
 
 				try
 				{
-					if (BetterCheats::Fields::ValueOr(BetterCheats::Fields::MassEnemyCharacterBase_bIsInPool, actor))
-						continue;
+					if (BetterCheats::Fields::ValueOr(BetterCheats::Fields::MassEnemyCharacterBase_bIsInPool, actor)) continue;
 
 					SDK::FMassEntityHandle entity{};
-					void* fragment = ResolveHealthFragment(actor, &entity);
-					if (!fragment || entity.Index != lowered.entity.Index || entity.SerialNumber != lowered.entity.SerialNumber)
-						continue;
+					void*                  fragment = ResolveHealthFragment(actor, &entity);
+					if (!fragment || entity.Index != lowered.entity.Index || entity.SerialNumber != lowered.entity.SerialNumber) continue;
 
 					float* hp = BetterCheats::Fields::MassEnemyHealthFragment_HP.In(fragment);
-					if (hp && *hp == 1.0f)
-						*hp = lowered.hp;
+					if (hp && *hp == 1.0f) *hp = lowered.hp;
 				}
 				catch (...)
 				{
@@ -436,10 +426,16 @@ namespace BetterCheats::Panels::Enemies
 		// entity, so re-resolving here is the actual safety net.
 		void EnforceOneHitKill(SDK::AMassEnemyCharacterBase* actor, SDK::UMassAgentComponent* agent)
 		{
-			void* healthFragment = nullptr;
+			void*                  healthFragment = nullptr;
 			SDK::FMassEntityHandle entity{};
-			try { healthFragment = ResolveHealthFragment(actor, &entity); }
-			catch (...) { healthFragment = nullptr; }
+			try
+			{
+				healthFragment = ResolveHealthFragment(actor, &entity);
+			}
+			catch (...)
+			{
+				healthFragment = nullptr;
+			}
 
 			if (healthFragment)
 			{
@@ -449,12 +445,12 @@ namespace BetterCheats::Panels::Enemies
 					if (hp && *hp > 1.0f)
 					{
 						LoweredHealth& lowered = g_loweredHealth[actor];
-						if (lowered.actor.Get() != actor || lowered.entity.Index != entity.Index
-							|| lowered.entity.SerialNumber != entity.SerialNumber)
+						if (lowered.actor.Get() != actor || lowered.entity.Index != entity.Index ||
+						    lowered.entity.SerialNumber != entity.SerialNumber)
 						{
 							lowered.actor.Set(actor);
 							lowered.entity = entity;
-							lowered.hp = *hp;
+							lowered.hp     = *hp;
 						}
 						*hp = 1.0f;
 					}
@@ -468,8 +464,7 @@ namespace BetterCheats::Panels::Enemies
 
 			// Fallback for enemies whose fragment can't be resolved at all (e.g.
 			// AOB resolution failed at Initialize) — kills outright once per actor.
-			if (!agent || g_killedEnemies.count(actor))
-				return;
+			if (!agent || g_killedEnemies.count(actor)) return;
 
 			agent->KillEntity(false);
 			g_killedEnemies.insert(actor);
@@ -493,14 +488,18 @@ namespace BetterCheats::Panels::Enemies
 		if (uintptr_t addr = aob.FMassEntityManager_InternalGetFragmentDataPtr)
 			g_getFragmentDataPtr = reinterpret_cast<InternalGetFragmentDataPtrFn>(addr);
 		else
-			LOG_WARN("Enemies: FMassEntityManager::InternalGetFragmentDataPtr unresolved — One-Hit Kill will fall back to KillEntity only.");
+			LOG_WARN(
+				"Enemies: FMassEntityManager::InternalGetFragmentDataPtr unresolved — One-Hit Kill will fall back to KillEntity only.");
 
 		try
 		{
-			SDK::UObject* obj = SDK::UObject::FindObjectFastImpl("MassEnemyHealthFragment", SDK::EClassCastFlags::ScriptStruct);
+			SDK::UObject* obj      = SDK::UObject::FindObjectFastImpl("MassEnemyHealthFragment", SDK::EClassCastFlags::ScriptStruct);
 			g_healthFragmentStruct = static_cast<SDK::UScriptStruct*>(obj);
 		}
-		catch (...) { g_healthFragmentStruct = nullptr; }
+		catch (...)
+		{
+			g_healthFragmentStruct = nullptr;
+		}
 
 		if (!g_healthFragmentStruct)
 			LOG_WARN("Enemies: failed to resolve FMassEnemyHealthFragment UScriptStruct — One-Hit Kill will fall back to KillEntity only.");
@@ -515,7 +514,7 @@ namespace BetterCheats::Panels::Enemies
 		g_entitySubsystem.Reset();
 		g_actorSubsystem.Reset();
 		g_lastDisableAI = false;
-		g_rescanTimer = 0.0f;
+		g_rescanTimer   = 0.0f;
 
 		std::lock_guard<std::mutex> lock(g_snapshotMutex);
 		g_snapshot = {};
@@ -525,8 +524,7 @@ namespace BetterCheats::Panels::Enemies
 	{
 		// Left switched off, the zeroed ranges would be read back as the
 		// originals after a reload.
-		if (BetterCheats::IsGameThread())
-			ReleaseValues();
+		if (BetterCheats::IsGameThread()) ReleaseValues();
 		ForgetWorld();
 	}
 
@@ -542,9 +540,9 @@ namespace BetterCheats::Panels::Enemies
 
 	void Tick(float deltaSeconds)
 	{
-		const bool disableAI   = g_disableAI.load();
-		const bool oneHitKill  = g_oneHitKill.load();
-		const bool anyEnabled  = disableAI || oneHitKill;
+		const bool disableAI  = g_disableAI.load();
+		const bool oneHitKill = g_oneHitKill.load();
+		const bool anyEnabled = disableAI || oneHitKill;
 
 		g_rescanTimer += deltaSeconds;
 		// Throttled with an empty list too: each rescan walks every object.
@@ -559,32 +557,41 @@ namespace BetterCheats::Panels::Enemies
 			// never be cached — see EnforceOneHitKill's comment).
 			if (oneHitKill)
 			{
-				try { RescanMassSubsystems(); }
-				catch (...) { LOG_WARN("Enemies: exception resolving Mass subsystems."); }
+				try
+				{
+					RescanMassSubsystems();
+				}
+				catch (...)
+				{
+					LOG_WARN("Enemies: exception resolving Mass subsystems.");
+				}
 			}
 
-			try { RescanEnemies(); }
-			catch (...) { LOG_WARN("Enemies: exception scanning GObjects."); }
+			try
+			{
+				RescanEnemies();
+			}
+			catch (...)
+			{
+				LOG_WARN("Enemies: exception scanning GObjects.");
+			}
 		}
 
-		if (!disableAI && g_lastDisableAI)
-			RestoreDisableAI();
+		if (!disableAI && g_lastDisableAI) RestoreDisableAI();
 		g_lastDisableAI = disableAI;
-		if (!oneHitKill && !g_loweredHealth.empty())
-			RestoreLoweredHealth();
+		if (!oneHitKill && !g_loweredHealth.empty()) RestoreLoweredHealth();
 
 		if (disableAI || oneHitKill)
 		{
 			for (TrackedEnemy& enemy : g_enemies)
 			{
 				SDK::AMassEnemyCharacterBase* actor = enemy.actor.Get();
-				if (!actor)
-					continue;
+				if (!actor) continue;
 
 				try
 				{
-					if (disableAI)   EnforceDisableAI(actor, enemy);
-					if (oneHitKill)  EnforceOneHitKill(actor, enemy.agent.Get());
+					if (disableAI) EnforceDisableAI(actor, enemy);
+					if (oneHitKill) EnforceOneHitKill(actor, enemy.agent.Get());
 				}
 				catch (...)
 				{
@@ -600,44 +607,46 @@ namespace BetterCheats::Panels::Enemies
 	void PrepareHealthReads(float deltaSeconds)
 	{
 		// Called by the weapon hit tracker, which runs whether or not this feature is on.
-		if (!Features::Usable(Features::Enemies))
-			return;
+		if (!Features::Usable(Features::Enemies)) return;
 		static float cooldown = 0.0f;
 		cooldown -= deltaSeconds;
-		if (g_entitySubsystem.Get() && g_actorSubsystem.Get())
-			return;
-		if (cooldown > 0.0f)
-			return;
+		if (g_entitySubsystem.Get() && g_actorSubsystem.Get()) return;
+		if (cooldown > 0.0f) return;
 		cooldown = 1.0f;
-		try { RescanMassSubsystems(); }
-		catch (...) { LOG_WARN("Enemies: exception resolving Mass subsystems."); }
+		try
+		{
+			RescanMassSubsystems();
+		}
+		catch (...)
+		{
+			LOG_WARN("Enemies: exception resolving Mass subsystems.");
+		}
 	}
 
 	bool TryReadMassHealth(SDK::AActor* actor, float& hp)
 	{
-		if (!Features::Usable(Features::Enemies))
-			return false;
-		if (!actor || !actor->IsA(SDK::AMassEnemyCharacterBase::StaticClass()))
-			return false;
+		if (!Features::Usable(Features::Enemies)) return false;
+		if (!actor || !actor->IsA(SDK::AMassEnemyCharacterBase::StaticClass())) return false;
 		try
 		{
-			const void* fragment = ResolveHealthFragment(static_cast<SDK::AMassEnemyCharacterBase*>(actor));
-			const float* value = BetterCheats::Fields::MassEnemyHealthFragment_HP.In(fragment);
-			if (!value)
-				return false;
+			const void*  fragment = ResolveHealthFragment(static_cast<SDK::AMassEnemyCharacterBase*>(actor));
+			const float* value    = BetterCheats::Fields::MassEnemyHealthFragment_HP.In(fragment);
+			if (!value) return false;
 			hp = *value;
 			return true;
 		}
-		catch (...) { return false; }
+		catch (...)
+		{
+			return false;
+		}
 	}
 
 	void ApplySavedConfig()
 	{
-		if (!SessionConfig::IsLoaded())
-			return;
+		if (!SessionConfig::IsLoaded()) return;
 
-		g_disableAI   = SessionConfig::Get("enemies.disableAI", false);
-		g_oneHitKill  = SessionConfig::Get("enemies.oneHitKill", false);
+		g_disableAI  = SessionConfig::Get("enemies.disableAI", false);
+		g_oneHitKill = SessionConfig::Get("enemies.oneHitKill", false);
 
 		LOG_INFO("Enemies: applied saved config for session '%s'.", SessionConfig::GetSessionName().c_str());
 	}
@@ -666,8 +675,7 @@ namespace BetterCheats::Panels::Enemies
 		imgui->SetItemTooltip("Pins every tracked enemy's health to 1 — any hit, even chip damage, finishes them.");
 
 		// Nothing is tracked while the section is greyed, so there is no count.
-		if (greyed)
-			return;
+		if (greyed) return;
 
 		int count;
 		{

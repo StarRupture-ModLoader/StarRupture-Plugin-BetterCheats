@@ -20,8 +20,8 @@ namespace BetterCheats::Panels
 
 	void RenderPlayer_ItemSpawner(IModLoaderImGui* imgui)
 	{
-		ServerLink::Section(imgui, Features::Items, ServerLink::Op::Give,
-			[&](bool greyed) { Items::RenderImGui(imgui, greyed); },
+		ServerLink::Section(
+			imgui, Features::Items, ServerLink::Op::Give, [&](bool greyed) { Items::RenderImGui(imgui, greyed); },
 			[&] { Items::RenderImGui(imgui, false, true); });
 	}
 

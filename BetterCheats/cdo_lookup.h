@@ -18,10 +18,9 @@ namespace BetterCheats
 	// A GObjects scan: gate every call behind CdoRetry::Due.
 	inline void* FindObjectByName(const char* objectName)
 	{
-		IPluginHooks* hooks = GetHooks();
+		IPluginHooks*        hooks  = GetHooks();
 		IPluginObjectWalker* walker = hooks ? hooks->ObjectWalker : nullptr;
-		if (!walker || !walker->IsReady())
-			return nullptr;
+		if (!walker || !walker->IsReady()) return nullptr;
 		return walker->FindFirstObjectByName(objectName);
 	}
 
@@ -33,9 +32,9 @@ namespace BetterCheats
 	struct CdoFieldHandle
 	{
 		ObjectRef<SDK::UObject> object;
-		PluginPropertyHandle    property      = nullptr;
-		bool                    ok            = false;
-		bool                    loggedMiss    = false;
+		PluginPropertyHandle    property   = nullptr;
+		bool                    ok         = false;
+		bool                    loggedMiss = false;
 		CdoRetry                retry;
 	};
 
@@ -45,27 +44,24 @@ namespace BetterCheats
 	// freed when their package unloads, so the cached CDO is checked on
 	// every use and looked up again once it's gone. Returns the live CDO,
 	// or null. `logTag` prefixes the log lines ("Weapons", "Tools").
-	inline SDK::UObject* ResolveCdoField(CdoFieldHandle& h, const char* className, const char* propertyName,
-		float deltaSeconds, const char* logTag)
+	inline SDK::UObject* ResolveCdoField(CdoFieldHandle& h, const char* className, const char* propertyName, float deltaSeconds,
+	                                     const char* logTag)
 	{
 		if (h.ok)
 		{
-			if (SDK::UObject* object = h.object.Get())
-				return object;
+			if (SDK::UObject* object = h.object.Get()) return object;
 
 			// Unloaded since it was resolved. Look it up again straight away.
 			h.ok = false;
 			h.retry.Reset();
 		}
 
-		if (!h.retry.Due(deltaSeconds))
-			return nullptr;
+		if (!h.retry.Due(deltaSeconds)) return nullptr;
 
-		IPluginHooks* hooks = GetHooks();
-		IPluginObjectWalker*     walker = hooks ? hooks->ObjectWalker     : nullptr;
+		IPluginHooks*            hooks  = GetHooks();
+		IPluginObjectWalker*     walker = hooks ? hooks->ObjectWalker : nullptr;
 		IPluginObjectProperties* props  = hooks ? hooks->ObjectProperties : nullptr;
-		if (!walker || !props || !walker->IsReady() || !props->IsReady())
-			return nullptr;   // not ready yet -- try again next cooldown
+		if (!walker || !props || !walker->IsReady() || !props->IsReady()) return nullptr; // not ready yet -- try again next cooldown
 
 		char cdoName[160];
 		snprintf(cdoName, sizeof(cdoName), "Default__%s", className);
@@ -74,8 +70,7 @@ namespace BetterCheats
 		{
 			if (!h.loggedMiss)
 			{
-				LOG_WARN("%s: CDO '%s' not found (yet) -- '%s' stays disabled until it resolves.",
-					logTag, cdoName, propertyName);
+				LOG_WARN("%s: CDO '%s' not found (yet) -- '%s' stays disabled until it resolves.", logTag, cdoName, propertyName);
 				h.loggedMiss = true;
 			}
 			return nullptr;
@@ -86,8 +81,7 @@ namespace BetterCheats
 		{
 			if (!h.loggedMiss)
 			{
-				LOG_WARN("%s: property '%s::%s' not found or not a float -- row stays disabled.",
-					logTag, className, propertyName);
+				LOG_WARN("%s: property '%s::%s' not found or not a float -- row stays disabled.", logTag, className, propertyName);
 				h.loggedMiss = true;
 			}
 			return nullptr;

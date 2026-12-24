@@ -42,8 +42,8 @@ namespace BetterCheats::Panels::Power
 			std::string                      assetName;
 			std::string                      name;
 			SDK::ECrMassElectricityAgentType type;
-			float                             value;
-			float                             defaultValue;
+			float                            value;
+			float                            defaultValue;
 		};
 
 		// g_entries is only ever touched from RenderImGui() (the render thread).
@@ -56,10 +56,10 @@ namespace BetterCheats::Panels::Power
 		{
 			std::string assetName;
 			std::string name;
-			float       value;   // this game's own, which the server's starts from
+			float       value; // this game's own, which the server's starts from
 		};
-		std::vector<ServerBuilding> g_serverBuildings;   // under g_pendingMutex
-		std::optional<uint32_t>     g_serverScan;        // under g_pendingMutex: the connection it was for
+		std::vector<ServerBuilding> g_serverBuildings; // under g_pendingMutex
+		std::optional<uint32_t>     g_serverScan;      // under g_pendingMutex: the connection it was for
 
 		// Pristine (unmodified) ElectricityValue per asset, captured the first time
 		// a config asset is seen — i.e. before any override from this session has
@@ -71,21 +71,21 @@ namespace BetterCheats::Panels::Power
 		// so ReleaseValues can put their pristine values back. Game thread only.
 		std::unordered_map<std::string, std::string> g_applied;
 
-		std::mutex              g_pendingMutex;
-		std::vector<PowerEntry> g_pendingEntries;
-		bool                    g_pendingReady = false;
-		std::atomic<bool>       g_refreshInFlight{ false };
-		bool                    g_scanSkipped = false;   // game thread only
-		std::chrono::steady_clock::time_point g_nextRetry; // game thread only
+		std::mutex                            g_pendingMutex;
+		std::vector<PowerEntry>               g_pendingEntries;
+		bool                                  g_pendingReady = false;
+		std::atomic<bool>                     g_refreshInFlight{ false };
+		bool                                  g_scanSkipped = false; // game thread only
+		std::chrono::steady_clock::time_point g_nextRetry;           // game thread only
 
 		const char* AgentTypeName(SDK::ECrMassElectricityAgentType type)
 		{
 			switch (type)
 			{
-			case SDK::ECrMassElectricityAgentType::Producer:  return "Producer";
-			case SDK::ECrMassElectricityAgentType::Consumer:  return "Consumer";
-			case SDK::ECrMassElectricityAgentType::Conductor: return "Conductor";
-			default:                                          return "None";
+				case SDK::ECrMassElectricityAgentType::Producer: return "Producer";
+				case SDK::ECrMassElectricityAgentType::Consumer: return "Consumer";
+				case SDK::ECrMassElectricityAgentType::Conductor: return "Conductor";
+				default: return "None";
 			}
 		}
 
@@ -97,25 +97,24 @@ namespace BetterCheats::Panels::Power
 		// regardless of whether the current world has spawned anything that
 		// references them yet.
 		// -------------------------------------------------------------------------
-		using StaticFindObjectByNameFn = SDK::UObject*  (__fastcall*)(SDK::UClass*, SDK::UObject*, const wchar_t*, bool);
-		using FindPackageFn            = SDK::UPackage* (__fastcall*)(SDK::UObject*, const wchar_t*);
-		using PackageFullyLoadFn       = void           (__fastcall*)(SDK::UPackage*);
-		using LoadPackageFn            = SDK::UPackage* (__fastcall*)(SDK::UPackage*, const wchar_t*, uint32_t, void*, const void*);
+		using StaticFindObjectByNameFn = SDK::UObject*(__fastcall*)(SDK::UClass*, SDK::UObject*, const wchar_t*, bool);
+		using FindPackageFn            = SDK::UPackage*(__fastcall*)(SDK::UObject*, const wchar_t*);
+		using PackageFullyLoadFn       = void(__fastcall*)(SDK::UPackage*);
+		using LoadPackageFn            = SDK::UPackage*(__fastcall*)(SDK::UPackage*, const wchar_t*, uint32_t, void*, const void*);
 
 		StaticFindObjectByNameFn g_staticFindObjectByName = nullptr;
-		FindPackageFn            g_findPackage             = nullptr;
-		PackageFullyLoadFn       g_packageFullyLoad        = nullptr;
-		LoadPackageFn            g_loadPackage             = nullptr;
-		bool                     g_engineFnsResolveTried   = false;
+		FindPackageFn            g_findPackage            = nullptr;
+		PackageFullyLoadFn       g_packageFullyLoad       = nullptr;
+		LoadPackageFn            g_loadPackage            = nullptr;
+		bool                     g_engineFnsResolveTried  = false;
 
 		bool ResolveEngineLookupFunctions()
 		{
-			if (g_engineFnsResolveTried)
-				return g_staticFindObjectByName && g_findPackage && g_packageFullyLoad && g_loadPackage;
+			if (g_engineFnsResolveTried) return g_staticFindObjectByName && g_findPackage && g_packageFullyLoad && g_loadPackage;
 
 			g_engineFnsResolveTried = true;
 
-			IPluginHooks* hooks = GetHooks();
+			IPluginHooks*        hooks  = GetHooks();
 			IPluginEngineEvents* engine = hooks ? hooks->Engine : nullptr;
 			if (!engine)
 			{
@@ -125,19 +124,17 @@ namespace BetterCheats::Panels::Power
 
 			if (uintptr_t address = engine->GetStaticFindObjectByNameAddress())
 				g_staticFindObjectByName = reinterpret_cast<StaticFindObjectByNameFn>(address);
-			if (uintptr_t address = engine->GetFindPackageAddress())
-				g_findPackage = reinterpret_cast<FindPackageFn>(address);
+			if (uintptr_t address = engine->GetFindPackageAddress()) g_findPackage = reinterpret_cast<FindPackageFn>(address);
 			if (uintptr_t address = engine->GetPackageFullyLoadAddress())
 				g_packageFullyLoad = reinterpret_cast<PackageFullyLoadFn>(address);
-			if (uintptr_t address = engine->GetLoadPackageAddress())
-				g_loadPackage = reinterpret_cast<LoadPackageFn>(address);
+			if (uintptr_t address = engine->GetLoadPackageAddress()) g_loadPackage = reinterpret_cast<LoadPackageFn>(address);
 
 			if (!g_staticFindObjectByName || !g_findPackage || !g_packageFullyLoad || !g_loadPackage)
 			{
 				LOG_WARN("Power: failed to resolve object/package lookup functions "
-					"(StaticFindObject=%p FindPackage=%p FullyLoad=%p LoadPackage=%p) - building list will be incomplete.",
-					reinterpret_cast<void*>(g_staticFindObjectByName), reinterpret_cast<void*>(g_findPackage),
-					reinterpret_cast<void*>(g_packageFullyLoad), reinterpret_cast<void*>(g_loadPackage));
+				         "(StaticFindObject=%p FindPackage=%p FullyLoad=%p LoadPackage=%p) - building list will be incomplete.",
+				         reinterpret_cast<void*>(g_staticFindObjectByName), reinterpret_cast<void*>(g_findPackage),
+				         reinterpret_cast<void*>(g_packageFullyLoad), reinterpret_cast<void*>(g_loadPackage));
 				return false;
 			}
 
@@ -183,8 +180,7 @@ namespace BetterCheats::Panels::Power
 			if (!cdo) return nullptr;
 
 			static SDK::UFunction* func = nullptr;
-			if (!func)
-				func = SDK::UAssetRegistryHelpers::StaticClass()->GetFunction("AssetRegistryHelpers", "GetAssetRegistry");
+			if (!func) func = SDK::UAssetRegistryHelpers::StaticClass()->GetFunction("AssetRegistryHelpers", "GetAssetRegistry");
 			if (!func)
 			{
 				LOG_WARN("Power: could not resolve UAssetRegistryHelpers::GetAssetRegistry.");
@@ -192,7 +188,7 @@ namespace BetterCheats::Panels::Power
 			}
 
 			SDK::Params::AssetRegistryHelpers_GetAssetRegistry parms{};
-			const auto flags = func->FunctionFlags;
+			const auto                                         flags = func->FunctionFlags;
 			func->FunctionFlags |= 0x400;
 			cdo->ProcessEvent(func, &parms);
 			func->FunctionFlags = flags;
@@ -200,14 +196,14 @@ namespace BetterCheats::Panels::Power
 			return parms.ReturnValue.GetObjectRef();
 		}
 
-		bool CallGetAssetsByClass(SDK::IAssetRegistry* registry, const SDK::FTopLevelAssetPath& classPath, SDK::TArray<SDK::FAssetData>& outAssets)
+		bool CallGetAssetsByClass(SDK::IAssetRegistry* registry, const SDK::FTopLevelAssetPath& classPath,
+		                          SDK::TArray<SDK::FAssetData>& outAssets)
 		{
 			SDK::UObject* registryObject = registry ? registry->AsUObject() : nullptr;
 			if (!registryObject) return false;
 
 			static SDK::UFunction* func = nullptr;
-			if (!func)
-				func = SDK::IAssetRegistry::StaticClass()->GetFunction("AssetRegistry", "GetAssetsByClass");
+			if (!func) func = SDK::IAssetRegistry::StaticClass()->GetFunction("AssetRegistry", "GetAssetsByClass");
 			if (!func)
 			{
 				LOG_WARN("Power: could not resolve IAssetRegistry::GetAssetsByClass.");
@@ -215,7 +211,7 @@ namespace BetterCheats::Panels::Power
 			}
 
 			SDK::Params::AssetRegistry_GetAssetsByClass parms{};
-			parms.ClassPathName    = classPath;
+			parms.ClassPathName     = classPath;
 			parms.bSearchSubClasses = true;
 
 			const auto flags = func->FunctionFlags;
@@ -254,14 +250,13 @@ namespace BetterCheats::Panels::Power
 		// -------------------------------------------------------------------------
 		SDK::UMassEntityConfigAsset* ResolveConfigAsset(const std::string& packageName, const std::string& assetName)
 		{
-			if (packageName.empty() || !ResolveEngineLookupFunctions())
-				return nullptr;
+			if (packageName.empty() || !ResolveEngineLookupFunctions()) return nullptr;
 
 			SDK::UPackage* package = ForceLoadPackage(ToWide(packageName));
-			if (!package)
-				return nullptr;
+			if (!package) return nullptr;
 
-			SDK::UObject* obj = g_staticFindObjectByName(SDK::UMassEntityConfigAsset::StaticClass(), package, ToWide(assetName).c_str(), false);
+			SDK::UObject* obj =
+				g_staticFindObjectByName(SDK::UMassEntityConfigAsset::StaticClass(), package, ToWide(assetName).c_str(), false);
 			return obj ? static_cast<SDK::UMassEntityConfigAsset*>(obj) : nullptr;
 		}
 
@@ -291,11 +286,13 @@ namespace BetterCheats::Panels::Power
 				if (i > 0)
 				{
 					const char prev = s[i - 1];
-					const bool upperAfterLower = std::isupper(static_cast<unsigned char>(c)) && std::islower(static_cast<unsigned char>(prev));
-					const bool digitAfterAlpha = std::isdigit(static_cast<unsigned char>(c)) && std::isalpha(static_cast<unsigned char>(prev));
-					const bool alphaAfterDigit = std::isalpha(static_cast<unsigned char>(c)) && std::isdigit(static_cast<unsigned char>(prev));
-					if (upperAfterLower || digitAfterAlpha || alphaAfterDigit)
-						out += ' ';
+					const bool upperAfterLower =
+						std::isupper(static_cast<unsigned char>(c)) && std::islower(static_cast<unsigned char>(prev));
+					const bool digitAfterAlpha =
+						std::isdigit(static_cast<unsigned char>(c)) && std::isalpha(static_cast<unsigned char>(prev));
+					const bool alphaAfterDigit =
+						std::isalpha(static_cast<unsigned char>(c)) && std::isdigit(static_cast<unsigned char>(prev));
+					if (upperAfterLower || digitAfterAlpha || alphaAfterDigit) out += ' ';
 				}
 				out += c;
 			}
@@ -331,21 +328,23 @@ namespace BetterCheats::Panels::Power
 				SDK::UPackage* package = ForceLoadPackage(ToWide(packageName));
 				if (!package) continue;
 
-				SDK::UObject* obj = g_staticFindObjectByName(SDK::UCrBuildingData::StaticClass(), package, ToWide(assetName).c_str(), false);
+				SDK::UObject* obj =
+					g_staticFindObjectByName(SDK::UCrBuildingData::StaticClass(), package, ToWide(assetName).c_str(), false);
 				if (!obj) continue;
 
 				auto* building = static_cast<SDK::UCrBuildingData*>(obj);
 
-				const SDK::FAuAPMassSpawnedEntityType* entityType = BetterCheats::Fields::AuActorPlacementData_EntityType.In(static_cast<const void*>(building));
-				const auto* entityConfig = BetterCheats::Fields::AuAPMassSpawnedEntityType_EntityConfig.In(static_cast<const void*>(entityType));
+				const SDK::FAuAPMassSpawnedEntityType* entityType =
+					BetterCheats::Fields::AuActorPlacementData_EntityType.In(static_cast<const void*>(building));
+				const auto* entityConfig =
+					BetterCheats::Fields::AuAPMassSpawnedEntityType_EntityConfig.In(static_cast<const void*>(entityType));
 				const SDK::FText* buildingText = BetterCheats::Fields::CrBuildingData_BuildingName.In(static_cast<const void*>(building));
 				if (!entityConfig || !buildingText) continue;
 				const SDK::FName& cfgPackageName = entityConfig->ObjectID.AssetPath.PackageName;
 				if (cfgPackageName.IsNone()) continue;
 
 				std::string name = SDK::UKismetTextLibrary::Conv_TextToString(*buildingText).ToString();
-				if (name.empty() || name == "<MISSING STRING TABLE ENTRY>" || name == "None")
-					continue;
+				if (name.empty() || name == "<MISSING STRING TABLE ENTRY>" || name == "None") continue;
 
 				outNames[cfgPackageName.ToString()] = std::move(name);
 			}
@@ -363,14 +362,16 @@ namespace BetterCheats::Panels::Power
 		SDK::FCrElectricityParameters* TraitParameters(SDK::UCrElectricityTrait* trait)
 		{
 			if (!trait) return nullptr;
-			if (BetterCheats::Fields::CrElectricityTrait_Parameters.resolvedSize != BetterCheats::Fields::CrElectricityParameters_Size.resolvedSize)
+			if (BetterCheats::Fields::CrElectricityTrait_Parameters.resolvedSize !=
+			    BetterCheats::Fields::CrElectricityParameters_Size.resolvedSize)
 			{
 				static bool s_logged = false;
 				if (!s_logged)
 				{
 					s_logged = true;
 					LOG_WARN("Power: the trait's Parameters is 0x%X bytes but FCrElectricityParameters is 0x%X - machine power stays off.",
-						BetterCheats::Fields::CrElectricityTrait_Parameters.resolvedSize, BetterCheats::Fields::CrElectricityParameters_Size.resolvedSize);
+					         BetterCheats::Fields::CrElectricityTrait_Parameters.resolvedSize,
+					         BetterCheats::Fields::CrElectricityParameters_Size.resolvedSize);
 				}
 				return nullptr;
 			}
@@ -383,8 +384,7 @@ namespace BetterCheats::Panels::Power
 		PluginMap::StructBuffer SaveElectricityParameters(const void* params)
 		{
 			PluginMap::StructBuffer saved(BetterCheats::Fields::CrElectricityParameters_Size);
-			if (!saved.CopyFrom(params))
-				return PluginMap::StructBuffer();
+			if (!saved.CopyFrom(params)) return PluginMap::StructBuffer();
 			return saved;
 		}
 
@@ -404,8 +404,9 @@ namespace BetterCheats::Panels::Power
 			// The scan re-applies the persisted overrides, so a host that switched the
 			// Power section off after this was posted must not get them written.
 			// For a server the scan only collects names: nothing is written.
-			const bool forServer = BetterCheats::Features::StateOf(BetterCheats::Features::Power) == BetterCheats::Features::Why::ServerOnly
-				&& BetterCheats::ServerLink::Blocker(BetterCheats::ServerLink::Op::Power).empty();
+			const bool forServer =
+				BetterCheats::Features::StateOf(BetterCheats::Features::Power) == BetterCheats::Features::Why::ServerOnly &&
+				BetterCheats::ServerLink::Blocker(BetterCheats::ServerLink::Op::Power).empty();
 			if (!BetterCheats::Features::Usable(BetterCheats::Features::Power) && !forServer)
 			{
 				g_refreshInFlight.store(false, std::memory_order_release);
@@ -421,15 +422,15 @@ namespace BetterCheats::Panels::Power
 				return;
 			}
 
-			std::vector<PowerEntry> entries;
+			std::vector<PowerEntry>     entries;
 			std::vector<ServerBuilding> serverBuildings;
 
 			try
 			{
 				if (ResolveEngineLookupFunctions())
 				{
-					SDK::UObject* registryObject = CallGetAssetRegistry();
-					SDK::IAssetRegistry* registry = registryObject ? reinterpret_cast<SDK::IAssetRegistry*>(registryObject) : nullptr;
+					SDK::UObject*        registryObject = CallGetAssetRegistry();
+					SDK::IAssetRegistry* registry       = registryObject ? reinterpret_cast<SDK::IAssetRegistry*>(registryObject) : nullptr;
 					if (!registry)
 					{
 						LOG_WARN("Power: could not resolve the asset registry.");
@@ -461,33 +462,34 @@ namespace BetterCheats::Panels::Power
 								continue;
 							}
 
-							SDK::UObject* obj = g_staticFindObjectByName(SDK::UMassEntityConfigAsset::StaticClass(), package, ToWide(assetName).c_str(), false);
+							SDK::UObject* obj = g_staticFindObjectByName(SDK::UMassEntityConfigAsset::StaticClass(), package,
+							                                             ToWide(assetName).c_str(), false);
 							if (!obj)
 							{
-								LOG_DEBUG("Power:   [%s] StaticFindObject could not find MassEntityConfigAsset in package '%s'.", assetName.c_str(), packageName.c_str());
+								LOG_DEBUG("Power:   [%s] StaticFindObject could not find MassEntityConfigAsset in package '%s'.",
+								          assetName.c_str(), packageName.c_str());
 								continue;
 							}
 
 							auto* configAsset = static_cast<SDK::UMassEntityConfigAsset*>(obj);
 
-							SDK::UCrElectricityTrait* trait = FindElectricityTrait(configAsset);
-							SDK::FCrElectricityParameters* params = TraitParameters(trait);
-							const SDK::ECrMassElectricityAgentType* agentType = BetterCheats::Fields::CrElectricityParameters_Type.In(params);
+							SDK::UCrElectricityTrait*               trait  = FindElectricityTrait(configAsset);
+							SDK::FCrElectricityParameters*          params = TraitParameters(trait);
+							const SDK::ECrMassElectricityAgentType* agentType =
+								BetterCheats::Fields::CrElectricityParameters_Type.In(params);
 							float* electricity = BetterCheats::Fields::CrElectricityParameters_ElectricityValue.In(params);
-							if (!params || !agentType || !electricity || *agentType == SDK::ECrMassElectricityAgentType::None)
-								continue;
+							if (!params || !agentType || !electricity || *agentType == SDK::ECrMassElectricityAgentType::None) continue;
 
 							PowerEntry entry{};
 							entry.packageName = packageName;
 							entry.assetName   = assetName;
 
-							auto it = configNames.find(packageName);
+							auto it    = configNames.find(packageName);
 							entry.name = (it != configNames.end()) ? it->second : PrettifyAssetName(assetName);
 
 							if (forServer)
 							{
-								if (*electricity != 0.0f)
-									serverBuildings.push_back({ assetName, entry.name, *electricity });
+								if (*electricity != 0.0f) serverBuildings.push_back({ assetName, entry.name, *electricity });
 								continue;
 							}
 
@@ -495,8 +497,7 @@ namespace BetterCheats::Panels::Power
 							entry.value = *electricity;
 
 							auto defaultIt = g_defaults.find(entry.assetName);
-							if (defaultIt == g_defaults.end())
-								defaultIt = g_defaults.emplace(entry.assetName, *electricity).first;
+							if (defaultIt == g_defaults.end()) defaultIt = g_defaults.emplace(entry.assetName, *electricity).first;
 							entry.defaultValue = defaultIt->second;
 
 							// A building whose authored value is zero neither produces nor
@@ -504,8 +505,8 @@ namespace BetterCheats::Panels::Power
 							// it out of the list entirely rather than showing a dead row.
 							if (entry.defaultValue == 0.0f)
 							{
-								LOG_DEBUG("Power:   [%s] skipping - authored ElectricityValue is zero (type=%s).",
-									entry.name.c_str(), AgentTypeName(entry.type));
+								LOG_DEBUG("Power:   [%s] skipping - authored ElectricityValue is zero (type=%s).", entry.name.c_str(),
+								          AgentTypeName(entry.type));
 								continue;
 							}
 
@@ -518,11 +519,11 @@ namespace BetterCheats::Panels::Power
 								const float overrideValue = overrideJson.get<float>();
 								if (overrideValue != *electricity)
 								{
-									LOG_DEBUG("Power:   [%s] re-applying persisted override %.2f -> %.2f.",
-										entry.name.c_str(), *electricity, overrideValue);
+									LOG_DEBUG("Power:   [%s] re-applying persisted override %.2f -> %.2f.", entry.name.c_str(),
+									          *electricity, overrideValue);
 
 									const PluginMap::StructBuffer oldParams = SaveElectricityParameters(params);
-									*electricity = overrideValue;
+									*electricity                            = overrideValue;
 
 									// Patch buildings already placed by this save's data so they
 									// don't sit on the default value until Apply is hit again.
@@ -533,9 +534,9 @@ namespace BetterCheats::Panels::Power
 								entry.value = overrideValue;
 							}
 
-							LOG_DEBUG("Power:   [%s] type=%s value=%.2f trait=%p configAsset=%p (asset '%s')",
-								entry.name.c_str(), AgentTypeName(entry.type), entry.value,
-								static_cast<void*>(trait), static_cast<void*>(configAsset), assetName.c_str());
+							LOG_DEBUG("Power:   [%s] type=%s value=%.2f trait=%p configAsset=%p (asset '%s')", entry.name.c_str(),
+							          AgentTypeName(entry.type), entry.value, static_cast<void*>(trait), static_cast<void*>(configAsset),
+							          assetName.c_str());
 
 							entries.push_back(std::move(entry));
 						}
@@ -547,10 +548,7 @@ namespace BetterCheats::Panels::Power
 				LOG_DEBUG("Power: exception while scanning electricity-using buildings.");
 			}
 
-			std::sort(entries.begin(), entries.end(), [](const PowerEntry& a, const PowerEntry& b)
-			{
-				return a.name < b.name;
-			});
+			std::sort(entries.begin(), entries.end(), [](const PowerEntry& a, const PowerEntry& b) { return a.name < b.name; });
 
 			LOG_INFO("Power: found %zu electricity-using building type(s).", entries.size());
 
@@ -575,8 +573,7 @@ namespace BetterCheats::Panels::Power
 		void RequestRescan()
 		{
 			bool expected = false;
-			if (!g_refreshInFlight.compare_exchange_strong(expected, true))
-				return;
+			if (!g_refreshInFlight.compare_exchange_strong(expected, true)) return;
 
 			IPluginHooks* hooks = GetHooks();
 			if (!hooks)
@@ -596,8 +593,7 @@ namespace BetterCheats::Panels::Power
 			std::vector<PowerEntry> incoming;
 			{
 				std::lock_guard<std::mutex> lock(g_pendingMutex);
-				if (!g_pendingReady)
-					return;
+				if (!g_pendingReady) return;
 
 				incoming = std::move(g_pendingEntries);
 				g_pendingEntries.clear();
@@ -617,8 +613,8 @@ namespace BetterCheats::Panels::Power
 		// Destroying and rebuilding the cached template forces it to re-run
 		// BuildTemplate against the trait's current (just-edited) Parameters.
 		// -------------------------------------------------------------------------
-		using DestroyEntityTemplateFn     = void       (__fastcall*)(SDK::FMassEntityConfig*, const SDK::UWorld*);
-		using GetOrCreateEntityTemplateFn = const void* (__fastcall*)(SDK::FMassEntityConfig*, const SDK::UWorld*);
+		using DestroyEntityTemplateFn     = void(__fastcall*)(SDK::FMassEntityConfig*, const SDK::UWorld*);
+		using GetOrCreateEntityTemplateFn = const void*(__fastcall*)(SDK::FMassEntityConfig*, const SDK::UWorld*);
 
 		DestroyEntityTemplateFn     g_destroyEntityTemplate     = nullptr;
 		GetOrCreateEntityTemplateFn g_getOrCreateEntityTemplate = nullptr;
@@ -626,8 +622,7 @@ namespace BetterCheats::Panels::Power
 
 		bool ResolveTemplateFunctions()
 		{
-			if (g_templateFnsResolveTried)
-				return g_destroyEntityTemplate && g_getOrCreateEntityTemplate;
+			if (g_templateFnsResolveTried) return g_destroyEntityTemplate && g_getOrCreateEntityTemplate;
 
 			g_templateFnsResolveTried = true;
 
@@ -660,8 +655,8 @@ namespace BetterCheats::Panels::Power
 			if (!ResolveTemplateFunctions())
 			{
 				LOG_WARN("Power: RebuildEntityTemplate skipped for '%s' - template functions unresolved "
-					"(Destroy=%p GetOrCreate=%p).", assetName,
-					reinterpret_cast<void*>(g_destroyEntityTemplate), reinterpret_cast<void*>(g_getOrCreateEntityTemplate));
+				         "(Destroy=%p GetOrCreate=%p).",
+				         assetName, reinterpret_cast<void*>(g_destroyEntityTemplate), reinterpret_cast<void*>(g_getOrCreateEntityTemplate));
 				return;
 			}
 
@@ -674,8 +669,8 @@ namespace BetterCheats::Panels::Power
 					return;
 				}
 
-				LOG_DEBUG("Power: rebuilding Mass entity template for '%s' (configAsset=%p, world=%p)...",
-					assetName, static_cast<void*>(configAsset), static_cast<void*>(world));
+				LOG_DEBUG("Power: rebuilding Mass entity template for '%s' (configAsset=%p, world=%p)...", assetName,
+				          static_cast<void*>(configAsset), static_cast<void*>(world));
 
 				g_destroyEntityTemplate(&configAsset->Config, world);
 				LOG_DEBUG("Power: DestroyEntityTemplate done for '%s'.", assetName);
@@ -712,19 +707,18 @@ namespace BetterCheats::Panels::Power
 		// a hardware one - this updates every entity sharing that block in place,
 		// with no entity iteration or BeginPlay hook required.
 		// -------------------------------------------------------------------------
-		using GetMassEntitySubsystemFn = void*    (__fastcall*)(SDK::UWorld*);
-		using FindOrAddConstSharedFn   = void*    (__fastcall*)(void*, uint32_t, const SDK::UScriptStruct*, const uint8_t*);
-		using GetStructInstanceCrc32Fn = uint32_t (__fastcall*)(const SDK::UScriptStruct*, const uint8_t*, uint32_t);
+		using GetMassEntitySubsystemFn = void*(__fastcall*)(SDK::UWorld*);
+		using FindOrAddConstSharedFn   = void*(__fastcall*)(void*, uint32_t, const SDK::UScriptStruct*, const uint8_t*);
+		using GetStructInstanceCrc32Fn = uint32_t(__fastcall*)(const SDK::UScriptStruct*, const uint8_t*, uint32_t);
 
-		GetMassEntitySubsystemFn g_getMassEntitySubsystem  = nullptr;
-		FindOrAddConstSharedFn   g_findOrAddConstShared    = nullptr;
-		GetStructInstanceCrc32Fn g_getStructInstanceCrc32  = nullptr;
+		GetMassEntitySubsystemFn g_getMassEntitySubsystem        = nullptr;
+		FindOrAddConstSharedFn   g_findOrAddConstShared          = nullptr;
+		GetStructInstanceCrc32Fn g_getStructInstanceCrc32        = nullptr;
 		bool                     g_sharedFragmentFnsResolveTried = false;
 
 		bool ResolveSharedFragmentFunctions()
 		{
-			if (g_sharedFragmentFnsResolveTried)
-				return g_getMassEntitySubsystem && g_findOrAddConstShared && g_getStructInstanceCrc32;
+			if (g_sharedFragmentFnsResolveTried) return g_getMassEntitySubsystem && g_findOrAddConstShared && g_getStructInstanceCrc32;
 
 			g_sharedFragmentFnsResolveTried = true;
 
@@ -756,12 +750,10 @@ namespace BetterCheats::Panels::Power
 		{
 			static SDK::UScriptStruct* s_struct = nullptr;
 			static bool                s_tried  = false;
-			if (s_tried)
-				return s_struct;
+			if (s_tried) return s_struct;
 			s_tried = true;
 
-			if (!ResolveEngineLookupFunctions())
-				return nullptr;
+			if (!ResolveEngineLookupFunctions()) return nullptr;
 
 			SDK::UPackage* chimeraPackage = g_findPackage(nullptr, L"/Script/Chimera");
 			if (!chimeraPackage)
@@ -770,10 +762,10 @@ namespace BetterCheats::Panels::Power
 				return nullptr;
 			}
 
-			SDK::UObject* obj = g_staticFindObjectByName(SDK::UScriptStruct::StaticClass(), chimeraPackage, L"CrElectricityParameters", false);
+			SDK::UObject* obj =
+				g_staticFindObjectByName(SDK::UScriptStruct::StaticClass(), chimeraPackage, L"CrElectricityParameters", false);
 			s_struct = obj ? static_cast<SDK::UScriptStruct*>(obj) : nullptr;
-			if (!s_struct)
-				LOG_WARN("Power: could not resolve UScriptStruct for CrElectricityParameters.");
+			if (!s_struct) LOG_WARN("Power: could not resolve UScriptStruct for CrElectricityParameters.");
 
 			return s_struct;
 		}
@@ -820,8 +812,7 @@ namespace BetterCheats::Panels::Power
 				}
 
 				SDK::UScriptStruct* paramsStruct = ResolveElectricityParametersStruct();
-				if (!paramsStruct)
-					return;
+				if (!paramsStruct) return;
 
 				void* container = BetterCheats::Fields::MassEntityManager_ConstSharedFragmentsContainer.In(entityManager);
 				if (!container)
@@ -852,13 +843,12 @@ namespace BetterCheats::Panels::Power
 				uint8_t* liveParams = reinterpret_cast<uint8_t*>(sharedMemory) + kStructUtilsHeaderSize;
 
 				float* liveValue = BetterCheats::Fields::CrElectricityParameters_ElectricityValue.In(liveParams);
-				if (!liveValue)
-					return;
+				if (!liveValue) return;
 				const float before = *liveValue;
-				*liveValue = newValue;
+				*liveValue         = newValue;
 
-				LOG_DEBUG("Power: patched existing shared ElectricityValue %.2f -> %.2f for '%s' (hash=%08X, block=%p).",
-					before, newValue, assetName, oldHash, sharedMemory);
+				LOG_DEBUG("Power: patched existing shared ElectricityValue %.2f -> %.2f for '%s' (hash=%08X, block=%p).", before, newValue,
+				          assetName, oldHash, sharedMemory);
 			}
 			catch (...)
 			{
@@ -878,10 +868,10 @@ namespace BetterCheats::Panels::Power
 			float       value;
 			// Set when this write restores the asset's pristine value, in which case
 			// the persisted override is cleared instead of updated.
-			bool        clearOverride;
+			bool clearOverride;
 			// False when the write only takes our override back out of the game
 			// (ReleaseValues): the saved value stays, to apply again later.
-			bool        persist = true;
+			bool persist = true;
 		};
 
 		void ApplyItemOnGameThread(const ApplyItem& item)
@@ -893,19 +883,18 @@ namespace BetterCheats::Panels::Power
 				// buildings" rescans available buildings) - re-resolve fresh
 				// before mutating anything or calling native template functions.
 				SDK::UMassEntityConfigAsset* configAsset = ResolveConfigAsset(item.packageName, item.assetName);
-				SDK::UCrElectricityTrait*    trait        = configAsset ? FindElectricityTrait(configAsset) : nullptr;
+				SDK::UCrElectricityTrait*    trait       = configAsset ? FindElectricityTrait(configAsset) : nullptr;
 
-				SDK::FCrElectricityParameters* params = TraitParameters(trait);
-				float* electricity = BetterCheats::Fields::CrElectricityParameters_ElectricityValue.In(params);
+				SDK::FCrElectricityParameters* params      = TraitParameters(trait);
+				float*                         electricity = BetterCheats::Fields::CrElectricityParameters_ElectricityValue.In(params);
 				if (trait && params && electricity)
 				{
 					const PluginMap::StructBuffer oldParams = SaveElectricityParameters(params);
-					const float oldValue = *electricity;
+					const float                   oldValue  = *electricity;
 
 					*electricity = item.value;
-					LOG_INFO("Power: set ElectricityValue %.2f -> %.2f on trait %p ('%s')%s.",
-						oldValue, item.value, static_cast<void*>(trait), item.assetName.c_str(),
-						item.clearOverride ? " [reset to default]" : "");
+					LOG_INFO("Power: set ElectricityValue %.2f -> %.2f on trait %p ('%s')%s.", oldValue, item.value,
+					         static_cast<void*>(trait), item.assetName.c_str(), item.clearOverride ? " [reset to default]" : "");
 
 					// Update buildings of this type already placed in the world -
 					// they reference the old shared FCrElectricityParameters block
@@ -919,8 +908,8 @@ namespace BetterCheats::Panels::Power
 				}
 				else
 				{
-					LOG_WARN("Power: ApplyItemOnGameThread could not re-resolve trait for '%s' (configAsset=%p).",
-						item.assetName.c_str(), static_cast<void*>(configAsset));
+					LOG_WARN("Power: ApplyItemOnGameThread could not re-resolve trait for '%s' (configAsset=%p).", item.assetName.c_str(),
+					         static_cast<void*>(configAsset));
 				}
 
 				// Persist the override so the next scan can re-apply it after the
@@ -937,8 +926,7 @@ namespace BetterCheats::Panels::Power
 				// Force the cached Mass entity template to rebuild from the trait's
 				// new value, so newly-spawned buildings of this type pick it up
 				// immediately instead of the stale baked value.
-				if (trait)
-					RebuildEntityTemplate(configAsset, item.assetName.c_str());
+				if (trait) RebuildEntityTemplate(configAsset, item.assetName.c_str());
 			}
 			catch (...)
 			{
@@ -950,16 +938,14 @@ namespace BetterCheats::Panels::Power
 		{
 			std::unique_ptr<std::vector<ApplyItem>> items(static_cast<std::vector<ApplyItem>*>(context));
 			// An edit still queued between worlds belongs to the world that ended.
-			if (!BetterCheats::Features::Usable(BetterCheats::Features::Power) || BetterCheats::GameContext::IsBetweenWorlds())
-				return;
+			if (!BetterCheats::Features::Usable(BetterCheats::Features::Power) || BetterCheats::GameContext::IsBetweenWorlds()) return;
 			for (const ApplyItem& item : *items)
 				ApplyItemOnGameThread(item);
 		}
 
 		void RequestApply(std::vector<ApplyItem> items)
 		{
-			if (items.empty())
-				return;
+			if (items.empty()) return;
 
 			IPluginHooks* hooks = GetHooks();
 			if (!hooks)
@@ -991,8 +977,7 @@ namespace BetterCheats::Panels::Power
 
 	void ApplySavedConfig()
 	{
-		if (!SessionConfig::IsLoaded())
-			return;
+		if (!SessionConfig::IsLoaded()) return;
 
 		// ScanEntriesOnGameThread re-applies any persisted "power.<assetName>"
 		// overrides as it discovers each electricity-using building, so a
@@ -1003,8 +988,7 @@ namespace BetterCheats::Panels::Power
 
 	void ResumeSkippedScan()
 	{
-		if (!g_scanSkipped)
-			return;
+		if (!g_scanSkipped) return;
 
 		g_scanSkipped = false;
 		RequestRescan();
@@ -1018,20 +1002,17 @@ namespace BetterCheats::Panels::Power
 		for (const auto& [assetName, packageName] : applied)
 		{
 			auto defaultIt = g_defaults.find(assetName);
-			if (defaultIt != g_defaults.end())
-				ApplyItemOnGameThread(ApplyItem{ packageName, assetName, defaultIt->second, true, false });
+			if (defaultIt != g_defaults.end()) ApplyItemOnGameThread(ApplyItem{ packageName, assetName, defaultIt->second, true, false });
 		}
 		// A write that could not be taken back stays listed for RetryRelease.
 	}
 
 	void RetryRelease()
 	{
-		if (g_applied.empty())
-			return;
+		if (g_applied.empty()) return;
 
 		const auto now = std::chrono::steady_clock::now();
-		if (now < g_nextRetry)
-			return;
+		if (now < g_nextRetry) return;
 
 		g_nextRetry = now + std::chrono::seconds(2);
 		ReleaseValues();
@@ -1044,19 +1025,17 @@ namespace BetterCheats::Panels::Power
 		for (const auto& [assetName, packageName] : g_applied)
 		{
 			// Looked up without loading: a package that is gone holds no override.
-			SDK::UPackage* package = g_findPackage(nullptr, ToWide(packageName).c_str());
-			auto defaultIt = g_defaults.find(assetName);
-			if (!package || defaultIt == g_defaults.end())
-				continue;
+			SDK::UPackage* package   = g_findPackage(nullptr, ToWide(packageName).c_str());
+			auto           defaultIt = g_defaults.find(assetName);
+			if (!package || defaultIt == g_defaults.end()) continue;
 
 			try
 			{
-				auto* configAsset = static_cast<SDK::UMassEntityConfigAsset*>(g_staticFindObjectByName(
-					SDK::UMassEntityConfigAsset::StaticClass(), package, ToWide(assetName).c_str(), false));
-				float* electricity = BetterCheats::Fields::CrElectricityParameters_ElectricityValue.In(
-					TraitParameters(FindElectricityTrait(configAsset)));
-				if (electricity)
-					*electricity = defaultIt->second;
+				auto* configAsset = static_cast<SDK::UMassEntityConfigAsset*>(
+					g_staticFindObjectByName(SDK::UMassEntityConfigAsset::StaticClass(), package, ToWide(assetName).c_str(), false));
+				float* electricity =
+					BetterCheats::Fields::CrElectricityParameters_ElectricityValue.In(TraitParameters(FindElectricityTrait(configAsset)));
+				if (electricity) *electricity = defaultIt->second;
 			}
 			catch (...)
 			{
@@ -1070,11 +1049,10 @@ namespace BetterCheats::Panels::Power
 	{
 		void RenderApplyHelp(IModLoaderImGui* imgui)
 		{
-			imgui->TextWrapped(
-				"Enter a value and click Apply to commit it. Applied edits update the "
-				"building's template for newly-placed buildings, and also patch "
-				"buildings already placed in the world. The reset arrow restores that "
-				"building's default value.");
+			imgui->TextWrapped("Enter a value and click Apply to commit it. Applied edits update the "
+			                   "building's template for newly-placed buildings, and also patch "
+			                   "buildings already placed in the world. The reset arrow restores that "
+			                   "building's default value.");
 		}
 	}
 
@@ -1082,7 +1060,7 @@ namespace BetterCheats::Panels::Power
 	{
 		using BetterCheats::ServerLink::Op;
 		static std::string s_selected;
-		static float       s_value = 100.0f;
+		static float       s_value      = 100.0f;
 		static uint32_t    s_connection = 0;
 
 		const uint32_t connection = BetterCheats::ServerLink::Connection();
@@ -1094,12 +1072,11 @@ namespace BetterCheats::Panels::Power
 		}
 
 		std::vector<ServerBuilding> buildings;
-		bool scanned = false;
+		bool                        scanned = false;
 		{
 			std::lock_guard<std::mutex> lock(g_pendingMutex);
 			scanned = g_serverScan == connection;
-			if (scanned)
-				buildings = g_serverBuildings;
+			if (scanned) buildings = g_serverBuildings;
 		}
 
 		// Drawn only while this page is shown, which is when the list is asked for.
@@ -1107,30 +1084,25 @@ namespace BetterCheats::Panels::Power
 		const auto listedValue = [&list](const std::string& asset) -> const BetterCheats::ServerProtocol::PowerValue*
 		{
 			for (const auto& one : list.values)
-				if (one.asset == asset)
-					return &one;
+				if (one.asset == asset) return &one;
 			return nullptr;
 		};
 		static uint64_t s_listSeen = 0;
 		if (s_listSeen != list.stamp)
 		{
 			s_listSeen = list.stamp;
-			if (const auto* one = listedValue(s_selected))
-				s_value = one->value;
+			if (const auto* one = listedValue(s_selected)) s_value = one->value;
 		}
 
 		imgui->SeparatorText("Power Output / Consumption");
 		const bool rescan = imgui->Button("Rescan##server_power");
-		if (rescan)
-			BetterCheats::ServerLink::RescanPowerList();
+		if (rescan) BetterCheats::ServerLink::RescanPowerList();
 		// Once, then on request: an empty result must not rescan every frame.
-		if (!scanned || rescan)
-			RequestRescan();
+		if (!scanned || rescan) RequestRescan();
 
 		const ServerBuilding* selected = nullptr;
 		for (const auto& building : buildings)
-			if (building.assetName == s_selected)
-				selected = &building;
+			if (building.assetName == s_selected) selected = &building;
 
 		if (imgui->BeginCombo("Building", selected ? selected->name.c_str() : "(select a building)"))
 		{
@@ -1139,9 +1111,9 @@ namespace BetterCheats::Panels::Power
 				imgui->PushIDStr(building.assetName.c_str());
 				if (imgui->Selectable(building.name.c_str(), &building == selected))
 				{
-					s_selected = building.assetName;
+					s_selected      = building.assetName;
 					const auto* one = listedValue(building.assetName);
-					s_value    = one ? one->value : building.value;
+					s_value         = one ? one->value : building.value;
 				}
 				imgui->PopID();
 			}
@@ -1151,45 +1123,38 @@ namespace BetterCheats::Panels::Power
 		imgui->InputFloat("Power##server_power", &s_value, 1.0f, 100.0f, "%.2f");
 		s_value = std::clamp(s_value, 0.01f, 1000000.0f);
 		imgui->TextWrapped(listedValue(s_selected)
-			? "Power starts at the value the server listed."
-			: "Power starts at the value in your own game, which may not be what the server has now.");
+							   ? "Power starts at the value the server listed."
+							   : "Power starts at the value in your own game, which may not be what the server has now.");
 		// Only a read-back counts them, and a change to power drops the count.
 		if (const std::string edited = BetterCheats::ServerLink::LastResult(Op::Power).Value("edited"); !edited.empty())
 			BetterCheats::ServerLink::Say(imgui, "Buildings with edited power on the server: " + edited);
 		// The names are this game's where it has the building, else the server's text.
 		for (const auto& one : list.values)
 		{
-			if (one.value == one.normal)
-				continue;
+			if (one.value == one.normal) continue;
 			std::string name = one.asset;
 			for (const auto& building : buildings)
-				if (building.assetName == one.asset)
-					name = building.name;
+				if (building.assetName == one.asset) name = building.name;
 			char numbers[96];
 			snprintf(numbers, sizeof(numbers), ": %.2f (normal %.2f)", one.value, one.normal);
 			BetterCheats::ServerLink::Say(imgui, name + numbers);
 		}
-		if (list.more)
-			imgui->TextWrapped("The server could not list every building, so more may be edited.");
-		if (!list.note.empty())
-			BetterCheats::ServerLink::Say(imgui, "Power list: " + list.note);
+		if (list.more) imgui->TextWrapped("The server could not list every building, so more may be edited.");
+		if (!list.note.empty()) BetterCheats::ServerLink::Say(imgui, "Power list: " + list.note);
 
 		char value[32];
 		snprintf(value, sizeof(value), "%.2f", s_value);
 
 		imgui->BeginDisabled(!selected);
 		if (imgui->Button("Apply##server_power"))
-			BetterCheats::ServerLink::Queue(Op::Power,
-				{ { "do", "set" }, { "building", s_selected }, { "value", value } });
+			BetterCheats::ServerLink::Queue(Op::Power, { { "do", "set" }, { "building", s_selected }, { "value", value } });
 		imgui->SameLine(0.0f, 8.0f);
 		if (imgui->Button("Reset##server_power"))
 			BetterCheats::ServerLink::Queue(Op::Power, { { "do", "reset" }, { "building", s_selected } });
 		imgui->EndDisabled();
 		imgui->SameLine(0.0f, 8.0f);
-		if (imgui->Button("Reset All##server_power"))
-			BetterCheats::ServerLink::Queue(Op::Power, { { "do", "reset-all" } });
-		if (!selected)
-			imgui->TextDisabled("Select a building to apply or reset it.");
+		if (imgui->Button("Reset All##server_power")) BetterCheats::ServerLink::Queue(Op::Power, { { "do", "reset-all" } });
+		if (!selected) imgui->TextDisabled("Select a building to apply or reset it.");
 	}
 
 	void RenderImGui(IModLoaderImGui* imgui, bool greyed)
@@ -1244,18 +1209,16 @@ namespace BetterCheats::Panels::Power
 			auto isBuiltin      = [](const char*) { return false; };
 			auto computeSuggest = [](char* out, int cap) { snprintf(out, cap, "Custom"); };
 
-			PluginPresets::RenderSavedRow(imgui, BetterCheats::g_presets, "power_saved_presets", "Power",
-				fields.data(), static_cast<int>(fields.size()), getLive, applyFields, isBuiltin, computeSuggest, s_presetRow);
+			PluginPresets::RenderSavedRow(imgui, BetterCheats::g_presets, "power_saved_presets", "Power", fields.data(),
+			                              static_cast<int>(fields.size()), getLive, applyFields, isBuiltin, computeSuggest, s_presetRow);
 		}
 		imgui->Spacing();
 
 		imgui->SeparatorText("Power Output / Consumption");
 
-		if (!g_loaded)
-			RequestRescan();
+		if (!g_loaded) RequestRescan();
 
-		if (imgui->Button("Rescan"))
-			RequestRescan();
+		if (imgui->Button("Rescan")) RequestRescan();
 
 		imgui->SameLine(0.0f, 8.0f);
 		if (imgui->Button("Reset All"))
@@ -1283,26 +1246,26 @@ namespace BetterCheats::Panels::Power
 
 		// One label column width for both tables, sized to the longest building
 		// name, same as every other section's rows.
-		const float labelReserve = BetterCheats::UI::PrescanLabelWidth(imgui, static_cast<int>(g_entries.size()),
-			[](int i) { return g_entries[i].name.c_str(); });
+		const float labelReserve =
+			BetterCheats::UI::PrescanLabelWidth(imgui, static_cast<int>(g_entries.size()), [](int i) { return g_entries[i].name.c_str(); });
 
-		auto renderSection = [&](const char* heading, const char* tableId, SDK::ECrMassElectricityAgentType filterType, const char* emptyText)
+		auto renderSection =
+			[&](const char* heading, const char* tableId, SDK::ECrMassElectricityAgentType filterType, const char* emptyText)
 		{
 			imgui->SeparatorText(heading);
 
 			if (imgui->BeginTable(tableId, 3, kTableFlags))
 			{
 				imgui->TableSetupColumn("Building", BetterCheats::UI::kColumnWidthFixed,
-					BetterCheats::UI::GetReadoutColumnWidth(imgui, labelReserve));
+				                        BetterCheats::UI::GetReadoutColumnWidth(imgui, labelReserve));
 				imgui->TableSetupColumn("Value", 0, 0.54f);
-				imgui->TableSetupColumn("",      0, 0.10f);
+				imgui->TableSetupColumn("", 0, 0.10f);
 
 				bool any = false;
 				for (auto& entry : g_entries)
 				{
 					const bool isProducer = entry.type == SDK::ECrMassElectricityAgentType::Producer;
-					if ((filterType == SDK::ECrMassElectricityAgentType::Producer) != isProducer)
-						continue;
+					if ((filterType == SDK::ECrMassElectricityAgentType::Producer) != isProducer) continue;
 
 					any = true;
 					imgui->TableNextRow(0, 0.0f);
@@ -1318,8 +1281,7 @@ namespace BetterCheats::Panels::Power
 					imgui->InputFloat("##value", &entry.value, 0.0f, 0.0f, "%.2f");
 
 					imgui->SameLine(0.0f, -1.0f);
-					if (imgui->Button("Apply"))
-						RequestApplyValue(entry.packageName, entry.assetName, entry.value);
+					if (imgui->Button("Apply")) RequestApplyValue(entry.packageName, entry.assetName, entry.value);
 
 					imgui->TableSetColumnIndex(2);
 					if (BetterCheats::UI::ResetButton(imgui, "##reset"))
@@ -1339,12 +1301,13 @@ namespace BetterCheats::Panels::Power
 
 				imgui->EndTable();
 
-				if (!any)
-					imgui->TextDisabled(emptyText);
+				if (!any) imgui->TextDisabled(emptyText);
 			}
 		};
 
-		renderSection("Producers", "##power_table_producers", SDK::ECrMassElectricityAgentType::Producer, "No power-producing buildings found.");
-		renderSection("Consumers", "##power_table_consumers", SDK::ECrMassElectricityAgentType::Consumer, "No power-consuming buildings found.");
+		renderSection("Producers", "##power_table_producers", SDK::ECrMassElectricityAgentType::Producer,
+		              "No power-producing buildings found.");
+		renderSection("Consumers", "##power_table_consumers", SDK::ECrMassElectricityAgentType::Consumer,
+		              "No power-consuming buildings found.");
 	}
 }

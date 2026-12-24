@@ -37,8 +37,14 @@ namespace BetterCheats::Panels::Skills
 		SDK::ACrPlayerControllerBase* GetLocalController()
 		{
 			SDK::UWorld* world = nullptr;
-			try { world = PluginSdkRuntime::GetWorld(); }
-			catch (...) { return nullptr; }
+			try
+			{
+				world = PluginSdkRuntime::GetWorld();
+			}
+			catch (...)
+			{
+				return nullptr;
+			}
 			if (!world) return nullptr;
 
 			SDK::APlayerController* pc = SDK::UGameplayStatics::GetPlayerController(world, 0);
@@ -55,10 +61,13 @@ namespace BetterCheats::Panels::Skills
 
 		// FTextKey is just a 4-byte interned-string-table index (confirmed in IDA —
 		// not reflected in the dumped SDK, so we mirror its layout locally).
-		struct FTextKey { int32_t Index; };
+		struct FTextKey
+		{
+			int32_t Index;
+		};
 
-		using MakeTextKeyFn           = void (__fastcall*)(FTextKey*, const wchar_t*);
-		using AsLocalizableAdvancedFn = SDK::FText* (__fastcall*)(SDK::FText*, const FTextKey*, const FTextKey*, const wchar_t*);
+		using MakeTextKeyFn           = void(__fastcall*)(FTextKey*, const wchar_t*);
+		using AsLocalizableAdvancedFn = SDK::FText*(__fastcall*)(SDK::FText*, const FTextKey*, const FTextKey*, const wchar_t*);
 
 		// Loc info confirmed via UCrUW_PlayerProgressionSkill::InitSkill — namespace is
 		// always "CrPlayerProgression"; keys/fallbacks below are keyed by raw skill ID
@@ -70,10 +79,9 @@ namespace BetterCheats::Panels::Skills
 			const char*    englishName; // used if the text trampolines are unavailable
 		};
 
-		constexpr SkillLocInfo kSkillLoc[] =
-		{
+		constexpr SkillLocInfo kSkillLoc[] = {
 			{ L"MovementSkill", L"MOVEMENT", "Movement" },
-			{ L"CombatSkill",   L"COMBAT",   "Combat"   },
+			{ L"CombatSkill", L"COMBAT", "Combat" },
 			{ L"SurvivalSkill", L"SURVIVAL", "Survival" },
 		};
 		constexpr int kSkillLocCount = sizeof(kSkillLoc) / sizeof(kSkillLoc[0]);
@@ -85,35 +93,30 @@ namespace BetterCheats::Panels::Skills
 		const std::string& LocalizedSkillName(uint8_t id)
 		{
 			static const std::string unknown = "Unknown";
-			if (id >= kSkillLocCount)
-				return unknown;
+			if (id >= kSkillLocCount) return unknown;
 
-			if (g_localizedReady[id])
-				return g_localizedNames[id];
+			if (g_localizedReady[id]) return g_localizedNames[id];
 
 			g_localizedNames[id] = kSkillLoc[id].englishName; // default until/unless localized
 			g_localizedReady[id] = true;
 
 			IPluginTextUtils* text = GetHooks() ? GetHooks()->Text : nullptr;
-			if (!text)
-				return g_localizedNames[id];
+			if (!text) return g_localizedNames[id];
 
 			const uintptr_t makeKeyAddr  = text->MakeTextKey();
 			const uintptr_t localizeAddr = text->AsLocalizable_Advanced();
-			if (!makeKeyAddr || !localizeAddr)
-				return g_localizedNames[id];
+			if (!makeKeyAddr || !localizeAddr) return g_localizedNames[id];
 
 			auto makeKey  = reinterpret_cast<MakeTextKeyFn>(makeKeyAddr);
 			auto localize = reinterpret_cast<AsLocalizableAdvancedFn>(localizeAddr);
 
 			FTextKey ns{};
 			FTextKey key{};
-			makeKey(&ns,  L"CrPlayerProgression");
+			makeKey(&ns, L"CrPlayerProgression");
 			makeKey(&key, kSkillLoc[id].locKey);
 
 			SDK::FText result{};
-			if (localize(&result, &ns, &key, kSkillLoc[id].fallback) && result.TextData)
-				g_localizedNames[id] = result.ToString();
+			if (localize(&result, &ns, &key, kSkillLoc[id].fallback) && result.TextData) g_localizedNames[id] = result.ToString();
 
 			return g_localizedNames[id];
 		}
@@ -127,8 +130,8 @@ namespace BetterCheats::Panels::Skills
 		// -------------------------------------------------------------------------
 		struct SkillsSnapshot
 		{
-			bool    hasController = false;
-			int     count = 0;
+			bool    hasController        = false;
+			int     count                = 0;
 			uint8_t skillIds[kMaxSkills] = {};
 			int32_t levels[kMaxSkills]   = {};
 		};
@@ -137,7 +140,11 @@ namespace BetterCheats::Panels::Skills
 		SkillsSnapshot g_snapshot;
 
 		// Edits queued by RenderImGui() (UI thread) for Tick() (game thread) to apply.
-		struct PendingEdit { bool pending = false; int32_t level = 0; };
+		struct PendingEdit
+		{
+			bool    pending = false;
+			int32_t level   = 0;
+		};
 
 		std::mutex  g_pendingMutex;
 		PendingEdit g_pendingLevel[kMaxSkills];
@@ -145,8 +152,7 @@ namespace BetterCheats::Panels::Skills
 
 		void QueueLevelEdit(int index, int32_t level)
 		{
-			if (index < 0 || index >= kMaxSkills)
-				return;
+			if (index < 0 || index >= kMaxSkills) return;
 
 			std::lock_guard<std::mutex> lock(g_pendingMutex);
 			g_pendingLevel[index] = { true, level };
@@ -167,16 +173,18 @@ namespace BetterCheats::Panels::Skills
 
 			if (pc)
 			{
-				const SDK::TArray<SDK::FCrSkillData>* skills = BetterCheats::Fields::CrPlayerControllerBase_PlayerSkills.In(static_cast<const void*>(pc));
+				const SDK::TArray<SDK::FCrSkillData>* skills =
+					BetterCheats::Fields::CrPlayerControllerBase_PlayerSkills.In(static_cast<const void*>(pc));
 				const bool stepable = skills && PluginMap::ElementAt(*skills, 0, BetterCheats::Fields::CrSkillData_Size);
 
 				const int rawCount = stepable ? skills->Num() : 0;
-				snapshot.count = rawCount < kMaxSkills ? rawCount : kMaxSkills;
+				snapshot.count     = rawCount < kMaxSkills ? rawCount : kMaxSkills;
 				for (int i = 0; i < snapshot.count; ++i)
 				{
 					const uint8_t* element = PluginMap::ElementAt(*skills, i, BetterCheats::Fields::CrSkillData_Size);
-					snapshot.skillIds[i] = static_cast<uint8_t>(BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrSkillData_Skill, element));
-					snapshot.levels[i]   = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrSkillData_Level, element);
+					snapshot.skillIds[i] =
+						static_cast<uint8_t>(BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrSkillData_Skill, element));
+					snapshot.levels[i] = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrSkillData_Level, element);
 				}
 			}
 
@@ -188,12 +196,10 @@ namespace BetterCheats::Panels::Skills
 		// the game thread.
 		void ApplyPendingEdits(SDK::ACrPlayerControllerBase* pc)
 		{
-			if (!pc)
-				return;
+			if (!pc) return;
 
 			SDK::TArray<SDK::FCrSkillData>* skills = BetterCheats::Fields::CrPlayerControllerBase_PlayerSkills.In(pc);
-			if (!skills || !PluginMap::ElementAt(*skills, 0, BetterCheats::Fields::CrSkillData_Size))
-				return;
+			if (!skills || !PluginMap::ElementAt(*skills, 0, BetterCheats::Fields::CrSkillData_Size)) return;
 
 			const int count = skills->Num();
 
@@ -213,12 +219,12 @@ namespace BetterCheats::Panels::Skills
 			for (int i = 0; i < count && i < kMaxSkills; ++i)
 			{
 				PendingEdit& edit = g_pendingLevel[i];
-				if (!edit.pending)
-					continue;
+				if (!edit.pending) continue;
 
 				BetterCheats::Fields::Store(BetterCheats::Fields::CrSkillData_Level,
-					PluginMap::ElementAt(*skills, i, BetterCheats::Fields::CrSkillData_Size), static_cast<int32_t>(edit.level));
-				edit.pending  = false;
+				                            PluginMap::ElementAt(*skills, i, BetterCheats::Fields::CrSkillData_Size),
+				                            static_cast<int32_t>(edit.level));
+				edit.pending = false;
 			}
 		}
 	}
@@ -229,8 +235,8 @@ namespace BetterCheats::Panels::Skills
 		{
 			imgui->Spacing();
 			imgui->TextColored(1.0f, 0.3f, 0.3f, 1.0f,
-				"Note: Setting skills here will persist in the player save file, "
-				"even if BetterCheats is later removed.");
+			                   "Note: Setting skills here will persist in the player save file, "
+			                   "even if BetterCheats is later removed.");
 		}
 	}
 
@@ -294,7 +300,7 @@ namespace BetterCheats::Panels::Skills
 		// skill even if the game ever reorders PlayerSkills.
 		{
 			static PluginPresets::RowState s_presetRow;
-			char keyBuf[kMaxSkills][16];
+			char                           keyBuf[kMaxSkills][16];
 			for (int i = 0; i < snapshot.count; ++i)
 				snprintf(keyBuf[i], sizeof(keyBuf[i]), "skill_%u", snapshot.skillIds[i]);
 
@@ -313,15 +319,14 @@ namespace BetterCheats::Panels::Skills
 			auto isBuiltin      = [](const char*) { return false; };
 			auto computeSuggest = [](char* out, int cap) { snprintf(out, cap, "Custom"); };
 
-			PluginPresets::RenderSavedRow(imgui, BetterCheats::g_presets, "skills_saved_presets", "Skills",
-				fields, snapshot.count, getLive, applyFields, isBuiltin, computeSuggest, s_presetRow);
+			PluginPresets::RenderSavedRow(imgui, BetterCheats::g_presets, "skills_saved_presets", "Skills", fields, snapshot.count, getLive,
+			                              applyFields, isBuiltin, computeSuggest, s_presetRow);
 		}
 		imgui->Spacing();
 
 		imgui->SeparatorText("Skill Progression");
 
-		if (imgui->Button("Max All Skills"))
-			QueueMaxAllSkills();
+		if (imgui->Button("Max All Skills")) QueueMaxAllSkills();
 
 		imgui->Spacing();
 		imgui->SeparatorText("Per-Skill Overrides");
@@ -346,8 +351,7 @@ namespace BetterCheats::Panels::Skills
 				imgui->TableSetColumnIndex(1);
 				imgui->SetNextItemWidth(-1.0f);
 				int level = snapshot.levels[i];
-				if (imgui->SliderInt("##level", &level, 0, 100, "%d"))
-					QueueLevelEdit(i, level);
+				if (imgui->SliderInt("##level", &level, 0, 100, "%d")) QueueLevelEdit(i, level);
 
 				imgui->PopID();
 			}

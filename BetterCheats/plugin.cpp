@@ -34,8 +34,8 @@
 #include "plugin_map.h"
 #include "map_fields.h"
 
-static IPluginSelf* g_self = nullptr;
-static bool g_enabled = true;
+static IPluginSelf* g_self    = nullptr;
+static bool         g_enabled = true;
 
 // Which sections PluginInit actually initialised (installed hooks, registered
 // keybinds). A host can switch a section's flag off after that, so PluginShutdown
@@ -110,8 +110,7 @@ static void SeedWasOn()
 // world's. Either may be null. Returns whether the section should tick.
 static bool FollowFlag(bool initRan, bool now, FlagEdge& edge, void (*released)(), void (*rearm)())
 {
-	if (!initRan)
-		return false;
+	if (!initRan) return false;
 
 	if (now != edge.was)
 	{
@@ -123,16 +122,14 @@ static bool FollowFlag(bool initRan, bool now, FlagEdge& edge, void (*released)(
 		else
 		{
 			edge.pending = false;
-			if (released)
-				released();
+			if (released) released();
 		}
 	}
 
 	if (edge.pending && SessionReady())
 	{
 		edge.pending = false;
-		if (rearm)
-			rearm();
+		if (rearm) rearm();
 	}
 	return now;
 }
@@ -160,20 +157,21 @@ static void ReleaseForShutGate()
 	Panels::Building::ForgetSettings();
 	FollowFlag(g_initRan.Inventory, false, g_wasOn.Inventory, &Panels::Inventory::ReleaseValues, nullptr);
 	FollowFlag(g_initRan.StackSize, false, g_wasOn.StackSize, &Panels::Inventory::ReleaseStackSizes, nullptr);
-	FollowFlag(g_initRan.Movement, false, g_wasOn.Movement,
-		[] { Panels::Movement::ReleaseValues(true); }, nullptr);
+	FollowFlag(g_initRan.Movement, false, g_wasOn.Movement, [] { Panels::Movement::ReleaseValues(true); }, nullptr);
 	// A denied section keeps the no-clip choice; a shut gate does not.
 	Panels::Movement::ForgetNoClipWish();
 	FollowFlag(g_initRan.Mining, false, g_wasOn.Mining, nullptr, nullptr);
-	if (g_initRan.Mining)
-		Panels::Tools::ForgetSettings();
+	if (g_initRan.Mining) Panels::Tools::ForgetSettings();
 	FollowFlag(g_initRan.Weapons, false, g_wasOn.Weapons, &Panels::Weapons::ReleaseValues, nullptr);
 	FollowFlag(g_initRan.Wave, false, g_wasOn.Wave, &Panels::Wave::ReleaseValues, nullptr);
 	FollowFlag(g_initRan.Enemies, false, g_wasOn.Enemies, &Panels::Enemies::ReleaseValues, nullptr);
 	FollowFlag(g_initRan.PowerSection, false, g_wasOn.PowerSection, &Panels::Power::ReleaseValues, nullptr);
 }
 
-IPluginSelf* GetSelf() { return g_self; }
+IPluginSelf* GetSelf()
+{
+	return g_self;
+}
 
 PluginPresets::Store BetterCheats::g_presets([](const char* msg) { LOG_WARN("%s", msg); });
 
@@ -184,16 +182,14 @@ PluginPresets::Store BetterCheats::g_presets([](const char* msg) { LOG_WARN("%s"
 static void GetPresetsFilePath(char* outPath, size_t outSize)
 {
 	HMODULE module = nullptr;
-	GetModuleHandleExA(
-		GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-		reinterpret_cast<LPCSTR>(&GetPresetsFilePath), &module);
+	GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+	                   reinterpret_cast<LPCSTR>(&GetPresetsFilePath), &module);
 
 	char path[MAX_PATH] = {};
 	GetModuleFileNameA(module, path, MAX_PATH);
 
 	char* lastSlash = strrchr(path, '\\');
-	if (lastSlash)
-		*lastSlash = '\0';
+	if (lastSlash) *lastSlash = '\0';
 
 	snprintf(outPath, outSize, "%s\\config\\BetterCheats-Presets.ini", path);
 }
@@ -203,20 +199,12 @@ static void GetPresetsFilePath(char* outPath, size_t outSize)
 #endif
 
 // The loader refuses a migrated plugin that names no game build, on every build.
-static_assert(PLUGIN_GAME_BUILT_CL != 0,
-	"No game build: use Game-SDK headers with build_cl.txt, or pass /p:PluginGameBuiltCL=<CL>");
+static_assert(PLUGIN_GAME_BUILT_CL != 0, "No game build: use Game-SDK headers with build_cl.txt, or pass /p:PluginGameBuiltCL=<CL>");
 
-static PluginInfo s_pluginInfo = {
-	"BetterCheats",
-	MODLOADER_BUILD_TAG,
-	"AlienX",
-	"Modular in-game cheat menu for StarRupture",
-	PLUGIN_DECLARED_INTERFACE,
-	PLUGIN_TARGET_CLIENT,
-	PLUGIN_GAME_BUILT_CL,
-	// Every detour checks its own feature and calls the original while that is off.
-	PLUGIN_MAP_MIGRATED | PLUGIN_HANDLES_HOST_DENY
-};
+static PluginInfo s_pluginInfo = { "BetterCheats", MODLOADER_BUILD_TAG, "AlienX", "Modular in-game cheat menu for StarRupture",
+                                   PLUGIN_DECLARED_INTERFACE, PLUGIN_TARGET_CLIENT, PLUGIN_GAME_BUILT_CL,
+                                   // Every detour checks its own feature and calls the original while that is off.
+                                   PLUGIN_MAP_MIGRATED | PLUGIN_HANDLES_HOST_DENY };
 
 // Keybind callback — fires on key press to toggle the menu
 static void OnToggleMenuPressed(EModKey /*key*/, EModKeyEvent /*event*/)
@@ -243,8 +231,7 @@ static void OnExperienceLoadComplete()
 	// this: the tick runs it when the gate opens.
 	BetterCheats::GameContext::RefreshJoinedClient();
 	g_loadWaiting = !BetterCheats::GameContext::AreCheatsAllowed();
-	if (g_loadWaiting)
-		return;
+	if (g_loadWaiting) return;
 
 	g_gateOpen = true;
 
@@ -259,14 +246,12 @@ static void OnExperienceLoadComplete()
 		BetterCheats::Panels::Inventory::ApplySavedStackConfig();
 	if (g_initRan.Movement && BetterCheats::Features::Usable(BetterCheats::Features::Movement))
 		BetterCheats::Panels::Movement::ApplySavedConfig();
-	if (g_initRan.Mining && BetterCheats::Features::Usable(BetterCheats::Features::Mining))
-		BetterCheats::Panels::Tools::ApplySavedConfig();
+	if (g_initRan.Mining && BetterCheats::Features::Usable(BetterCheats::Features::Mining)) BetterCheats::Panels::Tools::ApplySavedConfig();
 	if (g_initRan.Weapons && BetterCheats::Features::Usable(BetterCheats::Features::Weapons))
 		BetterCheats::Panels::Weapons::ApplySavedConfig();
 	if (g_initRan.PowerSection && BetterCheats::Features::Usable(BetterCheats::Features::Power))
 		BetterCheats::Panels::Power::ApplySavedConfig();
-	if (g_initRan.Wave && BetterCheats::Features::Usable(BetterCheats::Features::Wave))
-		BetterCheats::Panels::Wave::ApplySavedConfig();
+	if (g_initRan.Wave && BetterCheats::Features::Usable(BetterCheats::Features::Wave)) BetterCheats::Panels::Wave::ApplySavedConfig();
 	if (g_initRan.Enemies && BetterCheats::Features::Usable(BetterCheats::Features::Enemies))
 		BetterCheats::Panels::Enemies::ApplySavedConfig();
 
@@ -289,28 +274,22 @@ static void ForgetWorldSettings()
 		Panels::Attributes::ForgetWorld();
 		Panels::Attributes::ApplySavedConfig();
 	}
-	if (g_initRan.Inventory)
-		Panels::Inventory::ApplySavedConfig();
-	if (g_initRan.StackSize)
-		Panels::Inventory::ApplySavedStackConfig();
+	if (g_initRan.Inventory) Panels::Inventory::ApplySavedConfig();
+	if (g_initRan.StackSize) Panels::Inventory::ApplySavedStackConfig();
 	if (g_initRan.Movement)
 	{
 		Panels::Movement::ForgetWorld();
 		Panels::Movement::ApplySavedConfig();
 	}
-	if (g_initRan.Mining)
-		Panels::Tools::ApplySavedConfig();
-	if (g_initRan.Weapons)
-		Panels::Weapons::ApplySavedConfig();
-	if (g_initRan.Wave)
-		Panels::Wave::ApplySavedConfig();
+	if (g_initRan.Mining) Panels::Tools::ApplySavedConfig();
+	if (g_initRan.Weapons) Panels::Weapons::ApplySavedConfig();
+	if (g_initRan.Wave) Panels::Wave::ApplySavedConfig();
 	if (g_initRan.Enemies)
 	{
 		Panels::Enemies::ForgetWorld();
 		Panels::Enemies::ApplySavedConfig();
 	}
-	if (g_initRan.PowerSection)
-		Panels::Power::ForgetWorld();
+	if (g_initRan.PowerSection) Panels::Power::ForgetWorld();
 }
 
 static void OnAfterWorldEndPlay(SDK::UWorld* /*world*/, const char* name)
@@ -336,8 +315,7 @@ static void OnWorldBeginPlay(SDK::UWorld* /*world*/)
 	BetterCheats::g_cdoLookupGate.NewWorld();
 	// With no session loaded yet, a choice made here would not be held, so a
 	// later re-apply would lose it. A save that loads afterwards replaces this.
-	if (!BetterCheats::SessionConfig::IsLoaded())
-		BetterCheats::SessionConfig::StartUnsaved();
+	if (!BetterCheats::SessionConfig::IsLoaded()) BetterCheats::SessionConfig::StartUnsaved();
 	g_worldBegun = true;
 	BetterCheats::Panels::Inventory::ResumeStackListRefresh();
 	BetterCheats::Panels::Power::ResumeSkippedScan();
@@ -353,7 +331,7 @@ static void OnExperienceLoadCompleteOnGameThread(void* /*context*/)
 // no registry, so this answers false there.
 static bool IsPluginRunning(const char* name)
 {
-	IPluginHooks* hooks = GetHooks();
+	IPluginHooks*    hooks    = GetHooks();
 	IPluginRegistry* registry = PluginOptRegistry(hooks);
 	return registry && registry->GetPluginVersion(name, nullptr, 0);
 }
@@ -361,7 +339,7 @@ static bool IsPluginRunning(const char* name)
 // The loader's declared-features text, or -1 before it has finished starting.
 static int ReadDeclaredFeatures(char* buf, size_t size)
 {
-	IPluginHooks* hooks = GetHooks();
+	IPluginHooks*    hooks    = GetHooks();
 	IPluginRegistry* registry = PluginOptRegistry(hooks);
 	return registry ? registry->GetDeclaredFeatures(buf, size) : -1;
 }
@@ -399,7 +377,7 @@ static void OnEngineTick(float deltaSeconds)
 	// An audio option, not a cheat: it does not wait for the cheats gate, and it
 	// gives the sound back itself when the world goes away.
 	if (FollowFlag(g_initRan.WindMute, BetterCheats::Features::Usable(BetterCheats::Features::WindMute), g_wasOn.WindMute,
-			&BetterCheats::Panels::Wind::ReleaseValues, nullptr))
+	               &BetterCheats::Panels::Wind::ReleaseValues, nullptr))
 		BetterCheats::Panels::Wind::Tick(deltaSeconds);
 
 	if (!BetterCheats::GameContext::IsInChimeraMain())
@@ -439,8 +417,8 @@ static void OnEngineTick(float deltaSeconds)
 	// the first tick back.
 	{
 		using namespace BetterCheats;
-		if (FollowFlag(g_initRan.Stats, Features::Usable(Features::Stats), g_wasOn.Stats,
-				&Panels::Attributes::ReleaseValues, &Panels::Attributes::ApplySavedConfig))
+		if (FollowFlag(g_initRan.Stats, Features::Usable(Features::Stats), g_wasOn.Stats, &Panels::Attributes::ReleaseValues,
+		               &Panels::Attributes::ApplySavedConfig))
 			Panels::Attributes::Tick(deltaSeconds);
 		else if (g_initRan.Stats)
 			Panels::Attributes::RetryRelease();
@@ -449,50 +427,51 @@ static void OnEngineTick(float deltaSeconds)
 		// so any of them coming back on re-reads them all. Only Unlock All Buildings
 		// wrote something that has to be taken back, and only it has a tick of its
 		// own. The server's build parts are read whichever of them are on.
-		FollowFlag(g_initRan.BuildFree, Features::Usable(Features::BuildFree), g_wasOn.BuildFree,
-			nullptr, &Panels::Building::ApplySavedConfig);
-		FollowFlag(g_initRan.BuildAnywhere, Features::Usable(Features::BuildAnywhere), g_wasOn.BuildAnywhere,
-			nullptr, &Panels::Building::ApplySavedConfig);
+		FollowFlag(g_initRan.BuildFree, Features::Usable(Features::BuildFree), g_wasOn.BuildFree, nullptr,
+		           &Panels::Building::ApplySavedConfig);
+		FollowFlag(g_initRan.BuildAnywhere, Features::Usable(Features::BuildAnywhere), g_wasOn.BuildAnywhere, nullptr,
+		           &Panels::Building::ApplySavedConfig);
 		// Ticked either way: a server's unlock reaches a player whose own rules
 		// switched the feature off.
-		Panels::Building::Tick(FollowFlag(g_initRan.BuildUnlock, Features::Usable(Features::BuildUnlock),
-			g_wasOn.BuildUnlock, &Panels::Building::ReleaseValues, &Panels::Building::ApplySavedConfig));
+		Panels::Building::Tick(FollowFlag(g_initRan.BuildUnlock, Features::Usable(Features::BuildUnlock), g_wasOn.BuildUnlock,
+		                                  &Panels::Building::ReleaseValues, &Panels::Building::ApplySavedConfig));
 		Panels::Building::SyncServerBuild();
 
-		if (FollowFlag(g_initRan.Inventory, Features::Usable(Features::Inventory), g_wasOn.Inventory,
-				&Panels::Inventory::ReleaseValues, &Panels::Inventory::ApplySavedConfig))
+		if (FollowFlag(g_initRan.Inventory, Features::Usable(Features::Inventory), g_wasOn.Inventory, &Panels::Inventory::ReleaseValues,
+		               &Panels::Inventory::ApplySavedConfig))
 			Panels::Inventory::Tick(deltaSeconds);
-		if (FollowFlag(g_initRan.StackSize, Features::Usable(Features::StackSize), g_wasOn.StackSize,
-				&Panels::Inventory::ReleaseStackSizes, &Panels::Inventory::ApplySavedStackConfig))
+		if (FollowFlag(g_initRan.StackSize, Features::Usable(Features::StackSize), g_wasOn.StackSize, &Panels::Inventory::ReleaseStackSizes,
+		               &Panels::Inventory::ApplySavedStackConfig))
 			Panels::Inventory::TickStackSizes();
-		if (FollowFlag(g_initRan.Movement, Features::Usable(Features::Movement), g_wasOn.Movement,
-				[] { Panels::Movement::ReleaseValues(true); }, &Panels::Movement::ApplySavedConfig))
+		if (FollowFlag(
+				g_initRan.Movement, Features::Usable(Features::Movement), g_wasOn.Movement, [] { Panels::Movement::ReleaseValues(true); },
+				&Panels::Movement::ApplySavedConfig))
 			Panels::Movement::Tick(deltaSeconds);
 		if (Features::Usable(Features::Skills))
 			Panels::Skills::Tick(deltaSeconds);
 		else
 			Panels::Skills::DropPendingEdits();
-		if (FollowFlag(g_initRan.Mining, Features::Usable(Features::Mining), g_wasOn.Mining,
-				&Panels::Tools::ReleaseValues, &Panels::Tools::ApplySavedConfig))
+		if (FollowFlag(g_initRan.Mining, Features::Usable(Features::Mining), g_wasOn.Mining, &Panels::Tools::ReleaseValues,
+		               &Panels::Tools::ApplySavedConfig))
 			Panels::Tools::Tick(deltaSeconds);
 		else if (g_initRan.Mining)
 			Panels::Tools::RetryRelease();
-		if (FollowFlag(g_initRan.Weapons, Features::Usable(Features::Weapons), g_wasOn.Weapons,
-				&Panels::Weapons::ReleaseValues, &Panels::Weapons::ApplySavedConfig))
+		if (FollowFlag(g_initRan.Weapons, Features::Usable(Features::Weapons), g_wasOn.Weapons, &Panels::Weapons::ReleaseValues,
+		               &Panels::Weapons::ApplySavedConfig))
 			Panels::Weapons::Tick(deltaSeconds);
-		if (FollowFlag(g_initRan.Wave, Features::Usable(Features::Wave), g_wasOn.Wave,
-				&Panels::Wave::ReleaseValues, &Panels::Wave::ApplySavedConfig))
+		if (FollowFlag(g_initRan.Wave, Features::Usable(Features::Wave), g_wasOn.Wave, &Panels::Wave::ReleaseValues,
+		               &Panels::Wave::ApplySavedConfig))
 			Panels::Wave::Tick(deltaSeconds);
 		if (g_initRan.Corp && Features::Usable(Features::Corporations))
 			Panels::Corporations::Tick(deltaSeconds);
 		else
 			Panels::Corporations::DropPendingEdit();
-		if (FollowFlag(g_initRan.Enemies, Features::Usable(Features::Enemies), g_wasOn.Enemies,
-				&Panels::Enemies::ReleaseValues, &Panels::Enemies::ApplySavedConfig))
+		if (FollowFlag(g_initRan.Enemies, Features::Usable(Features::Enemies), g_wasOn.Enemies, &Panels::Enemies::ReleaseValues,
+		               &Panels::Enemies::ApplySavedConfig))
 			Panels::Enemies::Tick(deltaSeconds);
-		if (!FollowFlag(g_initRan.PowerSection, Features::Usable(Features::Power), g_wasOn.PowerSection,
-				&Panels::Power::ReleaseValues, &Panels::Power::ApplySavedConfig)
-			&& g_initRan.PowerSection)
+		if (!FollowFlag(g_initRan.PowerSection, Features::Usable(Features::Power), g_wasOn.PowerSection, &Panels::Power::ReleaseValues,
+		                &Panels::Power::ApplySavedConfig) &&
+		    g_initRan.PowerSection)
 			Panels::Power::RetryRelease();
 	}
 
@@ -508,7 +487,8 @@ static void OnEngineTick(float deltaSeconds)
 	BetterCheats::SessionConfig::Commit();
 }
 
-extern "C" {
+extern "C"
+{
 
 	__declspec(dllexport) PluginInfo* GetPluginInfo()
 	{
@@ -557,8 +537,7 @@ extern "C" {
 
 		LOG_INFO("Initializing game context and panels...");
 		BetterCheats::GameContext::Initialize(self);
-		if (BetterCheats::GameContext::IsInChimeraMain())
-			BetterCheats::GameContext::RefreshJoinedClient();
+		if (BetterCheats::GameContext::IsInChimeraMain()) BetterCheats::GameContext::RefreshJoinedClient();
 
 		LOG_INFO("Initializing Attribute panel...");
 		if (BetterCheats::Features::Built(BetterCheats::Features::Stats))
@@ -726,31 +705,21 @@ extern "C" {
 		// detours that no longer existed, and ACrCharacterPlayerBase::Tick calls
 		// GetMiningDamage every frame.
 		// Detached first, a fault below is survivable.
-		if (g_initRan.Mining)
-			BetterCheats::Panels::Tools::Shutdown();
+		if (g_initRan.Mining) BetterCheats::Panels::Tools::Shutdown();
 		BetterCheats::Panels::Building::Shutdown();
 
 		BetterCheats::CheatMenu::Shutdown();
 		BetterCheats::ServerLink::Shutdown();
 		BetterCheats::GameContext::Shutdown();
-		if (g_initRan.Items)
-			BetterCheats::Panels::Items::Shutdown();
-		if (g_initRan.Inventory)
-			BetterCheats::Panels::Inventory::Shutdown();
-		if (g_initRan.StackSize)
-			BetterCheats::Panels::Inventory::ShutdownStackSizes();
-		if (g_initRan.Movement)
-			BetterCheats::Panels::Movement::Shutdown();
-		if (g_initRan.Weapons)
-			BetterCheats::Panels::Weapons::Shutdown();
-		if (g_initRan.Wave)
-			BetterCheats::Panels::Wave::Shutdown();
-		if (g_initRan.WindMute)
-			BetterCheats::Panels::Wind::Shutdown();
-		if (g_initRan.Corp)
-			BetterCheats::Panels::Corporations::Shutdown();
-		if (g_initRan.Enemies)
-			BetterCheats::Panels::Enemies::Shutdown();
+		if (g_initRan.Items) BetterCheats::Panels::Items::Shutdown();
+		if (g_initRan.Inventory) BetterCheats::Panels::Inventory::Shutdown();
+		if (g_initRan.StackSize) BetterCheats::Panels::Inventory::ShutdownStackSizes();
+		if (g_initRan.Movement) BetterCheats::Panels::Movement::Shutdown();
+		if (g_initRan.Weapons) BetterCheats::Panels::Weapons::Shutdown();
+		if (g_initRan.Wave) BetterCheats::Panels::Wave::Shutdown();
+		if (g_initRan.WindMute) BetterCheats::Panels::Wind::Shutdown();
+		if (g_initRan.Corp) BetterCheats::Panels::Corporations::Shutdown();
+		if (g_initRan.Enemies) BetterCheats::Panels::Enemies::Shutdown();
 #if BETTERCHEATS_DEV_BUILD
 		BetterCheats::Panels::DevMenus::Shutdown();
 #endif
@@ -762,17 +731,16 @@ extern "C" {
 		if (g_initRan.PowerSection && g_self && g_self->hooks->Engine->IsGameThread())
 		{
 			// With the world up, its templates and placed buildings hold the override too.
-			if (worldUp)
-				BetterCheats::Panels::Power::ReleaseValues();
+			if (worldUp) BetterCheats::Panels::Power::ReleaseValues();
 			BetterCheats::Panels::Power::ForgetWorld();
 		}
 		BetterCheats::SessionConfig::Shutdown();
 
-		g_initRan = {};
-		g_wasOn = {};
+		g_initRan  = {};
+		g_wasOn    = {};
 		g_gateOpen = g_gateReleased = g_loadWaiting = false;
-		g_sessionCurrent = false;
-		g_self = nullptr;
+		g_sessionCurrent                            = false;
+		g_self                                      = nullptr;
 	}
 
 } // extern "C"

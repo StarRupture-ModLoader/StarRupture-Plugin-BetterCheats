@@ -52,7 +52,7 @@ namespace BetterCheats::Panels::Movement
 		constexpr float kFallbackMaxFlySpeed = 600.0f;
 
 		// ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingStretchProp
-		constexpr int kTableFlags  = (1 << 6) | (1 << 9) | (3 << 13);
+		constexpr int kTableFlags = (1 << 6) | (1 << 9) | (3 << 13);
 
 		// A value is applied only when it differs from the game default, so there is
 		// no separate enable toggle to keep in sync -- resetting a row IS disabling
@@ -75,7 +75,7 @@ namespace BetterCheats::Panels::Movement
 		// decides whether the capsule also stops colliding while flying. Off gives you
 		// flight that still bumps into the world, which is what you want for getting
 		// around a base without falling through it.
-		std::atomic<bool>  g_passThroughWalls{ true };
+		std::atomic<bool> g_passThroughWalls{ true };
 
 		// Applied state — game thread only. The altered character can stop being
 		// the local pawn and come back, so its state and saved values are kept
@@ -84,10 +84,10 @@ namespace BetterCheats::Panels::Movement
 		ObjectRef<SDK::ACrCharacterPlayerBase> g_altered;
 		SDK::FName                             g_alteredName{};
 
-		SDK::ECollisionEnabled g_savedCollision      = SDK::ECollisionEnabled::QueryAndPhysics;
-		float                  g_savedMaxFlySpeed    = kFallbackMaxFlySpeed;
-		float                  g_savedFlyingBraking  = 0.0f;
-		bool                   g_savedCheatFlying    = false;
+		SDK::ECollisionEnabled g_savedCollision     = SDK::ECollisionEnabled::QueryAndPhysics;
+		float                  g_savedMaxFlySpeed   = kFallbackMaxFlySpeed;
+		float                  g_savedFlyingBraking = 0.0f;
+		bool                   g_savedCheatFlying   = false;
 
 		// Key state is polled rather than bound: the modloader exposes press and
 		// release events, not "is held", and holding Space is exactly what
@@ -124,18 +124,16 @@ namespace BetterCheats::Panels::Movement
 
 		void Enable(SDK::ACrCharacterPlayerBase* character)
 		{
-			SDK::UCharacterMovementComponent* move = character->CharacterMovement;
-			SDK::UCapsuleComponent* capsule = character->CapsuleComponent;
-			if (!move || !capsule)
-				return;
+			SDK::UCharacterMovementComponent* move    = character->CharacterMovement;
+			SDK::UCapsuleComponent*           capsule = character->CapsuleComponent;
+			if (!move || !capsule) return;
 
 			g_savedCollision     = capsule->GetCollisionEnabled();
 			g_savedMaxFlySpeed   = move->MaxFlySpeed > 0.0f ? move->MaxFlySpeed : kFallbackMaxFlySpeed;
 			g_savedFlyingBraking = move->BrakingDecelerationFlying;
 			g_savedCheatFlying   = move->bCheatFlying != 0;
 
-			if (g_passThroughWalls.load())
-				capsule->SetCollisionEnabled(SDK::ECollisionEnabled::NoCollision);
+			if (g_passThroughWalls.load()) capsule->SetCollisionEnabled(SDK::ECollisionEnabled::NoCollision);
 			move->bCheatFlying = 1;
 			move->SetMovementMode(SDK::EMovementMode::MOVE_Flying, 0);
 
@@ -150,11 +148,10 @@ namespace BetterCheats::Panels::Movement
 		{
 			ForgetAltered();
 
-			SDK::UCharacterMovementComponent* move = character->CharacterMovement;
-			SDK::UCapsuleComponent* capsule = character->CapsuleComponent;
+			SDK::UCharacterMovementComponent* move    = character->CharacterMovement;
+			SDK::UCapsuleComponent*           capsule = character->CapsuleComponent;
 
-			if (capsule)
-				capsule->SetCollisionEnabled(g_savedCollision);
+			if (capsule) capsule->SetCollisionEnabled(g_savedCollision);
 
 			if (move)
 			{
@@ -174,15 +171,13 @@ namespace BetterCheats::Panels::Movement
 		void MaintainNoClip(SDK::ACrCharacterPlayerBase* character, float multiplier)
 		{
 			SDK::UCharacterMovementComponent* move = character->CharacterMovement;
-			if (!move)
-				return;
+			if (!move) return;
 
 			move->bCheatFlying = 1;
 
 			// Zipline, slide and dash all drive the movement mode themselves, so
 			// take it back whenever something else has changed it.
-			if (move->MovementMode != SDK::EMovementMode::MOVE_Flying)
-				move->SetMovementMode(SDK::EMovementMode::MOVE_Flying, 0);
+			if (move->MovementMode != SDK::EMovementMode::MOVE_Flying) move->SetMovementMode(SDK::EMovementMode::MOVE_Flying, 0);
 
 			// Honour a mid-flight change to the wall-clipping toggle rather than making
 			// the player land and take off again.
@@ -197,22 +192,20 @@ namespace BetterCheats::Panels::Movement
 			}
 
 			const float maxSpeed = g_savedMaxFlySpeed * multiplier;
-			move->MaxFlySpeed = maxSpeed;
+			move->MaxFlySpeed    = maxSpeed;
 
 			// Flying braking ships at 0 on most components, which means coasting
 			// forever once you let go. Brake hard instead so the character parks
 			// where the player stopped steering.
 			move->BrakingDecelerationFlying = maxSpeed * 4.0f;
 
-			if (CheatMenu::IsOpen() || !IsGameForeground())
-				return;
+			if (CheatMenu::IsOpen() || !IsGameForeground()) return;
 
 			float vertical = 0.0f;
-			if (IsKeyHeld(VK_SPACE))                                 vertical += 1.0f;
-			if (IsKeyHeld(VK_LCONTROL) || IsKeyHeld(VK_RCONTROL))    vertical -= 1.0f;
+			if (IsKeyHeld(VK_SPACE)) vertical += 1.0f;
+			if (IsKeyHeld(VK_LCONTROL) || IsKeyHeld(VK_RCONTROL)) vertical -= 1.0f;
 
-			if (vertical != 0.0f)
-				character->AddMovementInput(SDK::FVector(0.0, 0.0, 1.0), vertical, true);
+			if (vertical != 0.0f) character->AddMovementInput(SDK::FVector(0.0, 0.0, 1.0), vertical, true);
 		}
 
 		// Snapshot — populated on the game thread (Tick), read on the ImGui render
@@ -259,14 +252,12 @@ namespace BetterCheats::Panels::Movement
 		// runs movement. Turning it off always works.
 		void SetNoClipWanted(bool wanted)
 		{
-			if (!wanted || ServerLink::RouteOf(ServerLink::Op::Move) != ServerLink::Route::Checking)
-				g_noClipWanted.store(wanted);
+			if (!wanted || ServerLink::RouteOf(ServerLink::Op::Move) != ServerLink::Route::Checking) g_noClipWanted.store(wanted);
 		}
 
 		void OnNoClipKeyPressed(EModKey /*key*/, EModKeyEvent /*event*/)
 		{
-			if (!GameContext::IsInChimeraMain() || !GameContext::AreCheatsAllowed() || !Features::Usable(Features::Movement))
-				return;
+			if (!GameContext::IsInChimeraMain() || !GameContext::AreCheatsAllowed() || !Features::Usable(Features::Movement)) return;
 
 			if (const auto server = ServerLink::ServerMovement())
 				ServerLink::Queue(ServerLink::Op::Move, ServerProtocol::FlyFields(!server->fly));
@@ -281,21 +272,18 @@ namespace BetterCheats::Panels::Movement
 		void ApplyNoClipKey(const char* combo)
 		{
 			IPluginSelf* self = GetSelf();
-			if (!self || !self->hooks || !self->hooks->Input || !combo || !*combo)
-				return;
+			if (!self || !self->hooks || !self->hooks->Input || !combo || !*combo) return;
 
 			char previous[64];
 			{
 				std::lock_guard<std::mutex> lock(g_keyMutex);
-				if (strcmp(g_noClipKey, combo) == 0)
-					return;
+				if (strcmp(g_noClipKey, combo) == 0) return;
 
 				snprintf(previous, sizeof(previous), "%s", g_noClipKey);
 				snprintf(g_noClipKey, sizeof(g_noClipKey), "%s", combo);
 			}
 
-			if (previous[0])
-				self->hooks->Input->UnregisterKeybindByName(previous, EModKeyEvent::Pressed, &OnNoClipKeyPressed);
+			if (previous[0]) self->hooks->Input->UnregisterKeybindByName(previous, EModKeyEvent::Pressed, &OnNoClipKeyPressed);
 
 			self->hooks->Input->RegisterKeybindByName(combo, EModKeyEvent::Pressed, &OnNoClipKeyPressed);
 			BetterCheatsConfig::Config::SetNoClipKey(combo);
@@ -324,47 +312,53 @@ namespace BetterCheats::Panels::Movement
 		enum AttrIndex : int
 		{
 			// "Speed" group
-			kAttrMoveSpeed = 0, kAttrMoveSpeedMax, kAttrMoveSpeedMin, kAttrSprintSpeed,
+			kAttrMoveSpeed = 0,
+			kAttrMoveSpeedMax,
+			kAttrMoveSpeedMin,
+			kAttrSprintSpeed,
 			// "Jump & Dodge" group
-			kAttrJumpHeight, kAttrDoubleJumpCost, kAttrDodgeCost,
+			kAttrJumpHeight,
+			kAttrDoubleJumpCost,
+			kAttrDodgeCost,
 			// "Stamina & Survival" group
-			kAttrStaminaRegen, kAttrSlideStaminaRegen, kAttrFallDamage, kAttrZiplineSpeed,
+			kAttrStaminaRegen,
+			kAttrSlideStaminaRegen,
+			kAttrFallDamage,
+			kAttrZiplineSpeed,
 			kAttrCount
 		};
 
-		constexpr int kSpeedGroupFirst   = kAttrMoveSpeed,      kSpeedGroupCount   = 4;
-		constexpr int kJumpGroupFirst    = kAttrJumpHeight,     kJumpGroupCount    = 3;
-		constexpr int kStaminaGroupFirst = kAttrStaminaRegen,   kStaminaGroupCount = 4;
+		constexpr int kSpeedGroupFirst = kAttrMoveSpeed, kSpeedGroupCount = 4;
+		constexpr int kJumpGroupFirst = kAttrJumpHeight, kJumpGroupCount = 3;
+		constexpr int kStaminaGroupFirst = kAttrStaminaRegen, kStaminaGroupCount = 4;
 
 		const AttrDef kAttrs[kAttrCount] = {
-			{ "Move Speed",           "moveSpeed",         1.0f, 0.10f, 10.0f, 0.05f, "%.2fx",
+			{ "Move Speed", "moveSpeed", 1.0f, 0.10f, 10.0f, 0.05f, "%.2fx",
 			  "CurrentMovementSpeedMultiplier -- this is what walking/running actually reads.\n"
 			  "Multiplies the base value. A movement LEM bonus still adds on top." },
-			{ "Move Speed Cap",       "moveSpeedMax",      1.0f, 0.10f, 10.0f, 0.05f, "%.2fx",
+			{ "Move Speed Cap", "moveSpeedMax", 1.0f, 0.10f, 10.0f, 0.05f, "%.2fx",
 			  "Ceiling Move Speed is clamped to -- set directly, not multiplied. Raise this\n"
 			  "alongside Move Speed or a high override gets clamped back down." },
-			{ "Move Speed Floor",     "moveSpeedMin",      1.0f, 0.00f,  5.0f, 0.05f, "%.2fx",
+			{ "Move Speed Floor", "moveSpeedMin", 1.0f, 0.00f, 5.0f, 0.05f, "%.2fx",
 			  "Floor Move Speed is clamped to -- set directly, not multiplied. Raise this so\n"
 			  "slows and debuffs can never drop you below it." },
-			{ "Sprint Speed",         "sprintSpeed",       1.0f, 0.10f,  5.0f, 0.05f, "%.2fx",
+			{ "Sprint Speed", "sprintSpeed", 1.0f, 0.10f, 5.0f, 0.05f, "%.2fx",
 			  "Multiplies the base value. Move Speed and any LEM bonus still add on top." },
-			{ "Jump Height",          "jumpHeight",        1.0f, 0.10f,  8.0f, 0.05f, "%.2fx",
+			{ "Jump Height", "jumpHeight", 1.0f, 0.10f, 8.0f, 0.05f, "%.2fx",
 			  "Multiplies the base jump height/impulse. LEM bonuses still add on top." },
-			{ "Double Jump Cost",     "doubleJumpCost",    1.0f, 0.00f,  3.0f, 0.05f, "%.2fx",
+			{ "Double Jump Cost", "doubleJumpCost", 1.0f, 0.00f, 3.0f, 0.05f, "%.2fx",
 			  "Multiplies the base stamina cost for double jump. Any LEM discount (e.g.\n"
 			  "Airjumper) still applies on top. 0 makes it free." },
-			{ "Dodge Cost",           "dodgeCost",         1.0f, 0.00f,  3.0f, 0.05f, "%.2fx",
-			  "Stamina cost multiplier for dodge/dash. 0 makes it free." },
-			{ "Stamina Regen",        "staminaRegen",      1.0f, 0.10f, 10.0f, 0.05f, "%.2fx",
+			{ "Dodge Cost", "dodgeCost", 1.0f, 0.00f, 3.0f, 0.05f, "%.2fx", "Stamina cost multiplier for dodge/dash. 0 makes it free." },
+			{ "Stamina Regen", "staminaRegen", 1.0f, 0.10f, 10.0f, 0.05f, "%.2fx",
 			  "Multiplies the base stamina regeneration rate. Any LEM bonus (e.g. Runner)\n"
 			  "still adds on top." },
-			{ "Slide Stamina Regen",  "slideStaminaRegen", 1.0f, 0.10f, 10.0f, 0.05f, "%.2fx",
+			{ "Slide Stamina Regen", "slideStaminaRegen", 1.0f, 0.10f, 10.0f, 0.05f, "%.2fx",
 			  "Multiplies the base regeneration rate while sliding. Any LEM bonus (e.g.\n"
 			  "Slidegiver) still adds on top." },
-			{ "Fall Damage",          "fallDamage",        1.0f, 0.00f,  3.0f, 0.05f, "%.2fx",
+			{ "Fall Damage", "fallDamage", 1.0f, 0.00f, 3.0f, 0.05f, "%.2fx",
 			  "Fall damage taken multiplier. 0 removes fall damage entirely." },
-			{ "Zipline Speed",        "ziplineSpeed",      1.0f, 0.10f,  5.0f, 0.05f, "%.2fx",
-			  "Travel speed multiplier while riding a zipline." },
+			{ "Zipline Speed", "ziplineSpeed", 1.0f, 0.10f, 5.0f, 0.05f, "%.2fx", "Travel speed multiplier while riding a zipline." },
 		};
 
 		// Apply() mode per row, aligned with AttrIndex. Multiply composes onto
@@ -373,17 +367,17 @@ namespace BetterCheats::Panels::Movement
 		// attributes are the literal clamp bounds Move Speed is held between, not a
 		// modifier layered on top of one.
 		constexpr BetterCheats::ComposedAttribute::Mode kAttrModes[kAttrCount] = {
-			BetterCheats::ComposedAttribute::Mode::Multiply,  // Move Speed
-			BetterCheats::ComposedAttribute::Mode::Absolute,  // Move Speed Cap
-			BetterCheats::ComposedAttribute::Mode::Absolute,  // Move Speed Floor
-			BetterCheats::ComposedAttribute::Mode::Multiply,  // Sprint Speed
-			BetterCheats::ComposedAttribute::Mode::Multiply,  // Jump Height
-			BetterCheats::ComposedAttribute::Mode::Multiply,  // Double Jump Cost
-			BetterCheats::ComposedAttribute::Mode::Multiply,  // Dodge Cost
-			BetterCheats::ComposedAttribute::Mode::Multiply,  // Stamina Regen
-			BetterCheats::ComposedAttribute::Mode::Multiply,  // Slide Stamina Regen
-			BetterCheats::ComposedAttribute::Mode::Multiply,  // Fall Damage
-			BetterCheats::ComposedAttribute::Mode::Multiply,  // Zipline Speed
+			BetterCheats::ComposedAttribute::Mode::Multiply, // Move Speed
+			BetterCheats::ComposedAttribute::Mode::Absolute, // Move Speed Cap
+			BetterCheats::ComposedAttribute::Mode::Absolute, // Move Speed Floor
+			BetterCheats::ComposedAttribute::Mode::Multiply, // Sprint Speed
+			BetterCheats::ComposedAttribute::Mode::Multiply, // Jump Height
+			BetterCheats::ComposedAttribute::Mode::Multiply, // Double Jump Cost
+			BetterCheats::ComposedAttribute::Mode::Multiply, // Dodge Cost
+			BetterCheats::ComposedAttribute::Mode::Multiply, // Stamina Regen
+			BetterCheats::ComposedAttribute::Mode::Multiply, // Slide Stamina Regen
+			BetterCheats::ComposedAttribute::Mode::Multiply, // Fall Damage
+			BetterCheats::ComposedAttribute::Mode::Multiply, // Zipline Speed
 		};
 
 		// Written from RenderImGui (sliders, presets, reset) and read every tick from
@@ -417,35 +411,47 @@ namespace BetterCheats::Panels::Movement
 		using SpeedAttr = AttrField;
 		using GemAttr   = AttrField;
 
-		struct MoveBinding  { int attr; MoveAttr  member; };
-		struct SpeedBinding { int attr; SpeedAttr member; };
-		struct GemBinding   { int attr; GemAttr   member; };
+		struct MoveBinding
+		{
+			int      attr;
+			MoveAttr member;
+		};
+		struct SpeedBinding
+		{
+			int       attr;
+			SpeedAttr member;
+		};
+		struct GemBinding
+		{
+			int     attr;
+			GemAttr member;
+		};
 
 		const MoveBinding kMoveBindings[] = {
 			{ kAttrSprintSpeed, &BetterCheats::Fields::CrMovementAttributeSet_SprintSpeedMultiplier },
-			{ kAttrJumpHeight,  &BetterCheats::Fields::CrMovementAttributeSet_JumpMultiplier },
+			{ kAttrJumpHeight, &BetterCheats::Fields::CrMovementAttributeSet_JumpMultiplier },
 		};
 
 		const SpeedBinding kSpeedBindings[] = {
-			{ kAttrMoveSpeed,    &BetterCheats::Fields::CrMovementSpeedMultiplierAttributeSet_CurrentMovementSpeedMultiplier },
+			{ kAttrMoveSpeed, &BetterCheats::Fields::CrMovementSpeedMultiplierAttributeSet_CurrentMovementSpeedMultiplier },
 			{ kAttrMoveSpeedMax, &BetterCheats::Fields::CrMovementSpeedMultiplierAttributeSet_MaxMovementSpeedMultiplier },
 			{ kAttrMoveSpeedMin, &BetterCheats::Fields::CrMovementSpeedMultiplierAttributeSet_MinMovementSpeedMultiplier },
 		};
 
 		const GemBinding kGemBindings[] = {
-			{ kAttrStaminaRegen,      &BetterCheats::Fields::CrGemAttributeSet_StaminaRegenMultiplier },
+			{ kAttrStaminaRegen, &BetterCheats::Fields::CrGemAttributeSet_StaminaRegenMultiplier },
 			{ kAttrSlideStaminaRegen, &BetterCheats::Fields::CrGemAttributeSet_SlideStaminaRegenMultiplier },
-			{ kAttrDodgeCost,         &BetterCheats::Fields::CrGemAttributeSet_DodgeCostMultiplier },
-			{ kAttrDoubleJumpCost,    &BetterCheats::Fields::CrGemAttributeSet_DoubleJumpCostMultiplier },
-			{ kAttrFallDamage,        &BetterCheats::Fields::CrGemAttributeSet_FallDamageMultiplier },
-			{ kAttrZiplineSpeed,      &BetterCheats::Fields::CrGemAttributeSet_ZiplineSpeedMultiplier },
+			{ kAttrDodgeCost, &BetterCheats::Fields::CrGemAttributeSet_DodgeCostMultiplier },
+			{ kAttrDoubleJumpCost, &BetterCheats::Fields::CrGemAttributeSet_DoubleJumpCostMultiplier },
+			{ kAttrFallDamage, &BetterCheats::Fields::CrGemAttributeSet_FallDamageMultiplier },
+			{ kAttrZiplineSpeed, &BetterCheats::Fields::CrGemAttributeSet_ZiplineSpeedMultiplier },
 		};
 
 		// Same contract as SafeMultiplier, for the gameplay-attribute half.
 		float SafeAttrValue(int attr)
 		{
-			return BetterCheats::SafeValue(g_attrValues[attr].load(), kAttrs[attr].defaultValue,
-				kAttrs[attr].minValue, kAttrs[attr].maxValue);
+			return BetterCheats::SafeValue(g_attrValues[attr].load(), kAttrs[attr].defaultValue, kAttrs[attr].minValue,
+			                               kAttrs[attr].maxValue);
 		}
 
 		// One slot per row in kAttrs, shared across whichever of the three attribute
@@ -495,11 +501,11 @@ namespace BetterCheats::Panels::Movement
 		std::atomic<float> g_dbgAttrBuffed[kAttrCount];
 
 		// Movement-component block readout. -1 = not available yet.
-		std::atomic<float> g_dbgMaxWalkSpeed  { -1.0f };
-		std::atomic<float> g_dbgHorizSpeed    { -1.0f };
-		std::atomic<float> g_dbgJumpZVelocity { -1.0f };
+		std::atomic<float> g_dbgMaxWalkSpeed{ -1.0f };
+		std::atomic<float> g_dbgHorizSpeed{ -1.0f };
+		std::atomic<float> g_dbgJumpZVelocity{ -1.0f };
 		std::atomic<float> g_dbgStaminaCurrent{ -1.0f };
-		std::atomic<float> g_dbgStaminaMax    { -1.0f };
+		std::atomic<float> g_dbgStaminaMax{ -1.0f };
 
 		// Built once: Tick asks for the compose keys every frame.
 		const std::string kMaxEnergyKey = "playerMovement.compose.maxEnergy";
@@ -507,8 +513,7 @@ namespace BetterCheats::Panels::Movement
 		const std::string& AttrComposeKey(int a)
 		{
 			static std::string keys[kAttrCount];
-			if (keys[a].empty())
-				keys[a] = std::string("playerMovement.compose.") + kAttrs[a].key;
+			if (keys[a].empty()) keys[a] = std::string("playerMovement.compose.") + kAttrs[a].key;
 			return keys[a];
 		}
 
@@ -519,11 +524,10 @@ namespace BetterCheats::Panels::Movement
 		template <typename Set>
 		void ApplyAttrRow(Set* set, SDK::FGameplayAttributeData& attr, int attrIndex)
 		{
-			const bool active = IsAttrActive(attrIndex);
-			const BetterCheats::ComposeStep step = BetterCheats::ApplyComposedRow(g_composedAttrs[attrIndex], set,
-				attr.CurrentValue, AttrComposeKey(attrIndex), active,
-				SafeAttrValue(attrIndex), kAttrModes[attrIndex], kAttrs[attrIndex].minValue,
-				kAttrs[attrIndex].maxValue, &attr.BaseValue);
+			const bool                      active = IsAttrActive(attrIndex);
+			const BetterCheats::ComposeStep step   = BetterCheats::ApplyComposedRow(
+				g_composedAttrs[attrIndex], set, attr.CurrentValue, AttrComposeKey(attrIndex), active, SafeAttrValue(attrIndex),
+				kAttrModes[attrIndex], kAttrs[attrIndex].minValue, kAttrs[attrIndex].maxValue, &attr.BaseValue);
 			const float gameBefore = step.game;
 			const float expected   = step.expected;
 			// "Buffed" (base + LEMs/buffs, ours excluded): GetGame() reflects what
@@ -541,25 +545,26 @@ namespace BetterCheats::Panels::Movement
 		{
 			try
 			{
-				if (SDK::UCrMovementAttributeSet* set = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_MovementAttributes, character))
+				if (SDK::UCrMovementAttributeSet* set =
+				        BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_MovementAttributes, character))
 					for (const MoveBinding& b : kMoveBindings)
-						if (SDK::FGameplayAttributeData* attr = b.member->In(set))
-							ApplyAttrRow(set, *attr, b.attr);
+						if (SDK::FGameplayAttributeData* attr = b.member->In(set)) ApplyAttrRow(set, *attr, b.attr);
 
-				if (SDK::UCrMovementSpeedMultiplierAttributeSet* set = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_MovementSpeedMultiplierAttributes, character))
+				if (SDK::UCrMovementSpeedMultiplierAttributeSet* set = BetterCheats::Fields::ValueOr(
+						BetterCheats::Fields::CrCharacterPlayerBase_MovementSpeedMultiplierAttributes, character))
 					for (const SpeedBinding& b : kSpeedBindings)
-						if (SDK::FGameplayAttributeData* attr = b.member->In(set))
-							ApplyAttrRow(set, *attr, b.attr);
+						if (SDK::FGameplayAttributeData* attr = b.member->In(set)) ApplyAttrRow(set, *attr, b.attr);
 
-				if (SDK::UCrGemAttributeSet* set = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_GemAttributes, character))
+				if (SDK::UCrGemAttributeSet* set =
+				        BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_GemAttributes, character))
 					for (const GemBinding& b : kGemBindings)
-						if (SDK::FGameplayAttributeData* attr = b.member->In(set))
-							ApplyAttrRow(set, *attr, b.attr);
+						if (SDK::FGameplayAttributeData* attr = b.member->In(set)) ApplyAttrRow(set, *attr, b.attr);
 
-				if (!g_loggedTickFill.exchange(true))
-					LOG_INFO("Movement: live values first filled by Tick.");
+				if (!g_loggedTickFill.exchange(true)) LOG_INFO("Movement: live values first filled by Tick.");
 			}
-			catch (...) {}
+			catch (...)
+			{
+			}
 		}
 
 		// Raw movement fields: plain engine/config floats on the player's own movement
@@ -570,19 +575,43 @@ namespace BetterCheats::Panels::Movement
 		// hot-reload can't re-read an already-cheated value and call it stock.
 		enum RawIndex : int
 		{
-			kRawNormalSpeed = 0, kRawSprintSpeed, kRawCrouchSpeed, kRawADSSpeed,
-			kRawAccel, kRawSprintRamp, kRawMaxAccel, kRawGroundFriction, kRawBrakingWalk,
+			kRawNormalSpeed = 0,
+			kRawSprintSpeed,
+			kRawCrouchSpeed,
+			kRawADSSpeed,
+			kRawAccel,
+			kRawSprintRamp,
+			kRawMaxAccel,
+			kRawGroundFriction,
+			kRawBrakingWalk,
 
-			kRawJumpZ, kRawGravity, kRawAirControl, kRawCoyote, kRawStepHeight, kRawAirFriction,
+			kRawJumpZ,
+			kRawGravity,
+			kRawAirControl,
+			kRawCoyote,
+			kRawStepHeight,
+			kRawAirFriction,
 
-			kRawDashDistance, kRawDashDuration, kRawDashCooldown, kRawDashEnergy, kRawAirDashes,
+			kRawDashDistance,
+			kRawDashDuration,
+			kRawDashCooldown,
+			kRawDashEnergy,
+			kRawAirDashes,
 
-			kRawSlideMaxSpeed, kRawSlideImpulse, kRawSlideGravity, kRawSlideFriction,
+			kRawSlideMaxSpeed,
+			kRawSlideImpulse,
+			kRawSlideGravity,
+			kRawSlideFriction,
 
-			kRawZipSpeed, kRawZipAccel,
+			kRawZipSpeed,
+			kRawZipAccel,
 
-			kRawMaxEnergy, kRawRegenDelay, kRawSprintDrain, kRawRegenRate,
-			kRawJumpEnergy, kRawDoubleJumpEnergy,
+			kRawMaxEnergy,
+			kRawRegenDelay,
+			kRawSprintDrain,
+			kRawRegenRate,
+			kRawJumpEnergy,
+			kRawDoubleJumpEnergy,
 			kRawCount
 		};
 
@@ -596,43 +625,45 @@ namespace BetterCheats::Panels::Movement
 		};
 
 		const RawDef kRaws[kRawCount] = {
-			{ "Walk",              "normalSpeed",   0.10f, 10.0f, "Base ground speed. The sprint state machine feeds this into the\nmovement component every frame, so this is the value worth changing\nrather than fighting MaxWalkSpeed directly." },
-			{ "Sprint",            "sprintSpeed",   0.10f, 10.0f, "Speed while sprinting." },
-			{ "Crouch",            "crouchSpeed",   0.10f, 10.0f, "Speed while crouched." },
-			{ "Aiming",            "adsSpeed",      0.10f, 10.0f, "Speed while aiming down sights." },
-			{ "Acceleration",      "accel",         0.10f, 20.0f, "How fast you reach top speed and how fast you stop." },
-			{ "Sprint Ramp Time",  "sprintRamp",    0.00f,  5.0f, "Time spent accelerating into a sprint. 0 makes sprint instant." },
-			{ "Max Acceleration",  "maxAccel",      0.10f, 20.0f, "Movement component acceleration ceiling." },
-			{ "Ground Friction",   "groundFric",    0.00f,  5.0f, "Grip. Lower is slidier; 0 is ice." },
-			{ "Braking (ground)",  "brakeWalk",     0.00f,  5.0f, "Deceleration when you stop walking. 0 means you coast." },
+			{ "Walk", "normalSpeed", 0.10f, 10.0f,
+			  "Base ground speed. The sprint state machine feeds this into the\nmovement component every frame, so this is the value worth changing\nrather than fighting MaxWalkSpeed directly." },
+			{ "Sprint", "sprintSpeed", 0.10f, 10.0f, "Speed while sprinting." },
+			{ "Crouch", "crouchSpeed", 0.10f, 10.0f, "Speed while crouched." },
+			{ "Aiming", "adsSpeed", 0.10f, 10.0f, "Speed while aiming down sights." },
+			{ "Acceleration", "accel", 0.10f, 20.0f, "How fast you reach top speed and how fast you stop." },
+			{ "Sprint Ramp Time", "sprintRamp", 0.00f, 5.0f, "Time spent accelerating into a sprint. 0 makes sprint instant." },
+			{ "Max Acceleration", "maxAccel", 0.10f, 20.0f, "Movement component acceleration ceiling." },
+			{ "Ground Friction", "groundFric", 0.00f, 5.0f, "Grip. Lower is slidier; 0 is ice." },
+			{ "Braking (ground)", "brakeWalk", 0.00f, 5.0f, "Deceleration when you stop walking. 0 means you coast." },
 
-			{ "Jump Velocity",     "jumpZ",         0.10f, 10.0f, "Upward impulse of a jump." },
-			{ "Gravity Scale",     "gravity",       0.00f,  5.0f, "Gravity applied to you only. 0 is weightless; below 1 is moon-like." },
-			{ "Air Control",       "airControl",    0.00f, 20.0f, "How much steering you have mid-air." },
-			{ "Coyote Time",       "coyote",        0.00f, 20.0f, "Grace period to still jump after walking off an edge." },
-			{ "Step Height",       "stepHeight",    0.10f, 20.0f, "How tall a ledge you walk up without jumping." },
-			{ "Air Friction",      "airFriction",   0.00f,  5.0f, "Lateral friction while falling." },
+			{ "Jump Velocity", "jumpZ", 0.10f, 10.0f, "Upward impulse of a jump." },
+			{ "Gravity Scale", "gravity", 0.00f, 5.0f, "Gravity applied to you only. 0 is weightless; below 1 is moon-like." },
+			{ "Air Control", "airControl", 0.00f, 20.0f, "How much steering you have mid-air." },
+			{ "Coyote Time", "coyote", 0.00f, 20.0f, "Grace period to still jump after walking off an edge." },
+			{ "Step Height", "stepHeight", 0.10f, 20.0f, "How tall a ledge you walk up without jumping." },
+			{ "Air Friction", "airFriction", 0.00f, 5.0f, "Lateral friction while falling." },
 
-			{ "Dash Distance",     "dashDist",      0.10f, 10.0f, "How far a dash carries you." },
-			{ "Dash Duration",     "dashTime",      0.10f,  5.0f, "How long the dash takes. Shorter with the same distance is faster." },
-			{ "Dash Cooldown",     "dashCd",        0.00f,  3.0f, "Delay between dashes. 0 removes the cooldown." },
-			{ "Dash Energy Cost",  "dashEnergy",    0.00f,  3.0f, "Energy a dash costs. 0 makes it free." },
-			{ "Max Air Dashes",    "airDashes",     1.00f, 20.0f, "How many dashes you get before touching the ground again." },
+			{ "Dash Distance", "dashDist", 0.10f, 10.0f, "How far a dash carries you." },
+			{ "Dash Duration", "dashTime", 0.10f, 5.0f, "How long the dash takes. Shorter with the same distance is faster." },
+			{ "Dash Cooldown", "dashCd", 0.00f, 3.0f, "Delay between dashes. 0 removes the cooldown." },
+			{ "Dash Energy Cost", "dashEnergy", 0.00f, 3.0f, "Energy a dash costs. 0 makes it free." },
+			{ "Max Air Dashes", "airDashes", 1.00f, 20.0f, "How many dashes you get before touching the ground again." },
 
-			{ "Max Slide Speed",   "slideMax",      0.10f, 10.0f, "Top speed a slide can reach." },
-			{ "Slide Impulse",     "slideImpulse",  0.10f, 10.0f, "Kick you get entering a slide." },
-			{ "Slide Gravity",     "slideGravity",  0.00f,  5.0f, "Downhill pull while sliding." },
-			{ "Slide Friction",    "slideFric",     0.00f,  5.0f, "Slide drag. 0 means a slide never scrubs speed." },
+			{ "Max Slide Speed", "slideMax", 0.10f, 10.0f, "Top speed a slide can reach." },
+			{ "Slide Impulse", "slideImpulse", 0.10f, 10.0f, "Kick you get entering a slide." },
+			{ "Slide Gravity", "slideGravity", 0.00f, 5.0f, "Downhill pull while sliding." },
+			{ "Slide Friction", "slideFric", 0.00f, 5.0f, "Slide drag. 0 means a slide never scrubs speed." },
 
-			{ "Base Speed",        "zipSpeed",      0.10f, 10.0f, "Travel speed on a zipline (your rider, not the zipline itself)." },
-			{ "Ramp Up",           "zipAccel",      0.10f, 10.0f, "How fast you get up to zipline speed." },
+			{ "Base Speed", "zipSpeed", 0.10f, 10.0f, "Travel speed on a zipline (your rider, not the zipline itself)." },
+			{ "Ramp Up", "zipAccel", 0.10f, 10.0f, "How fast you get up to zipline speed." },
 
-			{ "Max Energy",        "maxEnergy",     0.10f, 20.0f, "Size of the stamina pool. Sprint, jump and dash all draw from it.\nMultiplies the base value. A LEM bonus (e.g. Endurancegiver) still\nadds on top." },
-			{ "Regen Delay",       "regenDelay",    0.00f,  3.0f, "Pause before energy starts refilling. 0 regenerates immediately." },
-			{ "Sprint Drain",      "sprintDrain",   0.00f,  3.0f, "Energy burned while sprinting. 0 makes sprinting free." },
-			{ "Regen Rate",        "regenRate",     0.10f, 20.0f, "How fast energy refills." },
-			{ "Jump Energy Cost",  "jumpEnergy",    0.00f,  3.0f, "Energy a jump costs. 0 makes it free." },
-			{ "Double Jump Energy","dblJumpEnergy", 0.00f,  3.0f, "Energy a double jump costs. 0 makes it free." },
+			{ "Max Energy", "maxEnergy", 0.10f, 20.0f,
+			  "Size of the stamina pool. Sprint, jump and dash all draw from it.\nMultiplies the base value. A LEM bonus (e.g. Endurancegiver) still\nadds on top." },
+			{ "Regen Delay", "regenDelay", 0.00f, 3.0f, "Pause before energy starts refilling. 0 regenerates immediately." },
+			{ "Sprint Drain", "sprintDrain", 0.00f, 3.0f, "Energy burned while sprinting. 0 makes sprinting free." },
+			{ "Regen Rate", "regenRate", 0.10f, 20.0f, "How fast energy refills." },
+			{ "Jump Energy Cost", "jumpEnergy", 0.00f, 3.0f, "Energy a jump costs. 0 makes it free." },
+			{ "Double Jump Energy", "dblJumpEnergy", 0.00f, 3.0f, "Energy a double jump costs. 0 makes it free." },
 		};
 
 		// Reset is queued rather than written from the UI: the panel renders on the
@@ -641,8 +672,8 @@ namespace BetterCheats::Panels::Movement
 
 		// Written from RenderImGui (sliders, presets, reset), read every tick from
 		// Tick (ApplyRawOverrides) on the game thread.
-		std::atomic<float> g_rawValues[kRawCount];      // the multiplier the player edits
-		std::atomic<float> g_rawBaseline[kRawCount];    // the game's shipped value, captured once
+		std::atomic<float> g_rawValues[kRawCount];   // the multiplier the player edits
+		std::atomic<float> g_rawBaseline[kRawCount]; // the game's shipped value, captured once
 		std::atomic<bool>  g_rawValuesInit{ false };
 		std::atomic<bool>  g_rawBaselineReady{ false };
 
@@ -671,8 +702,7 @@ namespace BetterCheats::Panels::Movement
 
 		bool IsRawActive(int raw)
 		{
-			return g_rawBaselineReady.load() && g_rawValuesInit.load()
-			    && BetterCheats::DiffersFromDefault(g_rawValues[raw].load(), 1.0f);
+			return g_rawBaselineReady.load() && g_rawValuesInit.load() && BetterCheats::DiffersFromDefault(g_rawValues[raw].load(), 1.0f);
 		}
 
 		std::string RawConfigKey(const char* leaf)
@@ -689,11 +719,20 @@ namespace BetterCheats::Panels::Movement
 		// member is a map field; one the engine's UCharacterMovementComponent
 		// declares stays a compile-time pointer to member, which the engine
 		// version fixes.
-		using CompF = float SDK::UCrCharacterMovementComponent::*;
+		using CompF      = float SDK::UCrCharacterMovementComponent::*;
 		using FloatField = const PluginField<float>*;
 
-		struct CompBind { int raw; FloatField field; CompF engine; };
-		struct CharBind { int raw; FloatField field; };
+		struct CompBind
+		{
+			int        raw;
+			FloatField field;
+			CompF      engine;
+		};
+		struct CharBind
+		{
+			int        raw;
+			FloatField field;
+		};
 
 		// The row's float in the component, or null when the field did not resolve.
 		float* CompSlot(SDK::UCrCharacterMovementComponent* move, const CompBind& bind)
@@ -702,38 +741,38 @@ namespace BetterCheats::Panels::Movement
 		}
 
 		const CompBind kCompBinds[] = {
-			{ kRawMaxAccel,       nullptr, &SDK::UCrCharacterMovementComponent::MaxAcceleration },
+			{ kRawMaxAccel, nullptr, &SDK::UCrCharacterMovementComponent::MaxAcceleration },
 			{ kRawGroundFriction, nullptr, &SDK::UCrCharacterMovementComponent::GroundFriction },
-			{ kRawBrakingWalk,    nullptr, &SDK::UCrCharacterMovementComponent::BrakingDecelerationWalking },
-			{ kRawJumpZ,          nullptr, &SDK::UCrCharacterMovementComponent::JumpZVelocity },
-			{ kRawGravity,        nullptr, &SDK::UCrCharacterMovementComponent::GravityScale },
-			{ kRawAirControl,     nullptr, &SDK::UCrCharacterMovementComponent::AirControl },
-			{ kRawStepHeight,     nullptr, &SDK::UCrCharacterMovementComponent::MaxStepHeight },
-			{ kRawAirFriction,    nullptr, &SDK::UCrCharacterMovementComponent::FallingLateralFriction },
-			{ kRawCoyote,         &BetterCheats::Fields::CrCharacterMovementComponent_CoyoteTime, nullptr },
-			{ kRawDashDistance,   &BetterCheats::Fields::CrCharacterMovementComponent_MaxDashDistance, nullptr },
-			{ kRawDashDuration,   &BetterCheats::Fields::CrCharacterMovementComponent_DashDuration, nullptr },
-			{ kRawDashCooldown,   &BetterCheats::Fields::CrCharacterMovementComponent_DashCooldownSeconds, nullptr },
-			{ kRawDashEnergy,     &BetterCheats::Fields::CrCharacterMovementComponent_DashEnergyCostBase, nullptr },
-			{ kRawSlideMaxSpeed,  &BetterCheats::Fields::CrCharacterMovementComponent_MaxSlideSpeed, nullptr },
-			{ kRawSlideImpulse,   &BetterCheats::Fields::CrCharacterMovementComponent_SlideEnterImpulse, nullptr },
-			{ kRawSlideGravity,   &BetterCheats::Fields::CrCharacterMovementComponent_SlideGravityForce, nullptr },
-			{ kRawSlideFriction,  &BetterCheats::Fields::CrCharacterMovementComponent_SlideFrictionFactor, nullptr },
-			{ kRawZipSpeed,       &BetterCheats::Fields::CrCharacterMovementComponent_DefaultZiplineSpeed, nullptr },
-			{ kRawZipAccel,       &BetterCheats::Fields::CrCharacterMovementComponent_DefaultZiplineAcceleration, nullptr },
-			{ kRawJumpEnergy,     &BetterCheats::Fields::CrCharacterMovementComponent_JumpEnergyCost, nullptr },
+			{ kRawBrakingWalk, nullptr, &SDK::UCrCharacterMovementComponent::BrakingDecelerationWalking },
+			{ kRawJumpZ, nullptr, &SDK::UCrCharacterMovementComponent::JumpZVelocity },
+			{ kRawGravity, nullptr, &SDK::UCrCharacterMovementComponent::GravityScale },
+			{ kRawAirControl, nullptr, &SDK::UCrCharacterMovementComponent::AirControl },
+			{ kRawStepHeight, nullptr, &SDK::UCrCharacterMovementComponent::MaxStepHeight },
+			{ kRawAirFriction, nullptr, &SDK::UCrCharacterMovementComponent::FallingLateralFriction },
+			{ kRawCoyote, &BetterCheats::Fields::CrCharacterMovementComponent_CoyoteTime, nullptr },
+			{ kRawDashDistance, &BetterCheats::Fields::CrCharacterMovementComponent_MaxDashDistance, nullptr },
+			{ kRawDashDuration, &BetterCheats::Fields::CrCharacterMovementComponent_DashDuration, nullptr },
+			{ kRawDashCooldown, &BetterCheats::Fields::CrCharacterMovementComponent_DashCooldownSeconds, nullptr },
+			{ kRawDashEnergy, &BetterCheats::Fields::CrCharacterMovementComponent_DashEnergyCostBase, nullptr },
+			{ kRawSlideMaxSpeed, &BetterCheats::Fields::CrCharacterMovementComponent_MaxSlideSpeed, nullptr },
+			{ kRawSlideImpulse, &BetterCheats::Fields::CrCharacterMovementComponent_SlideEnterImpulse, nullptr },
+			{ kRawSlideGravity, &BetterCheats::Fields::CrCharacterMovementComponent_SlideGravityForce, nullptr },
+			{ kRawSlideFriction, &BetterCheats::Fields::CrCharacterMovementComponent_SlideFrictionFactor, nullptr },
+			{ kRawZipSpeed, &BetterCheats::Fields::CrCharacterMovementComponent_DefaultZiplineSpeed, nullptr },
+			{ kRawZipAccel, &BetterCheats::Fields::CrCharacterMovementComponent_DefaultZiplineAcceleration, nullptr },
+			{ kRawJumpEnergy, &BetterCheats::Fields::CrCharacterMovementComponent_JumpEnergyCost, nullptr },
 		};
 		constexpr int kCompBindCount = static_cast<int>(sizeof(kCompBinds) / sizeof(kCompBinds[0]));
 
 		const CharBind kCharBinds[] = {
-			{ kRawNormalSpeed,      &BetterCheats::Fields::CrCharacterPlayerBase_NormalMoveSpeed },
-			{ kRawSprintSpeed,      &BetterCheats::Fields::CrCharacterPlayerBase_SprintMoveSpeed },
-			{ kRawCrouchSpeed,      &BetterCheats::Fields::CrCharacterPlayerBase_CrouchedMoveSpeed },
-			{ kRawADSSpeed,         &BetterCheats::Fields::CrCharacterPlayerBase_ADSMoveSpeed },
-			{ kRawAccel,            &BetterCheats::Fields::CrCharacterPlayerBase_AccelerationAndDeceleration },
-			{ kRawSprintRamp,       &BetterCheats::Fields::CrCharacterPlayerBase_DurationOfAccelerationToSprint },
-			{ kRawSprintDrain,      &BetterCheats::Fields::CrCharacterPlayerBase_EnergyLoweringMultiplierDuringSprint },
-			{ kRawRegenRate,        &BetterCheats::Fields::CrCharacterPlayerBase_NormalEnergyRestorationRate },
+			{ kRawNormalSpeed, &BetterCheats::Fields::CrCharacterPlayerBase_NormalMoveSpeed },
+			{ kRawSprintSpeed, &BetterCheats::Fields::CrCharacterPlayerBase_SprintMoveSpeed },
+			{ kRawCrouchSpeed, &BetterCheats::Fields::CrCharacterPlayerBase_CrouchedMoveSpeed },
+			{ kRawADSSpeed, &BetterCheats::Fields::CrCharacterPlayerBase_ADSMoveSpeed },
+			{ kRawAccel, &BetterCheats::Fields::CrCharacterPlayerBase_AccelerationAndDeceleration },
+			{ kRawSprintRamp, &BetterCheats::Fields::CrCharacterPlayerBase_DurationOfAccelerationToSprint },
+			{ kRawSprintDrain, &BetterCheats::Fields::CrCharacterPlayerBase_EnergyLoweringMultiplierDuringSprint },
+			{ kRawRegenRate, &BetterCheats::Fields::CrCharacterPlayerBase_NormalEnergyRestorationRate },
 			{ kRawDoubleJumpEnergy, &BetterCheats::Fields::CrCharacterPlayerBase_DoubleJumpEnergyUsage },
 		};
 		constexpr int kCharBindCount = static_cast<int>(sizeof(kCharBinds) / sizeof(kCharBinds[0]));
@@ -746,23 +785,24 @@ namespace BetterCheats::Panels::Movement
 		{
 			if (g_rawBaselineReady.load()) return;
 
-			SDK::UCrCharacterMovementComponent* move = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_CrCharacterMovementComponent, character);
+			SDK::UCrCharacterMovementComponent* move =
+				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_CrCharacterMovementComponent, character);
 			if (!move) return;
 
 			for (int i = 0; i < kCompBindCount; ++i)
-				if (float* slot = CompSlot(move, kCompBinds[i]))
-					g_rawBaseline[kCompBinds[i].raw].store(*slot);
+				if (float* slot = CompSlot(move, kCompBinds[i])) g_rawBaseline[kCompBinds[i].raw].store(*slot);
 
 			for (int i = 0; i < kCharBindCount; ++i)
-				if (float* slot = kCharBinds[i].field->In(character))
-					g_rawBaseline[kCharBinds[i].raw].store(*slot);
+				if (float* slot = kCharBinds[i].field->In(character)) g_rawBaseline[kCharBinds[i].raw].store(*slot);
 
-			g_rawBaseline[kRawAirDashes].store(static_cast<float>(BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterMovementComponent_MaxAirDashesToExecute, move)));
+			g_rawBaseline[kRawAirDashes].store(static_cast<float>(
+				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterMovementComponent_MaxAirDashesToExecute, move)));
 
 			// Max Energy has no baseline of its own to capture -- it composes onto
 			// the game's live value instead (see g_composedMaxEnergy).
 
-			if (const float* delay = BetterCheats::Fields::CrEnergyLogicComponent_DelayBeforeEnergyRegeneration.In(BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_EnergyLogicComponent, character)))
+			if (const float* delay = BetterCheats::Fields::CrEnergyLogicComponent_DelayBeforeEnergyRegeneration.In(
+					BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_EnergyLogicComponent, character)))
 				g_rawBaseline[kRawRegenDelay].store(*delay);
 
 			g_rawBaselineReady.store(true);
@@ -793,7 +833,8 @@ namespace BetterCheats::Panels::Movement
 			// speed by 0.0, which looks exactly like the game freezing.
 			if (!g_rawBaselineReady.load() || !g_rawValuesInit.load()) return;
 
-			SDK::UCrCharacterMovementComponent* move = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_CrCharacterMovementComponent, character);
+			SDK::UCrCharacterMovementComponent* move =
+				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_CrCharacterMovementComponent, character);
 			if (!move) return;
 
 			// Live-values block: read regardless of which rows are active, so the
@@ -812,10 +853,10 @@ namespace BetterCheats::Panels::Movement
 			// while inactive (we intend nothing, so the game's own value IS expected).
 			for (int i = 0; i < kCompBindCount; ++i)
 			{
-				const int r = kCompBinds[i].raw;
-				float* slot = CompSlot(move, kCompBinds[i]);
+				const int r    = kCompBinds[i].raw;
+				float*    slot = CompSlot(move, kCompBinds[i]);
 				if (!slot) continue;
-				float& field = *slot;
+				float&      field      = *slot;
 				const float gameBefore = field;
 				const bool  active     = IsRawActive(r);
 				const float want       = g_rawBaseline[r].load() * SafeMultiplier(r);
@@ -826,10 +867,10 @@ namespace BetterCheats::Panels::Movement
 
 			for (int i = 0; i < kCharBindCount; ++i)
 			{
-				const int r = kCharBinds[i].raw;
-				float* slot = kCharBinds[i].field->In(character);
+				const int r    = kCharBinds[i].raw;
+				float*    slot = kCharBinds[i].field->In(character);
 				if (!slot) continue;
-				float& field = *slot;
+				float&      field      = *slot;
 				const float gameBefore = field;
 				const bool  active     = IsRawActive(r);
 				const float want       = g_rawBaseline[r].load() * SafeMultiplier(r);
@@ -839,13 +880,13 @@ namespace BetterCheats::Panels::Movement
 			}
 
 			{
-				const bool  active      = IsRawActive(kRawAirDashes);
-				const float gameBefore  = static_cast<float>(BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterMovementComponent_MaxAirDashesToExecute, move));
-				const float want        = g_rawBaseline[kRawAirDashes].load() * SafeMultiplier(kRawAirDashes);
-				const int   wantInt     = static_cast<int>(want + 0.5f);
-				int* airDashes = BetterCheats::Fields::CrCharacterMovementComponent_MaxAirDashesToExecute.In(move);
-				if (active && airDashes && *airDashes != wantInt)
-					*airDashes = wantInt;
+				const bool  active     = IsRawActive(kRawAirDashes);
+				const float gameBefore = static_cast<float>(
+					BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterMovementComponent_MaxAirDashesToExecute, move));
+				const float want      = g_rawBaseline[kRawAirDashes].load() * SafeMultiplier(kRawAirDashes);
+				const int   wantInt   = static_cast<int>(want + 0.5f);
+				int*        airDashes = BetterCheats::Fields::CrCharacterMovementComponent_MaxAirDashesToExecute.In(move);
+				if (active && airDashes && *airDashes != wantInt) *airDashes = wantInt;
 				g_dbgRawGame[kRawAirDashes].store(gameBefore);
 				g_dbgRawExpected[kRawAirDashes].store(active ? want : gameBefore);
 			}
@@ -853,16 +894,16 @@ namespace BetterCheats::Panels::Movement
 			// Max Energy composes onto the live game value instead of a captured
 			// baseline (see g_composedMaxEnergy) -- ComposedAttribute::Apply/Release
 			// already compare before writing.
-			SDK::UCrEnergyAttributeSet* energy = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_EnergyAttributes, character);
+			SDK::UCrEnergyAttributeSet* energy =
+				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_EnergyAttributes, character);
 			SDK::FGameplayAttributeData* maxEnergy     = BetterCheats::Fields::CrEnergyAttributeSet_MaxEnergy.In(energy);
 			SDK::FGameplayAttributeData* currentEnergy = BetterCheats::Fields::CrEnergyAttributeSet_CurrentEnergy.In(energy);
 			if (maxEnergy && currentEnergy)
 			{
-				const bool active = IsRawActive(kRawMaxEnergy);
-				const BetterCheats::ComposeStep step = BetterCheats::ApplyComposedRow(g_composedMaxEnergy, energy,
-					maxEnergy->CurrentValue, kMaxEnergyKey, active,
-					SafeMultiplier(kRawMaxEnergy), BetterCheats::ComposedAttribute::Mode::Multiply,
-					kMaxEnergyFloor, kMaxEnergyCeiling, &maxEnergy->BaseValue);
+				const bool                      active = IsRawActive(kRawMaxEnergy);
+				const BetterCheats::ComposeStep step   = BetterCheats::ApplyComposedRow(
+					g_composedMaxEnergy, energy, maxEnergy->CurrentValue, kMaxEnergyKey, active, SafeMultiplier(kRawMaxEnergy),
+					BetterCheats::ComposedAttribute::Mode::Multiply, kMaxEnergyFloor, kMaxEnergyCeiling, &maxEnergy->BaseValue);
 				const float gameBefore = step.game;
 				const float expected   = step.expected;
 				const float buffed     = active ? g_composedMaxEnergy.GetGame() : gameBefore;
@@ -877,14 +918,14 @@ namespace BetterCheats::Panels::Movement
 				g_dbgStaminaMax.store(maxEnergy->CurrentValue);
 			}
 
-			if (SDK::UCrEnergyLogicComponent* logic = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_EnergyLogicComponent, character))
+			if (SDK::UCrEnergyLogicComponent* logic =
+			        BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_EnergyLogicComponent, character))
 			{
-				float* delay = BetterCheats::Fields::CrEnergyLogicComponent_DelayBeforeEnergyRegeneration.In(logic);
+				float*      delay      = BetterCheats::Fields::CrEnergyLogicComponent_DelayBeforeEnergyRegeneration.In(logic);
 				const float gameBefore = delay ? *delay : 0.0f;
 				const bool  active     = IsRawActive(kRawRegenDelay);
 				const float want       = g_rawBaseline[kRawRegenDelay].load() * SafeMultiplier(kRawRegenDelay);
-				if (active && delay && *delay != want)
-					*delay = want;
+				if (active && delay && *delay != want) *delay = want;
 				g_dbgRawGame[kRawRegenDelay].store(gameBefore);
 				g_dbgRawExpected[kRawRegenDelay].store(active ? want : gameBefore);
 			}
@@ -897,7 +938,8 @@ namespace BetterCheats::Panels::Movement
 		{
 			if (!character || !g_rawBaselineReady.load()) return;
 
-			SDK::UCrCharacterMovementComponent* move = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_CrCharacterMovementComponent, character);
+			SDK::UCrCharacterMovementComponent* move =
+				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_CrCharacterMovementComponent, character);
 			if (!move) return;
 
 			const float baseline = g_rawBaseline[raw].load();
@@ -925,7 +967,8 @@ namespace BetterCheats::Panels::Movement
 			{
 				// No baseline to write back -- hand CurrentValue to whatever the game
 				// currently has (see g_composedMaxEnergy).
-				SDK::UCrEnergyAttributeSet* energy = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_EnergyAttributes, character);
+				SDK::UCrEnergyAttributeSet* energy =
+					BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_EnergyAttributes, character);
 				if (SDK::FGameplayAttributeData* maxEnergy = BetterCheats::Fields::CrEnergyAttributeSet_MaxEnergy.In(energy))
 				{
 					g_composedMaxEnergy.Release(energy, maxEnergy->CurrentValue);
@@ -934,7 +977,8 @@ namespace BetterCheats::Panels::Movement
 			}
 			else if (raw == kRawRegenDelay)
 			{
-				if (SDK::UCrEnergyLogicComponent* logic = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_EnergyLogicComponent, character))
+				if (SDK::UCrEnergyLogicComponent* logic =
+				        BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_EnergyLogicComponent, character))
 				{
 					if (float* delay = BetterCheats::Fields::CrEnergyLogicComponent_DelayBeforeEnergyRegeneration.In(logic))
 						*delay = baseline;
@@ -942,16 +986,24 @@ namespace BetterCheats::Panels::Movement
 			}
 		}
 
-		struct PresetVal { int attr; float value; };
-		struct PresetRaw { int raw;  float value; };
+		struct PresetVal
+		{
+			int   attr;
+			float value;
+		};
+		struct PresetRaw
+		{
+			int   raw;
+			float value;
+		};
 
 		struct Preset
 		{
 			const char* label;
 			const char* tooltip;
-			const char* credit;   // original mod this is modelled on, or null
+			const char* credit; // original mod this is modelled on, or null
 			PresetVal   vals[6];
-			PresetRaw   raws[8];  // component/actor fields, same multiplier model
+			PresetRaw   raws[8]; // component/actor fields, same multiplier model
 		};
 
 		const Preset kPresets[] = {
@@ -959,38 +1011,67 @@ namespace BetterCheats::Panels::Movement
 			  "Speed, jump, dash and slide with faster stamina regen -- a moderate\n"
 			  "all-round mobility boost.",
 			  "Recreates the pre-Update-2 pak mod 'My Player Enhancements'",
-			  { {kAttrMoveSpeed,1.25f},{kAttrSprintSpeed,1.25f},{kAttrJumpHeight,1.35f},
-			    {kAttrDodgeCost,0.50f},{kAttrStaminaRegen,1.75f},{kAttrSlideStaminaRegen,1.75f} },
-			  { {kRawNormalSpeed,1.25f},{kRawSprintSpeed,1.25f},{kRawJumpZ,1.35f},
-			    {kRawDashCooldown,0.60f},{kRawSlideMaxSpeed,1.25f},{kRawRegenRate,1.75f},{-1,0.0f} } },
+			  { { kAttrMoveSpeed, 1.25f },
+			    { kAttrSprintSpeed, 1.25f },
+			    { kAttrJumpHeight, 1.35f },
+			    { kAttrDodgeCost, 0.50f },
+			    { kAttrStaminaRegen, 1.75f },
+			    { kAttrSlideStaminaRegen, 1.75f } },
+			  { { kRawNormalSpeed, 1.25f },
+			    { kRawSprintSpeed, 1.25f },
+			    { kRawJumpZ, 1.35f },
+			    { kRawDashCooldown, 0.60f },
+			    { kRawSlideMaxSpeed, 1.25f },
+			    { kRawRegenRate, 1.75f },
+			    { -1, 0.0f } } },
 
 			{ "Sonic Mode",
 			  "Very high move, sprint and zipline speed. Raises the speed cap too, so\n"
 			  "the override actually sticks instead of getting clamped back down.",
 			  nullptr,
-			  { {kAttrMoveSpeed,5.00f},{kAttrMoveSpeedMax,5.00f},{kAttrSprintSpeed,5.00f},
-			    {kAttrZiplineSpeed,3.00f},{-1,0.0f} },
-			  { {kRawNormalSpeed,5.00f},{kRawSprintSpeed,5.00f},{kRawCrouchSpeed,3.00f},
-			    {kRawAccel,3.00f},{kRawMaxAccel,3.00f},{kRawZipSpeed,3.00f},
-			    {kRawSprintRamp,0.10f},{-1,0.0f} } },
+			  { { kAttrMoveSpeed, 5.00f },
+			    { kAttrMoveSpeedMax, 5.00f },
+			    { kAttrSprintSpeed, 5.00f },
+			    { kAttrZiplineSpeed, 3.00f },
+			    { -1, 0.0f } },
+			  { { kRawNormalSpeed, 5.00f },
+			    { kRawSprintSpeed, 5.00f },
+			    { kRawCrouchSpeed, 3.00f },
+			    { kRawAccel, 3.00f },
+			    { kRawMaxAccel, 3.00f },
+			    { kRawZipSpeed, 3.00f },
+			    { kRawSprintRamp, 0.10f },
+			    { -1, 0.0f } } },
 
 			{ "Moon Hop",
 			  "Low gravity for real -- long floaty jumps, full air control and no fall\n"
 			  "damage, with near-free double jumps.",
 			  nullptr,
-			  { {kAttrFallDamage,0.00f},{kAttrJumpHeight,4.00f},{kAttrDoubleJumpCost,0.05f},{-1,0.0f} },
-			  { {kRawGravity,0.20f},{kRawJumpZ,2.50f},{kRawAirControl,4.00f},
-			    {kRawAirFriction,0.30f},{kRawDoubleJumpEnergy,0.05f},{-1,0.0f} } },
+			  { { kAttrFallDamage, 0.00f }, { kAttrJumpHeight, 4.00f }, { kAttrDoubleJumpCost, 0.05f }, { -1, 0.0f } },
+			  { { kRawGravity, 0.20f },
+			    { kRawJumpZ, 2.50f },
+			    { kRawAirControl, 4.00f },
+			    { kRawAirFriction, 0.30f },
+			    { kRawDoubleJumpEnergy, 0.05f },
+			    { -1, 0.0f } } },
 
 			{ "Endless Momentum",
 			  "Near-free dodges and double jumps backed by near-instant stamina regen --\n"
 			  "spam both without ever running dry.",
 			  nullptr,
-			  { {kAttrDodgeCost,0.05f},{kAttrDoubleJumpCost,0.05f},
-			    {kAttrStaminaRegen,8.00f},{kAttrSlideStaminaRegen,8.00f},{-1,0.0f} },
-			  { {kRawDashEnergy,0.05f},{kRawDashCooldown,0.00f},{kRawJumpEnergy,0.05f},
-			    {kRawDoubleJumpEnergy,0.05f},{kRawRegenRate,8.00f},{kRawRegenDelay,0.00f},
-			    {kRawSprintDrain,0.00f},{-1,0.0f} } },
+			  { { kAttrDodgeCost, 0.05f },
+			    { kAttrDoubleJumpCost, 0.05f },
+			    { kAttrStaminaRegen, 8.00f },
+			    { kAttrSlideStaminaRegen, 8.00f },
+			    { -1, 0.0f } },
+			  { { kRawDashEnergy, 0.05f },
+			    { kRawDashCooldown, 0.00f },
+			    { kRawJumpEnergy, 0.05f },
+			    { kRawDoubleJumpEnergy, 0.05f },
+			    { kRawRegenRate, 8.00f },
+			    { kRawRegenDelay, 0.00f },
+			    { kRawSprintDrain, 0.00f },
+			    { -1, 0.0f } } },
 		};
 		constexpr int kPresetCount = static_cast<int>(sizeof(kPresets) / sizeof(kPresets[0]));
 
@@ -1005,7 +1086,7 @@ namespace BetterCheats::Panels::Movement
 			{
 				g_rawValues[r].store(1.0f);
 				SessionConfig::Set(RawConfigKey(kRaws[r].key), 1.0f);
-				g_rawRestoreWanted[r].store(true);   // put the stock value back, not just stop writing
+				g_rawRestoreWanted[r].store(true); // put the stock value back, not just stop writing
 			}
 		}
 
@@ -1015,8 +1096,8 @@ namespace BetterCheats::Panels::Movement
 		// movement component rather than from ZiplineSpeedMultiplier. A master
 		// multiplier that left them behind would look applied and do nothing. Each
 		// one stays editable afterwards.
-		const int kCascadeMoveSpeed[]    = { kRawNormalSpeed, kRawSprintSpeed, kRawCrouchSpeed, kRawADSSpeed };
-		const int kCascadeZiplineSpeed[] = { kRawZipSpeed };
+		const int     kCascadeMoveSpeed[]       = { kRawNormalSpeed, kRawSprintSpeed, kRawCrouchSpeed, kRawADSSpeed };
+		const int     kCascadeZiplineSpeed[]    = { kRawZipSpeed };
 		constexpr int kCascadeMoveSpeedCount    = static_cast<int>(sizeof(kCascadeMoveSpeed) / sizeof(kCascadeMoveSpeed[0]));
 		constexpr int kCascadeZiplineSpeedCount = static_cast<int>(sizeof(kCascadeZiplineSpeed) / sizeof(kCascadeZiplineSpeed[0]));
 
@@ -1025,15 +1106,14 @@ namespace BetterCheats::Panels::Movement
 			for (int i = 0; i < count; ++i)
 			{
 				const int r = raws[i];
-				float v = value;
+				float     v = value;
 				if (v < kRaws[r].minValue) v = kRaws[r].minValue;
 				if (v > kRaws[r].maxValue) v = kRaws[r].maxValue;
 				g_rawValues[r].store(v);
 				SessionConfig::Set(RawConfigKey(kRaws[r].key), v);
 				// Back at 1.0 the row stops writing, which would leave our last value
 				// in the field -- put the stock value back, as the row's own reset does.
-				if (!BetterCheats::DiffersFromDefault(v, 1.0f))
-					g_rawRestoreWanted[r].store(true);
+				if (!BetterCheats::DiffersFromDefault(v, 1.0f)) g_rawRestoreWanted[r].store(true);
 			}
 		}
 
@@ -1113,8 +1193,7 @@ namespace BetterCheats::Panels::Movement
 		bool IsBuiltinMovementName(const char* name)
 		{
 			for (int i = 0; i < kPresetCount; ++i)
-				if (strcmp(kPresets[i].label, name) == 0)
-					return true;
+				if (strcmp(kPresets[i].label, name) == 0) return true;
 			return false;
 		}
 
@@ -1129,23 +1208,19 @@ namespace BetterCheats::Panels::Movement
 			for (const PresetVal& v : preset.vals)
 			{
 				if (v.attr < 0) break;
-				if (std::fabs(g_attrValues[v.attr].load() - v.value) > BetterCheats::kActiveEpsilon)
-					return false;
+				if (std::fabs(g_attrValues[v.attr].load() - v.value) > BetterCheats::kActiveEpsilon) return false;
 				touchedAttr[v.attr] = true;
 			}
 			for (const PresetRaw& r : preset.raws)
 			{
 				if (r.raw < 0) break;
-				if (std::fabs(g_rawValues[r.raw].load() - r.value) > BetterCheats::kActiveEpsilon)
-					return false;
+				if (std::fabs(g_rawValues[r.raw].load() - r.value) > BetterCheats::kActiveEpsilon) return false;
 				touchedRaw[r.raw] = true;
 			}
 			for (int a = 0; a < kAttrCount; ++a)
-				if (!touchedAttr[a] && BetterCheats::DiffersFromDefault(g_attrValues[a].load(), kAttrs[a].defaultValue))
-					return false;
+				if (!touchedAttr[a] && BetterCheats::DiffersFromDefault(g_attrValues[a].load(), kAttrs[a].defaultValue)) return false;
 			for (int r = 0; r < kRawCount; ++r)
-				if (!touchedRaw[r] && BetterCheats::DiffersFromDefault(g_rawValues[r].load(), 1.0f))
-					return false;
+				if (!touchedRaw[r] && BetterCheats::DiffersFromDefault(g_rawValues[r].load(), 1.0f)) return false;
 			return true;
 		}
 
@@ -1170,11 +1245,11 @@ namespace BetterCheats::Panels::Movement
 
 		void RenderAttrRow(IModLoaderImGui* imgui, int attr, float labelReserve, int depth, bool* openFlag, bool greyed)
 		{
-			const AttrDef& def   = kAttrs[attr];
+			const AttrDef& def = kAttrs[attr];
 			// ImGui writes through a plain float*, so the atomic is read into a local
 			// and only stored back when the widget actually reports a change.
-			float          value = greyed ? def.defaultValue : g_attrValues[attr].load();
-			const bool     active = !greyed && IsAttrActive(attr);
+			float      value  = greyed ? def.defaultValue : g_attrValues[attr].load();
+			const bool active = !greyed && IsAttrActive(attr);
 
 			imgui->PushIDInt(attr);
 			imgui->TableNextRow(0, 0.0f);
@@ -1183,25 +1258,25 @@ namespace BetterCheats::Panels::Movement
 			BetterCheats::UI::FormatChangeDesc(changeDesc, sizeof(changeDesc), kAttrModes[attr], value);
 
 			BetterCheats::UI::RowSpec spec;
-			spec.label        = def.label;
-			spec.tooltip      = def.tooltip;
-			spec.value        = &value;
-			spec.minValue     = def.minValue;
-			spec.maxValue     = def.maxValue;
-			spec.step         = def.step;
-			spec.format       = def.format;
-			spec.resetValue   = def.defaultValue;
-			spec.active       = active;
-			spec.depth        = depth;
-			spec.openFlag     = openFlag;
-			spec.padForArrow  = true;
-			spec.showLive     = true;   // always -- no more "Show live values" toggle
-			spec.expected     = g_dbgAttrExpected[attr].load();
-			spec.game         = g_dbgAttrGame[attr].load();
-			spec.composing    = active;
-			spec.hasBase      = true;
-			spec.base         = g_dbgAttrBase[attr].load();
-			spec.unmodified   = g_dbgAttrBuffed[attr].load();
+			spec.label       = def.label;
+			spec.tooltip     = def.tooltip;
+			spec.value       = &value;
+			spec.minValue    = def.minValue;
+			spec.maxValue    = def.maxValue;
+			spec.step        = def.step;
+			spec.format      = def.format;
+			spec.resetValue  = def.defaultValue;
+			spec.active      = active;
+			spec.depth       = depth;
+			spec.openFlag    = openFlag;
+			spec.padForArrow = true;
+			spec.showLive    = true; // always -- no more "Show live values" toggle
+			spec.expected    = g_dbgAttrExpected[attr].load();
+			spec.game        = g_dbgAttrGame[attr].load();
+			spec.composing   = active;
+			spec.hasBase     = true;
+			spec.base        = g_dbgAttrBase[attr].load();
+			spec.unmodified  = g_dbgAttrBuffed[attr].load();
 			// Full Base/Mods & buffs/Ours breakdown only for the Multiply rows --
 			// Move Speed Cap/Floor are Absolute (see kAttrModes) and don't decompose.
 			spec.hasOurs      = kAttrModes[attr] == BetterCheats::ComposedAttribute::Mode::Multiply;
@@ -1224,12 +1299,12 @@ namespace BetterCheats::Panels::Movement
 
 		void RenderRawRow(IModLoaderImGui* imgui, int raw, float labelReserve, int depth, bool* openFlag, bool greyed)
 		{
-			const RawDef& def   = kRaws[raw];
+			const RawDef& def = kRaws[raw];
 			// ImGui writes through a plain float*, so the atomic is read into a local
 			// and only stored back when the widget actually reports a change.
-			float         value = greyed ? 1.0f : g_rawValues[raw].load();
-			const bool    active = !greyed && IsRawActive(raw);
-			const bool    baselineReady = greyed || g_rawBaselineReady.load();
+			float      value         = greyed ? 1.0f : g_rawValues[raw].load();
+			const bool active        = !greyed && IsRawActive(raw);
+			const bool baselineReady = greyed || g_rawBaselineReady.load();
 
 			imgui->PushIDInt(1000 + raw);
 			imgui->TableNextRow(0, 0.0f);
@@ -1237,33 +1312,32 @@ namespace BetterCheats::Panels::Movement
 			// Every raw row is a Multiply of the captured baseline except Max Energy,
 			// whose own tag/tooltip is GAS-composed the same way as the kAttrs rows.
 			char changeDesc[24];
-			BetterCheats::UI::FormatChangeDesc(changeDesc, sizeof(changeDesc),
-				BetterCheats::ComposedAttribute::Mode::Multiply, value);
+			BetterCheats::UI::FormatChangeDesc(changeDesc, sizeof(changeDesc), BetterCheats::ComposedAttribute::Mode::Multiply, value);
 
 			BetterCheats::UI::RowSpec spec;
-			spec.label        = def.label;
-			spec.tooltip      = def.tooltip;
-			spec.value        = &value;
-			spec.minValue     = def.minValue;
-			spec.maxValue     = def.maxValue;
-			spec.step         = 0.05f;
-			spec.format       = "%.2fx";
-			spec.resetValue   = 1.0f;
-			spec.active       = active;
+			spec.label         = def.label;
+			spec.tooltip       = def.tooltip;
+			spec.value         = &value;
+			spec.minValue      = def.minValue;
+			spec.maxValue      = def.maxValue;
+			spec.step          = 0.05f;
+			spec.format        = "%.2fx";
+			spec.resetValue    = 1.0f;
+			spec.active        = active;
 			spec.disableSlider = !baselineReady;
-			spec.depth        = depth;
-			spec.openFlag     = openFlag;
-			spec.padForArrow  = true;
-			spec.showLive     = true;   // always -- no more "Show live values" toggle
-			spec.expected     = g_dbgRawExpected[raw].load();
-			spec.game         = g_dbgRawGame[raw].load();
-			spec.composing    = active;
+			spec.depth         = depth;
+			spec.openFlag      = openFlag;
+			spec.padForArrow   = true;
+			spec.showLive      = true; // always -- no more "Show live values" toggle
+			spec.expected      = g_dbgRawExpected[raw].load();
+			spec.game          = g_dbgRawGame[raw].load();
+			spec.composing     = active;
 			// Max Energy is the one raw row backed by a real GAS attribute --
 			// baseline-driven rows have no BaseValue, so `unmodified` is the
 			// captured stock baseline and no Base line/tag ever applies to them.
-			spec.hasBase      = (raw == kRawMaxEnergy);
-			spec.base         = g_dbgRawBase[raw].load();
-			spec.unmodified   = (raw == kRawMaxEnergy) ? g_dbgRawBuffed[raw].load() : g_rawBaseline[raw].load();
+			spec.hasBase    = (raw == kRawMaxEnergy);
+			spec.base       = g_dbgRawBase[raw].load();
+			spec.unmodified = (raw == kRawMaxEnergy) ? g_dbgRawBuffed[raw].load() : g_rawBaseline[raw].load();
 			// Max Energy is the one raw row that's actually GAS-composed
 			// (Multiply, real BaseValue) -- see the Tick-side comment above.
 			spec.hasOurs      = spec.hasBase;
@@ -1280,8 +1354,7 @@ namespace BetterCheats::Panels::Movement
 			{
 				g_rawValues[raw].store(value);
 				SessionConfig::Set(RawConfigKey(def.key), value);
-				if (result.resetClicked)
-					g_rawRestoreWanted[raw].store(true);
+				if (result.resetClicked) g_rawRestoreWanted[raw].store(true);
 			}
 
 			imgui->PopID();
@@ -1291,18 +1364,46 @@ namespace BetterCheats::Panels::Movement
 		// control carries a disclosure arrow and its advanced rows sit indented
 		// underneath -- so Move Speed is one row until you ask it for the individual
 		// gaits, friction and acceleration.
-		enum RowKind : int { RowAttr = 0, RowRaw = 1 };
+		enum RowKind : int
+		{
+			RowAttr = 0,
+			RowRaw  = 1
+		};
 
 		enum OpenId : int
 		{
-			kOpenMoveSpeed = 0, kOpenAccel, kOpenJump, kOpenDoubleJump, kOpenDodge,
-			kOpenStamina, kOpenSlide, kOpenZipline, kOpenCount
+			kOpenMoveSpeed = 0,
+			kOpenAccel,
+			kOpenJump,
+			kOpenDoubleJump,
+			kOpenDodge,
+			kOpenStamina,
+			kOpenSlide,
+			kOpenZipline,
+			kOpenCount
 		};
 		bool g_rowOpen[kOpenCount] = {};
 
-		struct ChildRef { int kind; int index; };
-		struct TuneRow  { int kind; int index; const ChildRef* kids; int kidCount; int openId; };
-		struct TuneGroup{ const char* title; const char* tableId; const TuneRow* rows; int count; };
+		struct ChildRef
+		{
+			int kind;
+			int index;
+		};
+		struct TuneRow
+		{
+			int             kind;
+			int             index;
+			const ChildRef* kids;
+			int             kidCount;
+			int             openId;
+		};
+		struct TuneGroup
+		{
+			const char*    title;
+			const char*    tableId;
+			const TuneRow* rows;
+			int            count;
+		};
 
 		// Children sit with the control they are bound to, not with the system that
 		// happens to own the underlying field. An action's energy cost belongs with the
@@ -1310,68 +1411,73 @@ namespace BetterCheats::Panels::Movement
 		// Air control and air friction go with dash because that is what they change the
 		// feel of in practice.
 		const ChildRef kKidsMoveSpeed[] = {
-			{ RowRaw, kRawNormalSpeed }, { RowRaw, kRawSprintSpeed },
-			{ RowRaw, kRawCrouchSpeed }, { RowRaw, kRawADSSpeed },
+			{ RowRaw, kRawNormalSpeed },
+			{ RowRaw, kRawSprintSpeed },
+			{ RowRaw, kRawCrouchSpeed },
+			{ RowRaw, kRawADSSpeed },
 		};
 		const ChildRef kKidsAccel[] = {
-			{ RowRaw, kRawMaxAccel }, { RowRaw, kRawSprintRamp },
-			{ RowRaw, kRawGroundFriction }, { RowRaw, kRawBrakingWalk },
+			{ RowRaw, kRawMaxAccel },
+			{ RowRaw, kRawSprintRamp },
+			{ RowRaw, kRawGroundFriction },
+			{ RowRaw, kRawBrakingWalk },
 		};
 		const ChildRef kKidsJump[] = {
-			{ RowRaw, kRawJumpZ }, { RowRaw, kRawGravity },
-			{ RowRaw, kRawCoyote }, { RowRaw, kRawStepHeight },
-			{ RowRaw, kRawJumpEnergy },
+			{ RowRaw, kRawJumpZ }, { RowRaw, kRawGravity }, { RowRaw, kRawCoyote }, { RowRaw, kRawStepHeight }, { RowRaw, kRawJumpEnergy },
 		};
 		const ChildRef kKidsDoubleJump[] = {
 			{ RowRaw, kRawDoubleJumpEnergy },
 		};
 		const ChildRef kKidsDodge[] = {
-			{ RowRaw, kRawDashDistance }, { RowRaw, kRawDashDuration },
-			{ RowRaw, kRawDashCooldown }, { RowRaw, kRawDashEnergy },
-			{ RowRaw, kRawAirDashes },
-			{ RowRaw, kRawAirControl }, { RowRaw, kRawAirFriction },
+			{ RowRaw, kRawDashDistance }, { RowRaw, kRawDashDuration }, { RowRaw, kRawDashCooldown }, { RowRaw, kRawDashEnergy },
+			{ RowRaw, kRawAirDashes },    { RowRaw, kRawAirControl },   { RowRaw, kRawAirFriction },
 		};
 		const ChildRef kKidsStamina[] = {
-			{ RowRaw, kRawRegenRate }, { RowRaw, kRawRegenDelay },
-			{ RowRaw, kRawSprintDrain }, { RowRaw, kRawMaxEnergy },
+			{ RowRaw, kRawRegenRate },
+			{ RowRaw, kRawRegenDelay },
+			{ RowRaw, kRawSprintDrain },
+			{ RowRaw, kRawMaxEnergy },
 		};
 		const ChildRef kKidsSlide[] = {
-			{ RowRaw, kRawSlideMaxSpeed }, { RowRaw, kRawSlideImpulse },
-			{ RowRaw, kRawSlideGravity }, { RowRaw, kRawSlideFriction },
+			{ RowRaw, kRawSlideMaxSpeed },
+			{ RowRaw, kRawSlideImpulse },
+			{ RowRaw, kRawSlideGravity },
+			{ RowRaw, kRawSlideFriction },
 		};
 		const ChildRef kKidsZipline[] = {
-			{ RowRaw, kRawZipSpeed }, { RowRaw, kRawZipAccel },
+			{ RowRaw, kRawZipSpeed },
+			{ RowRaw, kRawZipAccel },
 		};
 
-		#define KIDS(a) a, static_cast<int>(sizeof(a) / sizeof(a[0]))
+#define KIDS(a) a, static_cast<int>(sizeof(a) / sizeof(a[0]))
 
 		const TuneRow kRowsSpeed[] = {
-			{ RowAttr, kAttrMoveSpeed,    KIDS(kKidsMoveSpeed), kOpenMoveSpeed },
-			{ RowRaw,  kRawAccel,         KIDS(kKidsAccel),     kOpenAccel },
+			{ RowAttr, kAttrMoveSpeed, KIDS(kKidsMoveSpeed), kOpenMoveSpeed },
+			{ RowRaw, kRawAccel, KIDS(kKidsAccel), kOpenAccel },
 			{ RowAttr, kAttrMoveSpeedMax, nullptr, 0, -1 },
 			{ RowAttr, kAttrMoveSpeedMin, nullptr, 0, -1 },
-			{ RowAttr, kAttrSprintSpeed,  nullptr, 0, -1 },
+			{ RowAttr, kAttrSprintSpeed, nullptr, 0, -1 },
 		};
 
 		const TuneRow kRowsJump[] = {
-			{ RowAttr, kAttrJumpHeight,     KIDS(kKidsJump),       kOpenJump },
+			{ RowAttr, kAttrJumpHeight, KIDS(kKidsJump), kOpenJump },
 			{ RowAttr, kAttrDoubleJumpCost, KIDS(kKidsDoubleJump), kOpenDoubleJump },
-			{ RowAttr, kAttrDodgeCost,      KIDS(kKidsDodge),      kOpenDodge },
+			{ RowAttr, kAttrDodgeCost, KIDS(kKidsDodge), kOpenDodge },
 		};
 
 		const TuneRow kRowsStamina[] = {
-			{ RowAttr, kAttrStaminaRegen,      KIDS(kKidsStamina), kOpenStamina },
-			{ RowAttr, kAttrSlideStaminaRegen, KIDS(kKidsSlide),   kOpenSlide },
-			{ RowAttr, kAttrZiplineSpeed,      KIDS(kKidsZipline), kOpenZipline },
-			{ RowAttr, kAttrFallDamage,        nullptr, 0, -1 },
+			{ RowAttr, kAttrStaminaRegen, KIDS(kKidsStamina), kOpenStamina },
+			{ RowAttr, kAttrSlideStaminaRegen, KIDS(kKidsSlide), kOpenSlide },
+			{ RowAttr, kAttrZiplineSpeed, KIDS(kKidsZipline), kOpenZipline },
+			{ RowAttr, kAttrFallDamage, nullptr, 0, -1 },
 		};
 
 		const TuneGroup kTuneGroups[] = {
-			{ "Speed",              "##tg_speed",   KIDS(kRowsSpeed) },
-			{ "Jump & Dodge",       "##tg_jump",    KIDS(kRowsJump) },
+			{ "Speed", "##tg_speed", KIDS(kRowsSpeed) },
+			{ "Jump & Dodge", "##tg_jump", KIDS(kRowsJump) },
 			{ "Stamina & Survival", "##tg_stamina", KIDS(kRowsStamina) },
 		};
-		#undef KIDS
+#undef KIDS
 		constexpr int kTuneGroupCount = static_cast<int>(sizeof(kTuneGroups) / sizeof(kTuneGroups[0]));
 
 		void RenderTuneGroups(IModLoaderImGui* imgui, bool greyed)
@@ -1383,9 +1489,10 @@ namespace BetterCheats::Panels::Movement
 			// readout starts, so every row's readout lines up across every group.
 			// +2 extra levels (on top of the base 1x): arrow button + one indent
 			// step, the deepest a child row ever sits.
-			const float labelReserve = (std::max)(
-				BetterCheats::UI::PrescanLabelWidth(imgui, kAttrCount, [](int a) { return kAttrs[a].label; }, 2),
-				BetterCheats::UI::PrescanLabelWidth(imgui, kRawCount,  [](int r) { return kRaws[r].label; },  2));
+			const float labelReserve =
+				(std::max)(BetterCheats::UI::PrescanLabelWidth(
+							   imgui, kAttrCount, [](int a) { return kAttrs[a].label; }, 2),
+				           BetterCheats::UI::PrescanLabelWidth(imgui, kRawCount, [](int r) { return kRaws[r].label; }, 2));
 			const float readoutColumnWidth = BetterCheats::UI::GetReadoutColumnWidth(imgui, labelReserve);
 
 			for (int g = 0; g < kTuneGroupCount; ++g)
@@ -1396,31 +1503,33 @@ namespace BetterCheats::Panels::Movement
 				imgui->SeparatorText(grp.title);
 				imgui->Spacing();
 
-				if (!imgui->BeginTable(grp.tableId, 3, kTableFlags))
-					continue;
+				if (!imgui->BeginTable(grp.tableId, 3, kTableFlags)) continue;
 
 				// Fixed, not stretched -- see player_weapons.cpp's identical table
 				// for why (must fit the readout, and the slider has slack to give
 				// up now that it's capped).
 				imgui->TableSetupColumn("Attribute", BetterCheats::UI::kColumnWidthFixed, readoutColumnWidth);
-				imgui->TableSetupColumn("Value",     0, 0.54f);
-				imgui->TableSetupColumn("",          0, 0.10f);
+				imgui->TableSetupColumn("Value", 0, 0.54f);
+				imgui->TableSetupColumn("", 0, 0.10f);
 
 				for (int r = 0; r < grp.count; ++r)
 				{
-					const TuneRow& row = grp.rows[r];
-					bool* openFlag = (row.openId >= 0) ? &g_rowOpen[row.openId] : nullptr;
+					const TuneRow& row      = grp.rows[r];
+					bool*          openFlag = (row.openId >= 0) ? &g_rowOpen[row.openId] : nullptr;
 
-					if (row.kind == RowAttr) RenderAttrRow(imgui, row.index, labelReserve, 0, openFlag, greyed);
-					else                     RenderRawRow(imgui, row.index, labelReserve, 0, openFlag, greyed);
+					if (row.kind == RowAttr)
+						RenderAttrRow(imgui, row.index, labelReserve, 0, openFlag, greyed);
+					else
+						RenderRawRow(imgui, row.index, labelReserve, 0, openFlag, greyed);
 
-					if (!openFlag || !*openFlag)
-						continue;
+					if (!openFlag || !*openFlag) continue;
 
 					for (int k = 0; k < row.kidCount; ++k)
 					{
-						if (row.kids[k].kind == RowAttr) RenderAttrRow(imgui, row.kids[k].index, labelReserve, 1, nullptr, greyed);
-						else                             RenderRawRow(imgui, row.kids[k].index, labelReserve, 1, nullptr, greyed);
+						if (row.kids[k].kind == RowAttr)
+							RenderAttrRow(imgui, row.kids[k].index, labelReserve, 1, nullptr, greyed);
+						else
+							RenderRawRow(imgui, row.kids[k].index, labelReserve, 1, nullptr, greyed);
 					}
 				}
 
@@ -1438,8 +1547,7 @@ namespace BetterCheats::Panels::Movement
 		EnsureRawDefaults();
 
 		IPluginSelf* self = GetSelf();
-		if (!self || !self->hooks || !self->hooks->Input)
-			return;
+		if (!self || !self->hooks || !self->hooks->Input) return;
 
 		{
 			std::lock_guard<std::mutex> lock(g_keyMutex);
@@ -1460,8 +1568,7 @@ namespace BetterCheats::Panels::Movement
 			char combo[64];
 			ReadNoClipKey(combo, sizeof(combo));
 
-			if (combo[0])
-				self->hooks->Input->UnregisterKeybindByName(combo, EModKeyEvent::Pressed, &OnNoClipKeyPressed);
+			if (combo[0]) self->hooks->Input->UnregisterKeybindByName(combo, EModKeyEvent::Pressed, &OnNoClipKeyPressed);
 		}
 
 		// The loader's own RELOAD button runs PluginShutdown from its D3D Present
@@ -1501,39 +1608,39 @@ namespace BetterCheats::Panels::Movement
 			SDK::ACrCharacterPlayerBase* character = GetLocalCharacter();
 
 			SDK::ACrCharacterPlayerBase* altered = AlteredCharacter();
-			if (g_active && altered && (!character || character == altered))
-				Disable(altered);
+			if (g_active && altered && (!character || character == altered)) Disable(altered);
 
 			// Same rule for the composed overrides: hand CurrentValue back only if
 			// it's still the same character/attribute-set combination they were
 			// captured against, otherwise just drop the state.
 			if (character && character == g_composedCharacter)
 			{
-				if (SDK::UCrMovementAttributeSet* set = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_MovementAttributes, character))
+				if (SDK::UCrMovementAttributeSet* set =
+				        BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_MovementAttributes, character))
 					for (const MoveBinding& b : kMoveBindings)
 					{
-						if (SDK::FGameplayAttributeData* attr = b.member->In(set))
-							g_composedAttrs[b.attr].Release(set, attr->CurrentValue);
+						if (SDK::FGameplayAttributeData* attr = b.member->In(set)) g_composedAttrs[b.attr].Release(set, attr->CurrentValue);
 						BetterCheats::ClearComposeState(AttrComposeKey(b.attr));
 					}
 
-				if (SDK::UCrMovementSpeedMultiplierAttributeSet* set = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_MovementSpeedMultiplierAttributes, character))
+				if (SDK::UCrMovementSpeedMultiplierAttributeSet* set = BetterCheats::Fields::ValueOr(
+						BetterCheats::Fields::CrCharacterPlayerBase_MovementSpeedMultiplierAttributes, character))
 					for (const SpeedBinding& b : kSpeedBindings)
 					{
-						if (SDK::FGameplayAttributeData* attr = b.member->In(set))
-							g_composedAttrs[b.attr].Release(set, attr->CurrentValue);
+						if (SDK::FGameplayAttributeData* attr = b.member->In(set)) g_composedAttrs[b.attr].Release(set, attr->CurrentValue);
 						BetterCheats::ClearComposeState(AttrComposeKey(b.attr));
 					}
 
-				if (SDK::UCrGemAttributeSet* set = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_GemAttributes, character))
+				if (SDK::UCrGemAttributeSet* set =
+				        BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_GemAttributes, character))
 					for (const GemBinding& b : kGemBindings)
 					{
-						if (SDK::FGameplayAttributeData* attr = b.member->In(set))
-							g_composedAttrs[b.attr].Release(set, attr->CurrentValue);
+						if (SDK::FGameplayAttributeData* attr = b.member->In(set)) g_composedAttrs[b.attr].Release(set, attr->CurrentValue);
 						BetterCheats::ClearComposeState(AttrComposeKey(b.attr));
 					}
 
-				SDK::UCrEnergyAttributeSet* energy = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_EnergyAttributes, character);
+				SDK::UCrEnergyAttributeSet* energy =
+					BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_EnergyAttributes, character);
 				if (SDK::FGameplayAttributeData* maxEnergy = BetterCheats::Fields::CrEnergyAttributeSet_MaxEnergy.In(energy))
 				{
 					g_composedMaxEnergy.Release(energy, maxEnergy->CurrentValue);
@@ -1556,11 +1663,12 @@ namespace BetterCheats::Panels::Movement
 				{
 					// A row just reset to 1x may still owe its restore.
 					const bool pending = g_rawRestoreWanted[r].exchange(false);
-					if (r != kRawMaxEnergy && (IsRawActive(r) || pending))
-						RestoreRawField(character, r);
+					if (r != kRawMaxEnergy && (IsRawActive(r) || pending)) RestoreRawField(character, r);
 				}
 		}
-		catch (...) {}
+		catch (...)
+		{
+		}
 
 		ForgetAltered();
 	}
@@ -1595,8 +1703,7 @@ namespace BetterCheats::Panels::Movement
 			if (g_active)
 			{
 				SDK::ACrCharacterPlayerBase* altered = AlteredCharacter();
-				if (!altered || (character && character != altered))
-					ForgetAltered();
+				if (!altered || (character && character != altered)) ForgetAltered();
 			}
 
 			// Same idea for the composed GAS/Max Energy overrides -- drop them before
@@ -1615,8 +1722,7 @@ namespace BetterCheats::Panels::Movement
 			// doesn't start again by itself afterwards, and the saved settings stay
 			// as they are.
 			const auto server = ServerLink::ServerMovement();
-			if (server)
-				g_noClipWanted.store(false);
+			if (server) g_noClipWanted.store(false);
 			const bool  wanted     = server ? server->fly : g_noClipWanted.load();
 			const float multiplier = server ? server->speed : g_flySpeedMultiplier.load();
 
@@ -1625,8 +1731,7 @@ namespace BetterCheats::Panels::Movement
 			else if (!wanted && g_active)
 				Disable(character);
 
-			if (g_active)
-				MaintainNoClip(character, multiplier);
+			if (g_active) MaintainNoClip(character, multiplier);
 
 			// Independent of no-clip -- these are gameplay-effect re-evaluated
 			// attributes, so an active override has to be re-asserted every tick.
@@ -1656,8 +1761,7 @@ namespace BetterCheats::Panels::Movement
 
 	void ApplySavedConfig()
 	{
-		if (!SessionConfig::IsLoaded())
-			return;
+		if (!SessionConfig::IsLoaded()) return;
 
 		float speed = SessionConfig::Get("playerMovement.flySpeedMultiplier", kDefaultFlySpeedMultiplier);
 		if (speed < kMinFlySpeedMultiplier) speed = kMinFlySpeedMultiplier;
@@ -1692,8 +1796,8 @@ namespace BetterCheats::Panels::Movement
 		}
 		g_rawBaselineReady.store(haveBaseline);
 
-		LOG_INFO("Movement: applied saved config for session '%s' (baseline %s).",
-			SessionConfig::GetSessionName().c_str(), haveBaseline ? "restored" : "not yet captured");
+		LOG_INFO("Movement: applied saved config for session '%s' (baseline %s).", SessionConfig::GetSessionName().c_str(),
+		         haveBaseline ? "restored" : "not yet captured");
 	}
 
 	void RenderImGui(IModLoaderImGui* imgui, bool greyed)
@@ -1708,8 +1812,7 @@ namespace BetterCheats::Panels::Movement
 		}
 		else
 		{
-			if (!g_loggedRender.exchange(true))
-				LOG_INFO("Movement: live values readout rendering.");
+			if (!g_loggedRender.exchange(true)) LOG_INFO("Movement: live values readout rendering.");
 
 			EnsureAttrDefaults();
 			EnsureRawDefaults();
@@ -1729,34 +1832,32 @@ namespace BetterCheats::Panels::Movement
 		}
 
 		char currentKey[64] = "-";
-		if (!greyed)
-			ReadNoClipKey(currentKey, sizeof(currentKey));
+		if (!greyed) ReadNoClipKey(currentKey, sizeof(currentKey));
 
 		const auto server = greyed ? std::nullopt : ServerLink::ServerMovement();
 
 		// Fly Speed while the server runs it: the value being dragged, asked for
 		// once when it is let go. Render thread only.
-		static std::optional<std::pair<float, uint32_t>> s_speedEdit;   // value, connection
-		if (!server)
-			s_speedEdit.reset();
+		static std::optional<std::pair<float, uint32_t>> s_speedEdit; // value, connection
+		if (!server) s_speedEdit.reset();
 
 		bool  noClip = !greyed && (server ? server->fly : g_noClipWanted.load());
 		bool  ghost  = !greyed && g_passThroughWalls.load();
-		float speed  = greyed ? kMinFlySpeedMultiplier
-			: !server ? g_flySpeedMultiplier.load()
-			: s_speedEdit ? s_speedEdit->first : server->speed;
+		float speed  = greyed        ? kMinFlySpeedMultiplier
+		               : !server     ? g_flySpeedMultiplier.load()
+		               : s_speedEdit ? s_speedEdit->first
+		                             : server->speed;
 
 		if (imgui->BeginTable("##noclip_table", 2, kTableFlags))
 		{
-			imgui->TableSetupColumn("Option", 0,            0.45f);
-			imgui->TableSetupColumn("Value",  0,            0.55f);
+			imgui->TableSetupColumn("Option", 0, 0.45f);
+			imgui->TableSetupColumn("Value", 0, 0.55f);
 
 			// Row 1: Fly Mode toggle + hotkey picker
 			imgui->TableNextRow(0, 0.0f);
 			imgui->TableSetColumnIndex(0);
 			imgui->Text("Fly Mode Toggle:");
-			if (imgui->IsItemHovered())
-				imgui->SetTooltip("Toggle vertical flight mode. Ascend with Space, descend with Left Ctrl.");
+			if (imgui->IsItemHovered()) imgui->SetTooltip("Toggle vertical flight mode. Ascend with Space, descend with Left Ctrl.");
 
 			imgui->TableSetColumnIndex(1);
 			if (imgui->Checkbox("Active##noclip", &noClip))
@@ -1771,8 +1872,7 @@ namespace BetterCheats::Panels::Movement
 			imgui->Text("Hotkey:");
 			imgui->SameLine(0.0f, 6.0f);
 			char pickedKey[64];
-			if (Keybind::RenderPicker(imgui, "noclip_key_picker", currentKey, pickedKey, sizeof(pickedKey)))
-				ApplyNoClipKey(pickedKey);
+			if (Keybind::RenderPicker(imgui, "noclip_key_picker", currentKey, pickedKey, sizeof(pickedKey))) ApplyNoClipKey(pickedKey);
 
 			imgui->SameLine(0.0f, 6.0f);
 			if (imgui->SmallButton("Reset##key"))
@@ -1803,19 +1903,17 @@ namespace BetterCheats::Panels::Movement
 			imgui->Text("Fly Speed Multiplier");
 			imgui->TableSetColumnIndex(1);
 			imgui->SetNextItemWidth(BetterCheats::UI::GetSliderWidthCap(imgui));
-			const bool speedChanged = imgui->SliderFloat("##fly_speed", &speed, kMinFlySpeedMultiplier,
-				kMaxFlySpeedMultiplier, greyed ? "-" : "%.1fx");
+			const bool speedChanged =
+				imgui->SliderFloat("##fly_speed", &speed, kMinFlySpeedMultiplier, kMaxFlySpeedMultiplier, greyed ? "-" : "%.1fx");
 			if (server)
 			{
-				if (speedChanged)
-					s_speedEdit = { speed, ServerLink::Connection() };
+				if (speedChanged) s_speedEdit = { speed, ServerLink::Connection() };
 				if (s_speedEdit && imgui->IsItemDeactivatedAfterEdit() && s_speedEdit->second == ServerLink::Connection())
 				{
 					if (auto fields = ServerProtocol::FlySpeedFields(s_speedEdit->first))
 						ServerLink::Queue(ServerLink::Op::Move, std::move(*fields));
 				}
-				if (!imgui->IsItemActive())
-					s_speedEdit.reset();
+				if (!imgui->IsItemActive()) s_speedEdit.reset();
 			}
 			else if (speedChanged)
 			{
@@ -1829,8 +1927,7 @@ namespace BetterCheats::Panels::Movement
 		if (server)
 		{
 			const std::string result = ServerLink::LastResult(ServerLink::Op::Move).text;
-			if (!result.empty())
-				ServerLink::Say(imgui, result);
+			if (!result.empty()) ServerLink::Say(imgui, result);
 		}
 
 		imgui->Spacing();
@@ -1839,17 +1936,19 @@ namespace BetterCheats::Panels::Movement
 		if (ghost)
 		{
 			ULONGLONG ticks = GetTickCount64();
-			bool flash = ((ticks / 350) % 2) == 0;
+			bool      flash = ((ticks / 350) % 2) == 0;
 			imgui->Spacing();
 			if (flash)
 			{
 				imgui->TextColored(1.0f, 0.25f, 0.25f, 1.0f, "[!] WARNING: CLIPPING / PASS THROUGH WALLS IS ACTIVE!");
-				imgui->TextColored(1.0f, 0.85f, 0.2f, 1.0f, "Disabling Fly mode while below ground geometry will cause you to fall through the world!");
+				imgui->TextColored(1.0f, 0.85f, 0.2f, 1.0f,
+				                   "Disabling Fly mode while below ground geometry will cause you to fall through the world!");
 			}
 			else
 			{
 				imgui->TextColored(1.0f, 0.65f, 0.0f, 1.0f, "[!] WARNING: CLIPPING / PASS THROUGH WALLS IS ACTIVE!");
-				imgui->TextColored(0.95f, 0.95f, 0.4f, 1.0f, "Disabling Fly mode while below ground geometry will cause you to fall through the world!");
+				imgui->TextColored(0.95f, 0.95f, 0.4f, 1.0f,
+				                   "Disabling Fly mode while below ground geometry will cause you to fall through the world!");
 			}
 		}
 		else
@@ -1859,7 +1958,7 @@ namespace BetterCheats::Panels::Movement
 		}
 
 		imgui->Spacing();
-		char buffer[220];
+		char  buffer[220];
 		float topCms = snap.baseFlySpeed * speed;
 		float topKmh = topCms * 0.036f;
 		float topMph = topCms * 0.0223693629f;
@@ -1870,7 +1969,8 @@ namespace BetterCheats::Panels::Movement
 		imgui->TextDisabled(buffer);
 
 		imgui->Spacing();
-		imgui->TextWrapped("Look and move as usual to fly horizontally; hold Space to rise and Left Ctrl to descend. Vertical input is ignored while this menu is open.");
+		imgui->TextWrapped(
+			"Look and move as usual to fly horizontally; hold Space to rise and Left Ctrl to descend. Vertical input is ignored while this menu is open.");
 
 		// ---- attribute presets -------------------------------------------------
 		imgui->Spacing();
@@ -1889,10 +1989,7 @@ namespace BetterCheats::Panels::Movement
 			if (imgui->IsItemHovered())
 			{
 				char tip[512];
-				snprintf(tip, sizeof(tip), "%s%s%s",
-					preset.tooltip,
-					preset.credit ? "\n\n" : "",
-					preset.credit ? preset.credit : "");
+				snprintf(tip, sizeof(tip), "%s%s%s", preset.tooltip, preset.credit ? "\n\n" : "", preset.credit ? preset.credit : "");
 				imgui->SetTooltip(tip);
 			}
 		}
@@ -1905,10 +2002,9 @@ namespace BetterCheats::Panels::Movement
 		else
 		{
 			PluginPresets::Field fields[kMovementFieldCount];
-			PluginPresets::RenderSavedRow(imgui, BetterCheats::g_presets, "movement_saved_presets", kMovementPresetGroup,
-				fields, kMovementFieldCount,
-				&GetLiveMovementFields, &ApplyMovementFields,
-				&IsBuiltinMovementName, &ComputeMovementSuggestedBase, s_movementPresetRow);
+			PluginPresets::RenderSavedRow(imgui, BetterCheats::g_presets, "movement_saved_presets", kMovementPresetGroup, fields,
+			                              kMovementFieldCount, &GetLiveMovementFields, &ApplyMovementFields, &IsBuiltinMovementName,
+			                              &ComputeMovementSuggestedBase, s_movementPresetRow);
 		}
 
 		// ---- tuning rows --------------------------------------------------------
@@ -1918,26 +2014,24 @@ namespace BetterCheats::Panels::Movement
 
 		{
 			char walk[32], horiz[32], jumpZ[32], staCur[32], staMax[32];
-			BetterCheats::UI::FormatLiveValue(walk,   sizeof(walk),   g_dbgMaxWalkSpeed.load());
-			BetterCheats::UI::FormatLiveValue(horiz,  sizeof(horiz),  g_dbgHorizSpeed.load());
-			BetterCheats::UI::FormatLiveValue(jumpZ,  sizeof(jumpZ),  g_dbgJumpZVelocity.load());
+			BetterCheats::UI::FormatLiveValue(walk, sizeof(walk), g_dbgMaxWalkSpeed.load());
+			BetterCheats::UI::FormatLiveValue(horiz, sizeof(horiz), g_dbgHorizSpeed.load());
+			BetterCheats::UI::FormatLiveValue(jumpZ, sizeof(jumpZ), g_dbgJumpZVelocity.load());
 			BetterCheats::UI::FormatLiveValue(staCur, sizeof(staCur), g_dbgStaminaCurrent.load());
 			BetterCheats::UI::FormatLiveValue(staMax, sizeof(staMax), g_dbgStaminaMax.load());
 			if (greyed)
 				for (char* out : { walk, horiz, jumpZ, staCur, staMax })
 					snprintf(out, sizeof(walk), "-");
 			char line[220];
-			snprintf(line, sizeof(line),
-				"  live: MaxWalkSpeed %s cm/s   horiz speed %s cm/s   JumpZVelocity %s   stamina %s / %s",
-				walk, horiz, jumpZ, staCur, staMax);
+			snprintf(line, sizeof(line), "  live: MaxWalkSpeed %s cm/s   horiz speed %s cm/s   JumpZVelocity %s   stamina %s / %s", walk,
+			         horiz, jumpZ, staCur, staMax);
 			imgui->TextDisabled(line);
 		}
 
 		RenderTuneGroups(imgui, greyed);
 
 		imgui->Spacing();
-		if (imgui->SmallButton("Reset all movement attributes"))
-			ResetAllAttrs();
+		if (imgui->SmallButton("Reset all movement attributes")) ResetAllAttrs();
 
 		imgui->Spacing();
 		imgui->Separator();

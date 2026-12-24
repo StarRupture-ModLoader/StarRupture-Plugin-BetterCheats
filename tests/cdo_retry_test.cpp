@@ -22,7 +22,7 @@ int RunCdoRetryTest()
 	// Due at once, then 5, 10, 20, 30 and 30 seconds apart.
 	{
 		CdoLookupGate gate;
-		CdoRetry retry;
+		CdoRetry      retry;
 		CHECK(Step(retry, gate, 1.0f));
 		for (const int wait : { 5, 10, 20, 30, 30 })
 		{
@@ -35,7 +35,7 @@ int RunCdoRetryTest()
 	// One lookup a frame; the rest run on the frames after.
 	{
 		CdoLookupGate gate;
-		CdoRetry a, b, c;
+		CdoRetry      a, b, c;
 		CHECK(a.Due(0.1f, gate));
 		CHECK(!b.Due(0.1f, gate));
 		CHECK(!c.Due(0.1f, gate));
@@ -50,7 +50,7 @@ int RunCdoRetryTest()
 	// A new world and a reset both start the backoff over.
 	{
 		CdoLookupGate gate;
-		CdoRetry retry;
+		CdoRetry      retry;
 		CHECK(Step(retry, gate, 1.0f));
 		CHECK(Step(retry, gate, 5.0f));
 		CHECK(!Step(retry, gate, 1.0f));
@@ -66,7 +66,7 @@ int RunCdoRetryTest()
 	// Something equipped for the first time starts the backoff over, once a world.
 	{
 		CdoLookupGate gate;
-		CdoRetry retry;
+		CdoRetry      retry;
 		CHECK(Step(retry, gate, 1.0f));
 		CHECK(!Step(retry, gate, 1.0f));
 		gate.Equipped(7);

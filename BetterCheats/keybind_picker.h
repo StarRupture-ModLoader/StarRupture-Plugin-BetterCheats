@@ -21,11 +21,7 @@ namespace BetterCheats::Keybind
 	// user finishes picking a new combo, with newCombo filled in.
 	//
 	// id must be unique within the window; it is only used for widget identity.
-	bool RenderPicker(IModLoaderImGui* imgui,
-	                  const char* id,
-	                  const char* currentCombo,
-	                  char* newCombo,
-	                  size_t newComboSize);
+	bool RenderPicker(IModLoaderImGui* imgui, const char* id, const char* currentCombo, char* newCombo, size_t newComboSize);
 
 	// True while a picker is waiting for a key press. Callers that read the
 	// keyboard themselves should stand down for the duration.

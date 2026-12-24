@@ -43,10 +43,10 @@ namespace BetterCheats::AOB
 
 		// Building
 		uintptr_t GetPlacementResourceConditionResult = 0;
-		uintptr_t CheckAvailableBuildings       = 0;
-		uintptr_t IsRecipeUnlocked              = 0;
-		uintptr_t CheckStability_Custom         = 0;
-		uintptr_t CheckStability_DynamicPillar  = 0;
+		uintptr_t CheckAvailableBuildings             = 0;
+		uintptr_t IsRecipeUnlocked                    = 0;
+		uintptr_t CheckStability_Custom               = 0;
+		uintptr_t CheckStability_DynamicPillar        = 0;
 
 		// Deconstruct Windows During Waves: both resolved, or both 0.
 		uintptr_t FindDeconstructibleTarget          = 0;
@@ -61,20 +61,20 @@ namespace BetterCheats::AOB
 		uintptr_t IsSocketFree     = 0;
 
 		// Tools
-		uintptr_t GetMiningDamage               = 0;
+		uintptr_t GetMiningDamage = 0;
 
 		// Items
-		uintptr_t AddNewItem                    = 0;
+		uintptr_t AddNewItem = 0;
 
 		// Inventory UI
 		uintptr_t InventoryContainer_InitInventorySlots = 0;
 
 		// Machine power
-		uintptr_t FMassEntityConfig_DestroyEntityTemplate       = 0;
-		uintptr_t FMassEntityConfig_GetOrCreateEntityTemplate   = 0;
-		uintptr_t UWorld_GetMassEntitySubsystem                 = 0;
+		uintptr_t FMassEntityConfig_DestroyEntityTemplate           = 0;
+		uintptr_t FMassEntityConfig_GetOrCreateEntityTemplate       = 0;
+		uintptr_t UWorld_GetMassEntitySubsystem                     = 0;
 		uintptr_t FMassEntityManager_ConstSharedFragments_FindOrAdd = 0;
-		uintptr_t StructUtils_GetStructInstanceCrc32            = 0;
+		uintptr_t StructUtils_GetStructInstanceCrc32                = 0;
 
 		// Enemies
 		uintptr_t FWeakObjectPtr_AssignFObjectPtr               = 0;

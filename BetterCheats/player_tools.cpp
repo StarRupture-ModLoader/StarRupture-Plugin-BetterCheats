@@ -40,7 +40,7 @@ namespace BetterCheats::Panels::Tools
 		HookHandle        g_hookGetMiningDamage     = nullptr;
 
 		// Written from RenderImGui, read from Tick and the detour below.
-		std::atomic<bool> g_overload{ false };   // One Hit Kill Laser
+		std::atomic<bool> g_overload{ false }; // One Hit Kill Laser
 		std::atomic<bool> g_noDrillOverheat{ false };
 
 		// ---------------------------------------------------------------------
@@ -57,10 +57,10 @@ namespace BetterCheats::Panels::Tools
 		// ---------------------------------------------------------------------
 		constexpr float kHeatTagRecheckSeconds = 1.0f;
 
-		SDK::FGameplayTag                       g_unlimitedHeatTag = {};
-		ObjectRef<SDK::ACrCharacterPlayerBase>  g_heatTagHolder;   // the character we added the tag to
-		bool                                    g_heatTagWanted    = false;
-		float                                   g_heatTagTimer     = 0.0f;
+		SDK::FGameplayTag                      g_unlimitedHeatTag = {};
+		ObjectRef<SDK::ACrCharacterPlayerBase> g_heatTagHolder; // the character we added the tag to
+		bool                                   g_heatTagWanted = false;
+		float                                  g_heatTagTimer  = 0.0f;
 
 		// ---------------------------------------------------------------------
 		// Mining tool stats. The tool's item data is a UCrWeaponItemDataBase,
@@ -79,19 +79,31 @@ namespace BetterCheats::Panels::Tools
 		// ---------------------------------------------------------------------
 		enum StatIndex : int
 		{
-			kStatMiningDamage = 0, kStatWeakpoint, kStatEnemyDamage, kStatRange,
-			kStatHitRate, kStatAggro, kStatCooling, kStatCount
+			kStatMiningDamage = 0,
+			kStatWeakpoint,
+			kStatEnemyDamage,
+			kStatRange,
+			kStatHitRate,
+			kStatAggro,
+			kStatCooling,
+			kStatCount
 		};
 
 		// The UCrWeaponAttributeSet multiplier the game layers on top of a
 		// stat while the tool is in hand, read for the readout only (never
 		// written) -- the same attributes the Weapons panel composes for guns.
-		enum class ModsSource { None, Damage, FireRate, Aggro };
+		enum class ModsSource
+		{
+			None,
+			Damage,
+			FireRate,
+			Aggro
+		};
 
 		struct StatDef
 		{
 			const char* label;
-			const char* key;       // SessionConfig / preset field key
+			const char* key; // SessionConfig / preset field key
 			const char* tooltip;
 			float       minValue, maxValue, step;
 			ModsSource  mods;
@@ -102,16 +114,13 @@ namespace BetterCheats::Panels::Tools
 			  "Multiplies the mining tool's base damage against ore. Weak spots,\n"
 			  "upgrades and buffs still apply on top. One Hit Kill Laser overrides it.",
 			  0.10f, 25.0f, 0.05f, ModsSource::None },
-			{ "Weak Spot Multiplier", "miningWeakpoint",
-			  "Multiplies the tool's bonus multiplier for hitting a weak spot.",
-			  0.10f, 10.0f, 0.05f, ModsSource::None },
+			{ "Weak Spot Multiplier", "miningWeakpoint", "Multiplies the tool's bonus multiplier for hitting a weak spot.", 0.10f, 10.0f,
+			  0.05f, ModsSource::None },
 			{ "Enemy Damage", "miningEnemyDamage",
 			  "Multiplies the tool's base damage against creatures. Upgrades and\n"
 			  "buffs still add on top.",
 			  0.10f, 25.0f, 0.05f, ModsSource::Damage },
-			{ "Range", "miningRange",
-			  "Multiplies how far the mining beam reaches.",
-			  0.50f, 5.0f, 0.05f, ModsSource::None },
+			{ "Range", "miningRange", "Multiplies how far the mining beam reaches.", 0.50f, 5.0f, 0.05f, ModsSource::None },
 			{ "Hit Rate", "miningHitRate",
 			  "Multiplies how many hits a second the beam lands. Higher is faster.\n"
 			  "Shown in hits per second.",
@@ -129,8 +138,8 @@ namespace BetterCheats::Panels::Tools
 
 		constexpr const char* kStatFormat = "%.2fx";
 
-		constexpr const char* kToolCdoName        = "Default__BP_MiningTool_C";
-		constexpr const char* kCoolingClassName   = "GA_MiningToolPassiveCooling_C";
+		constexpr const char* kToolCdoName         = "Default__BP_MiningTool_C";
+		constexpr const char* kCoolingClassName    = "GA_MiningToolPassiveCooling_C";
 		constexpr const char* kCoolingPropertyName = "SingleStackDuration";
 
 		// Safety clamp on the value written, not the slider's own range.
@@ -143,17 +152,17 @@ namespace BetterCheats::Panels::Tools
 		// Game-thread only.
 		BetterCheats::ComposedAttribute       g_composed[kStatCount];
 		ObjectRef<SDK::UCrWeaponItemDataBase> g_toolCdo;
-		bool                                  g_toolCdoHeld      = false;   // g_toolCdo was set, so losing it needs a Forget
+		bool                                  g_toolCdoHeld       = false; // g_toolCdo was set, so losing it needs a Forget
 		bool                                  g_toolCdoMissLogged = false;
 		BetterCheats::CdoRetry                g_toolCdoRetry;
 		CdoFieldHandle                        g_coolingField;
-		bool                                  g_statApplied[kStatCount] = {};
+		bool                                  g_statApplied[kStatCount]   = {};
 		float                                 g_appliedAmount[kStatCount] = {};
 
 		// Readout, published by Tick for RenderImGui.
 		std::atomic<bool>  g_statResolved[kStatCount];
-		std::atomic<float> g_statOriginal[kStatCount];     // the field before our change, in its own units
-		std::atomic<float> g_statCurrent[kStatCount];      // the field right now
+		std::atomic<float> g_statOriginal[kStatCount]; // the field before our change, in its own units
+		std::atomic<float> g_statCurrent[kStatCount];  // the field right now
 		// The game's multiplier over the field, 1 = none. Only refreshed while
 		// the tool is in hand, so it doubles as "last seen" for the estimate.
 		std::atomic<float> g_statMods[kStatCount] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
@@ -163,9 +172,9 @@ namespace BetterCheats::Panels::Tools
 		// every tick while it differs from 1.0 -- the attribute belongs to the
 		// character, which the game re-creates on respawn and travel.
 		std::atomic<float> g_miningBoostValue{ 1.0f };
-		std::atomic<float> g_boostGame{ -1.0f };         // CurrentValue before this tick's write, -1 = no character
-		std::atomic<float> g_boostUnmodified{ -1.0f };   // what the game held before we took over
-		bool               g_boostWasActive = false;     // game-thread only
+		std::atomic<float> g_boostGame{ -1.0f };       // CurrentValue before this tick's write, -1 = no character
+		std::atomic<float> g_boostUnmodified{ -1.0f }; // what the game held before we took over
+		bool               g_boostWasActive = false;   // game-thread only
 
 		// One float of the mining boost: what the game held before our write.
 		struct HeldFloat
@@ -176,8 +185,7 @@ namespace BetterCheats::Panels::Tools
 
 			void Write(float& field, float value)
 			{
-				if (!held || field != written)
-					game = field;
+				if (!held || field != written) game = field;
 				field   = value;
 				written = value;
 				held    = true;
@@ -186,8 +194,7 @@ namespace BetterCheats::Panels::Tools
 			// Leaves a value the game has since changed.
 			void Restore(float& field)
 			{
-				if (held && field == written)
-					field = game;
+				if (held && field == written) field = game;
 				held = false;
 			}
 		};
@@ -199,25 +206,25 @@ namespace BetterCheats::Panels::Tools
 		void ForgetBoost()
 		{
 			g_boostCurrentBase.held = g_boostCurrentValue.held = false;
-			g_boostMaxBase.held     = g_boostMaxValue.held     = false;
-			g_boostOwner            = nullptr;
+			g_boostMaxBase.held = g_boostMaxValue.held = false;
+			g_boostOwner                               = nullptr;
 		}
 
 		// Hands the mining boost back. With no local character it keeps what it
 		// captured, for RetryRelease. Game thread only.
 		void RestoreBoost()
 		{
-			if (!g_boostOwner)
-				return;
+			if (!g_boostOwner) return;
 
 			SDK::ACrCharacterPlayerBase* character = GetLocalCharacter();
-			if (!character)
-				return;
+			if (!character) return;
 
-			SDK::UCrMiningBoostAttributeSet* boost = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_MiningBoostAttributes, character);
+			SDK::UCrMiningBoostAttributeSet* boost =
+				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_MiningBoostAttributes, character);
 			if (boost && boost == g_boostOwner)
 			{
-				SDK::FGameplayAttributeData* current = BetterCheats::Fields::CrMiningBoostAttributeSet_CurrentBoostMultiplierValue.In(boost);
+				SDK::FGameplayAttributeData* current =
+					BetterCheats::Fields::CrMiningBoostAttributeSet_CurrentBoostMultiplierValue.In(boost);
 				SDK::FGameplayAttributeData* maximum = BetterCheats::Fields::CrMiningBoostAttributeSet_MaxBoostMultiplierValue.In(boost);
 				if (current)
 				{
@@ -233,10 +240,19 @@ namespace BetterCheats::Panels::Tools
 			ForgetBoost();
 		}
 
-		bool StatActive(float amount) { return BetterCheats::DiffersFromDefault(amount, 1.0f); }
+		bool StatActive(float amount)
+		{
+			return BetterCheats::DiffersFromDefault(amount, 1.0f);
+		}
 
-		std::string ValueKey(int s)   { return std::string("playerTools.") + kStats[s].key + ".value"; }
-		std::string ComposeKey(int s) { return std::string("playerTools.compose.") + kStats[s].key; }
+		std::string ValueKey(int s)
+		{
+			return std::string("playerTools.") + kStats[s].key + ".value";
+		}
+		std::string ComposeKey(int s)
+		{
+			return std::string("playerTools.compose.") + kStats[s].key;
+		}
 
 		float SliderValue(int s)
 		{
@@ -249,20 +265,25 @@ namespace BetterCheats::Panels::Tools
 		{
 			switch (s)
 			{
-			case kStatMiningDamage: return BetterCheats::Fields::CrWeaponItemDataBase_MiningTypeDamage.In(cdo);
-			case kStatWeakpoint:    return BetterCheats::Fields::CrWeaponItemDataBase_WeakpointDamageMultiplier.In(cdo);
-			case kStatEnemyDamage:  return BetterCheats::Fields::ScalableValue(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, cdo);
-			case kStatRange:        return BetterCheats::Fields::ScalableValue(BetterCheats::Fields::AuWeaponItemDataBase_BaseRange, cdo);
-			case kStatHitRate:      return BetterCheats::Fields::ScalableValue(BetterCheats::Fields::AuWeaponItemDataBase_RoundsPerMinute, cdo);
-			case kStatAggro:        return BetterCheats::Fields::CrWeaponItemDataBase_ShotAggro.In(cdo);
-			default:                return nullptr;
+				case kStatMiningDamage: return BetterCheats::Fields::CrWeaponItemDataBase_MiningTypeDamage.In(cdo);
+				case kStatWeakpoint: return BetterCheats::Fields::CrWeaponItemDataBase_WeakpointDamageMultiplier.In(cdo);
+				case kStatEnemyDamage:
+					return BetterCheats::Fields::ScalableValue(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, cdo);
+				case kStatRange: return BetterCheats::Fields::ScalableValue(BetterCheats::Fields::AuWeaponItemDataBase_BaseRange, cdo);
+				case kStatHitRate:
+					return BetterCheats::Fields::ScalableValue(BetterCheats::Fields::AuWeaponItemDataBase_RoundsPerMinute, cdo);
+				case kStatAggro: return BetterCheats::Fields::CrWeaponItemDataBase_ShotAggro.In(cdo);
+				default: return nullptr;
 			}
 		}
 
 		// Hit Rate's slider is a rate, but RoundsPerMinute.Value holds the
 		// seconds between hits despite its name (see player_weapons.cpp's
 		// RealBaseForAttr), so a faster rate is a shorter interval.
-		float FieldAmount(int s, float amount) { return (s == kStatHitRate) ? 1.0f / amount : amount; }
+		float FieldAmount(int s, float amount)
+		{
+			return (s == kStatHitRate) ? 1.0f / amount : amount;
+		}
 
 		void MarkUnapplied(int s)
 		{
@@ -275,12 +296,11 @@ namespace BetterCheats::Panels::Tools
 		bool ApplyStatIfChanged(int s, const void* owner, float& field)
 		{
 			const float amount = SliderValue(s);
-			if (g_statApplied[s] && amount == g_appliedAmount[s])
-				return false;
+			if (g_statApplied[s] && amount == g_appliedAmount[s]) return false;
 
 			const bool active = StatActive(amount);
-			BetterCheats::ApplyComposedRow(g_composed[s], owner, field, ComposeKey(s), active,
-				FieldAmount(s, amount), BetterCheats::ComposedAttribute::Mode::Multiply, kStatFinalMin, kStatFinalMax);
+			BetterCheats::ApplyComposedRow(g_composed[s], owner, field, ComposeKey(s), active, FieldAmount(s, amount),
+			                               BetterCheats::ComposedAttribute::Mode::Multiply, kStatFinalMin, kStatFinalMax);
 
 			g_statApplied[s]   = true;
 			g_appliedAmount[s] = amount;
@@ -291,8 +311,7 @@ namespace BetterCheats::Panels::Tools
 
 		SDK::UCrWeaponItemDataBase* ResolveToolCdo(float deltaSeconds)
 		{
-			if (SDK::UCrWeaponItemDataBase* cdo = g_toolCdo.Get())
-				return cdo;
+			if (SDK::UCrWeaponItemDataBase* cdo = g_toolCdo.Get()) return cdo;
 
 			if (g_toolCdoHeld)
 			{
@@ -303,12 +322,11 @@ namespace BetterCheats::Panels::Tools
 					g_composed[s].Forget();
 					MarkUnapplied(s);
 				}
-				g_toolCdoHeld  = false;
+				g_toolCdoHeld = false;
 				g_toolCdoRetry.Reset();
 			}
 
-			if (!g_toolCdoRetry.Due(deltaSeconds))
-				return nullptr;
+			if (!g_toolCdoRetry.Due(deltaSeconds)) return nullptr;
 
 			auto* object = static_cast<SDK::UObject*>(BetterCheats::FindObjectByName(kToolCdoName));
 			if (!object || !object->IsA(SDK::UCrWeaponItemDataBase::StaticClass()))
@@ -327,12 +345,12 @@ namespace BetterCheats::Panels::Tools
 			g_toolCdoHeld = true;
 			LOG_INFO("Tools: resolved '%s' -- mining damage %.2f, weak spot x%.2f, enemy damage %.2f, "
 			         "range %.2f, %.3f s between hits, aggro %.3f.",
-				kToolCdoName, BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrWeaponItemDataBase_MiningTypeDamage, cdo),
-				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrWeaponItemDataBase_WeakpointDamageMultiplier, cdo),
-				BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, cdo),
-				BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseRange, cdo),
-				BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_RoundsPerMinute, cdo),
-				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrWeaponItemDataBase_ShotAggro, cdo));
+			         kToolCdoName, BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrWeaponItemDataBase_MiningTypeDamage, cdo),
+			         BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrWeaponItemDataBase_WeakpointDamageMultiplier, cdo),
+			         BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, cdo),
+			         BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseRange, cdo),
+			         BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_RoundsPerMinute, cdo),
+			         BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrWeaponItemDataBase_ShotAggro, cdo));
 			return cdo;
 		}
 
@@ -350,10 +368,9 @@ namespace BetterCheats::Panels::Tools
 		// Overheat Cooldown: a double on an ability CDO, reached by name.
 		void ApplyCooling(float deltaSeconds)
 		{
-			IPluginHooks* hooks = GetHooks();
+			IPluginHooks*            hooks = GetHooks();
 			IPluginObjectProperties* props = hooks ? hooks->ObjectProperties : nullptr;
-			if (!props)
-				return;
+			if (!props) return;
 
 			if (g_coolingField.ok && !g_coolingField.object.Get())
 			{
@@ -362,16 +379,14 @@ namespace BetterCheats::Panels::Tools
 				MarkUnapplied(kStatCooling);
 			}
 
-			SDK::UObject* object = BetterCheats::ResolveCdoField(g_coolingField, kCoolingClassName,
-				kCoolingPropertyName, deltaSeconds, "Tools");
-			if (!object)
-				return;
+			SDK::UObject* object =
+				BetterCheats::ResolveCdoField(g_coolingField, kCoolingClassName, kCoolingPropertyName, deltaSeconds, "Tools");
+			if (!object) return;
 
 			double raw = 0.0;
-			if (!props->GetFloatProperty(object, g_coolingField.property, &raw))
-				return;
+			if (!props->GetFloatProperty(object, g_coolingField.property, &raw)) return;
 
-			float value = static_cast<float>(raw);
+			float       value  = static_cast<float>(raw);
 			const float before = value;
 			if (ApplyStatIfChanged(kStatCooling, object, value) && value != before)
 				props->SetFloatProperty(object, g_coolingField.property, static_cast<double>(value));
@@ -383,13 +398,12 @@ namespace BetterCheats::Panels::Tools
 			const SDK::FGameplayAttributeData* attr = nullptr;
 			switch (source)
 			{
-			case ModsSource::Damage:   attr = BetterCheats::Fields::CrWeaponAttributeSet_DamageModMultiplier.In(weapons);       break;
-			case ModsSource::FireRate: attr = BetterCheats::Fields::CrWeaponAttributeSet_FireRateModMultiplier.In(weapons);     break;
-			case ModsSource::Aggro:    attr = BetterCheats::Fields::CrWeaponAttributeSet_AggroPerShotModMultiplier.In(weapons); break;
-			case ModsSource::None:     return 1.0f;
+				case ModsSource::Damage: attr = BetterCheats::Fields::CrWeaponAttributeSet_DamageModMultiplier.In(weapons); break;
+				case ModsSource::FireRate: attr = BetterCheats::Fields::CrWeaponAttributeSet_FireRateModMultiplier.In(weapons); break;
+				case ModsSource::Aggro: attr = BetterCheats::Fields::CrWeaponAttributeSet_AggroPerShotModMultiplier.In(weapons); break;
+				case ModsSource::None: return 1.0f;
 			}
-			if (!attr)
-				return 1.0f;
+			if (!attr) return 1.0f;
 			// Whatever the game adds over the attribute's own base, the same
 			// "buffed - base" delta the Weapons panel reads for guns.
 			return 1.0f + (attr->CurrentValue - attr->BaseValue);
@@ -406,8 +420,13 @@ namespace BetterCheats::Panels::Tools
 
 			if (onGameThread)
 			{
-				try { RestoreBoost(); }
-				catch (...) {}
+				try
+				{
+					RestoreBoost();
+				}
+				catch (...)
+				{
+				}
 			}
 			else
 			{
@@ -431,17 +450,16 @@ namespace BetterCheats::Panels::Tools
 				MarkUnapplied(s);
 			}
 
-			IPluginHooks* hooks = GetHooks();
-			IPluginObjectProperties* props = hooks ? hooks->ObjectProperties : nullptr;
-			SDK::UObject* cooling = (onGameThread && g_coolingField.ok) ? g_coolingField.object.Get() : nullptr;
-			double raw = 0.0;
+			IPluginHooks*            hooks   = GetHooks();
+			IPluginObjectProperties* props   = hooks ? hooks->ObjectProperties : nullptr;
+			SDK::UObject*            cooling = (onGameThread && g_coolingField.ok) ? g_coolingField.object.Get() : nullptr;
+			double                   raw     = 0.0;
 			if (props && cooling && props->GetFloatProperty(cooling, g_coolingField.property, &raw))
 			{
-				float value = static_cast<float>(raw);
+				float       value  = static_cast<float>(raw);
 				const float before = value;
 				g_composed[kStatCooling].Release(cooling, value);
-				if (value != before)
-					props->SetFloatProperty(cooling, g_coolingField.property, static_cast<double>(value));
+				if (value != before) props->SetFloatProperty(cooling, g_coolingField.property, static_cast<double>(value));
 				BetterCheats::ClearComposeState(ComposeKey(kStatCooling));
 			}
 			else
@@ -451,7 +469,7 @@ namespace BetterCheats::Panels::Tools
 			MarkUnapplied(kStatCooling);
 
 			g_toolCdo.Reset();
-			g_toolCdoHeld  = false;
+			g_toolCdoHeld = false;
 			g_toolCdoRetry.Reset();
 			g_coolingField = BetterCheats::CdoFieldHandle{};
 			g_toolEquipped.store(false);
@@ -491,15 +509,15 @@ namespace BetterCheats::Panels::Tools
 
 			SDK::ACrCharacterPlayerBase* held = g_heatTagHolder.Get();
 			g_heatTagHolder.Reset();
-			if (!held)
-				return;
+			if (!held) return;
 
 			try
 			{
-				if (HeatTagCount(held) > 0)
-					SetHeatTag(held, false);
+				if (HeatTagCount(held) > 0) SetHeatTag(held, false);
 			}
-			catch (...) {}
+			catch (...)
+			{
+			}
 		}
 
 		// Keeps the tag on `character` while the toggle is on, and off every
@@ -508,8 +526,8 @@ namespace BetterCheats::Panels::Tools
 		void UpdateHeatTag(float deltaSeconds, SDK::ACrCharacterPlayerBase* character)
 		{
 			// While the server holds the row, the tag is the server's to hold.
-			const bool wanted = g_noDrillOverheat.load()
-				&& !BetterCheats::ServerLink::ServerOwns(BetterCheats::ServerLink::Rows::DrillHeat);
+			const bool wanted =
+				g_noDrillOverheat.load() && !BetterCheats::ServerLink::ServerOwns(BetterCheats::ServerLink::Rows::DrillHeat);
 			if (wanted != g_heatTagWanted)
 			{
 				g_heatTagWanted = wanted;
@@ -522,12 +540,10 @@ namespace BetterCheats::Panels::Tools
 				ReleaseHeatTag();
 				held = nullptr;
 			}
-			if (!wanted || !character)
-				return;
+			if (!wanted || !character) return;
 
 			g_heatTagTimer -= deltaSeconds;
-			if (g_heatTagTimer > 0.0f)
-				return;
+			if (g_heatTagTimer > 0.0f) return;
 			g_heatTagTimer = kHeatTagRecheckSeconds;
 
 			try
@@ -537,8 +553,7 @@ namespace BetterCheats::Panels::Tools
 				const int32_t count = HeatTagCount(character);
 				if (held)
 				{
-					if (count == 0)
-						SetHeatTag(character, true);
+					if (count == 0) SetHeatTag(character, true);
 				}
 				else if (count == 0)
 				{
@@ -546,13 +561,14 @@ namespace BetterCheats::Panels::Tools
 					g_heatTagHolder.Set(character);
 				}
 			}
-			catch (...) {}
+			catch (...)
+			{
+			}
 		}
 
 		void OnBeforeWorldEndPlay(SDK::UWorld* /*world*/, const char* worldName)
 		{
-			if (!worldName || _stricmp(worldName, kChimeraMainWorldName) != 0)
-				return;
+			if (!worldName || _stricmp(worldName, kChimeraMainWorldName) != 0) return;
 
 			ReleaseHeatTag();
 			ReleaseAllStats();
@@ -562,18 +578,25 @@ namespace BetterCheats::Panels::Tools
 
 		float __fastcall Detour_GetMiningDamage(void* self, bool isHittingWeakSpot)
 		{
-			if (g_overload.load() && Features::Usable(Features::Mining))
-				return kOneHitKillDamage;
+			if (g_overload.load() && Features::Usable(Features::Mining)) return kOneHitKillDamage;
 
 			return g_originalGetMiningDamage(self, isHittingWeakSpot);
 		}
 
 		void InstallHook(uintptr_t addr, void* detour, void** original, HookHandle* outHandle, const char* name)
 		{
-			if (!addr) { LOG_WARN("Tools: %s unresolved, hook skipped", name); return; }
+			if (!addr)
+			{
+				LOG_WARN("Tools: %s unresolved, hook skipped", name);
+				return;
+			}
 
 			IPluginHookUtils* hooks = GetHooks() ? GetHooks()->Hooks : nullptr;
-			if (!hooks) { LOG_WARN("Tools: hook utils unavailable, %s hook skipped", name); return; }
+			if (!hooks)
+			{
+				LOG_WARN("Tools: hook utils unavailable, %s hook skipped", name);
+				return;
+			}
 
 			*outHandle = hooks->Install(addr, detour, original);
 			if (!*outHandle)
@@ -601,7 +624,11 @@ namespace BetterCheats::Panels::Tools
 		// Built-in presets, as multipliers of the tool's own stats. Entries end
 		// at stat < 0.
 		// ---------------------------------------------------------------------
-		struct PresetVal { int stat; float value; };
+		struct PresetVal
+		{
+			int   stat;
+			float value;
+		};
 
 		struct Preset
 		{
@@ -618,14 +645,22 @@ namespace BetterCheats::Panels::Tools
 			  "Mining damage x2.5 (130 to 325), enemy damage x1.2 (5 to 6), range\n"
 			  "35 to 40, 20 to 25 hits a second, and half the aggro.",
 			  "Modelled on 'Better Mining Tool' by astroboy314,\nNexusMod #105 for StarRupture",
-			  { {kStatMiningDamage, 2.5f}, {kStatEnemyDamage, 1.2f}, {kStatRange, 40.0f / 35.0f},
-			    {kStatHitRate, 1.25f}, {kStatAggro, 0.5f}, {-1, 0.0f} } },
+			  { { kStatMiningDamage, 2.5f },
+			    { kStatEnemyDamage, 1.2f },
+			    { kStatRange, 40.0f / 35.0f },
+			    { kStatHitRate, 1.25f },
+			    { kStatAggro, 0.5f },
+			    { -1, 0.0f } } },
 			{ "Better Mining OP",
 			  "Mining damage x4 (130 to 520), enemy damage x2 (5 to 10), range\n"
 			  "35 to 50, 20 to 25 hits a second, and a quarter of the aggro.",
 			  "Modelled on 'Better Mining Tool' (OP version) by astroboy314,\nNexusMod #105 for StarRupture",
-			  { {kStatMiningDamage, 4.0f}, {kStatEnemyDamage, 2.0f}, {kStatRange, 50.0f / 35.0f},
-			    {kStatHitRate, 1.25f}, {kStatAggro, 0.25f}, {-1, 0.0f} } },
+			  { { kStatMiningDamage, 4.0f },
+			    { kStatEnemyDamage, 2.0f },
+			    { kStatRange, 50.0f / 35.0f },
+			    { kStatHitRate, 1.25f },
+			    { kStatAggro, 0.25f },
+			    { -1, 0.0f } } },
 		};
 		constexpr int kPresetCount = static_cast<int>(sizeof(kPresets) / sizeof(kPresets[0]));
 
@@ -662,10 +697,7 @@ namespace BetterCheats::Panels::Tools
 				if (imgui->IsItemHovered())
 				{
 					char tip[384];
-					snprintf(tip, sizeof(tip), "%s%s%s",
-						preset.tooltip,
-						preset.credit ? "\n\n" : "",
-						preset.credit ? preset.credit : "");
+					snprintf(tip, sizeof(tip), "%s%s%s", preset.tooltip, preset.credit ? "\n\n" : "", preset.credit ? preset.credit : "");
 					imgui->SetTooltip(tip);
 				}
 			}
@@ -673,16 +705,16 @@ namespace BetterCheats::Panels::Tools
 
 		void RenderSavedPresets(IModLoaderImGui* imgui)
 		{
-			constexpr int kFieldCount = kStatCount + 3;   // + One Hit Kill Laser, No Overheat, Mining Boost
+			constexpr int        kFieldCount = kStatCount + 3; // + One Hit Kill Laser, No Overheat, Mining Boost
 			PluginPresets::Field fields[kFieldCount];
 
 			auto getLive = [](PluginPresets::Field* out)
 			{
 				for (int s = 0; s < kStatCount; ++s)
 					out[s] = { kStats[s].key, g_statValue[s].load() };
-				out[kStatCount]     = { "overloadMining",  g_overload.load()        ? 1.0f : 0.0f };
+				out[kStatCount]     = { "overloadMining", g_overload.load() ? 1.0f : 0.0f };
 				out[kStatCount + 1] = { "noDrillOverheat", g_noDrillOverheat.load() ? 1.0f : 0.0f };
-				out[kStatCount + 2] = { "miningBoost",     g_miningBoostValue.load() };
+				out[kStatCount + 2] = { "miningBoost", g_miningBoostValue.load() };
 			};
 			auto applyFields = [](const PluginPresets::Field* f, int count)
 			{
@@ -709,8 +741,7 @@ namespace BetterCheats::Panels::Tools
 			auto isBuiltin = [](const char* name)
 			{
 				for (int i = 0; i < kPresetCount; ++i)
-					if (strcmp(kPresets[i].label, name) == 0)
-						return true;
+					if (strcmp(kPresets[i].label, name) == 0) return true;
 				return false;
 			};
 			// "<built-in> Custom" only when every stat the preset touches
@@ -723,7 +754,7 @@ namespace BetterCheats::Panels::Tools
 					const Preset& preset = kPresets[i];
 
 					bool touched[kStatCount] = {};
-					bool matches = true;
+					bool matches             = true;
 					for (const PresetVal& v : preset.vals)
 					{
 						if (v.stat < 0) break;
@@ -735,8 +766,7 @@ namespace BetterCheats::Panels::Tools
 						touched[v.stat] = true;
 					}
 					for (int s = 0; s < kStatCount && matches; ++s)
-						if (!touched[s] && StatActive(g_statValue[s].load()))
-							matches = false;
+						if (!touched[s] && StatActive(g_statValue[s].load())) matches = false;
 					if (matches && (g_overload.load() || g_noDrillOverheat.load() || StatActive(g_miningBoostValue.load())))
 						matches = false;
 
@@ -749,24 +779,25 @@ namespace BetterCheats::Panels::Tools
 				snprintf(out, cap, "Custom");
 			};
 
-			PluginPresets::RenderSavedRow(imgui, BetterCheats::g_presets, "tools_saved_presets", "Tools",
-				fields, kFieldCount, getLive, applyFields, isBuiltin, computeSuggest, s_presetRow);
+			PluginPresets::RenderSavedRow(imgui, BetterCheats::g_presets, "tools_saved_presets", "Tools", fields, kFieldCount, getLive,
+			                              applyFields, isBuiltin, computeSuggest, s_presetRow);
 		}
 
 		void RenderStatRow(IModLoaderImGui* imgui, int s, bool equipped, float labelReserve, bool greyed)
 		{
-			const StatDef& def = kStats[s];
-			float value = greyed ? 1.0f : g_statValue[s].load();
-			const bool overridden = !greyed && (s == kStatMiningDamage && g_overload.load());
-			const bool active     = !greyed && StatActive(value) && !overridden;
+			const StatDef& def        = kStats[s];
+			float          value      = greyed ? 1.0f : g_statValue[s].load();
+			const bool     overridden = !greyed && (s == kStatMiningDamage && g_overload.load());
+			const bool     active     = !greyed && StatActive(value) && !overridden;
 
 			imgui->PushIDInt(s);
 			imgui->TableNextRow(0, 0.0f);
 
 			char changeDesc[24];
 			BetterCheats::UI::FormatChangeDesc(changeDesc, sizeof(changeDesc),
-				overridden ? BetterCheats::ComposedAttribute::Mode::Absolute : BetterCheats::ComposedAttribute::Mode::Multiply,
-				overridden ? kOneHitKillDamage : value);
+			                                   overridden ? BetterCheats::ComposedAttribute::Mode::Absolute
+			                                              : BetterCheats::ComposedAttribute::Mode::Multiply,
+			                                   overridden ? kOneHitKillDamage : value);
 
 			BetterCheats::UI::RowSpec spec;
 			spec.label         = def.label;
@@ -798,14 +829,13 @@ namespace BetterCheats::Panels::Tools
 				// Multiplier space, relative to the field before our change --
 				// Hit Rate's field is an interval, so its ratio is inverted.
 				const float current    = g_statCurrent[s].load();
-				const float fieldRatio = (s == kStatHitRate) ? (current > 0.0f ? original / current : 0.0f)
-				                                             : current / original;
-				const float mods   = g_statMods[s].load();
-				const float amount = active ? value : 1.0f;
+				const float fieldRatio = (s == kStatHitRate) ? (current > 0.0f ? original / current : 0.0f) : current / original;
+				const float mods       = g_statMods[s].load();
+				const float amount     = active ? value : 1.0f;
 
 				BetterCheats::UI::MultiplyReadout readout;
-				readout.live       = equipped;
-				readout.base       = 1.0f;
+				readout.live = equipped;
+				readout.base = 1.0f;
 				// The game's own total without our change: the mods multiply
 				// the whole field, ours included, so theirs is what's left.
 				readout.unmodified = amount * mods - (amount - 1.0f);
@@ -827,8 +857,7 @@ namespace BetterCheats::Panels::Tools
 				}
 			}
 
-			if (BetterCheats::UI::BuildRow(imgui, spec).changed)
-				SetStat(s, value);
+			if (BetterCheats::UI::BuildRow(imgui, spec).changed) SetStat(s, value);
 
 			imgui->PopID();
 		}
@@ -837,7 +866,7 @@ namespace BetterCheats::Panels::Tools
 
 		void RenderBoostRow(IModLoaderImGui* imgui, float labelReserve, bool greyed)
 		{
-			float value = greyed ? 1.0f : g_miningBoostValue.load();
+			float      value  = greyed ? 1.0f : g_miningBoostValue.load();
 			const bool active = !greyed && BetterCheats::DiffersFromDefault(value, 1.0f);
 
 			imgui->PushIDInt(kStatCount);
@@ -849,7 +878,7 @@ namespace BetterCheats::Panels::Tools
 			BetterCheats::UI::RowSpec spec;
 			spec.label        = kBoostLabel;
 			spec.tooltip      = "UCrMiningBoostAttributeSet::CurrentBoostMultiplierValue, set directly.\n"
-			                    "An attribute write rather than a hook, so a game update cannot break it.";
+								"An attribute write rather than a hook, so a game update cannot break it.";
 			spec.value        = &value;
 			spec.minValue     = 0.10f;
 			spec.maxValue     = 10.0f;
@@ -870,10 +899,10 @@ namespace BetterCheats::Panels::Tools
 			else if (game >= 0.0f)
 			{
 				const float unmodified = g_boostUnmodified.load();
-				spec.showLive   = true;
-				spec.game       = game;
-				spec.expected   = active ? value : game;
-				spec.unmodified = (unmodified >= 0.0f) ? unmodified : game;
+				spec.showLive          = true;
+				spec.game              = game;
+				spec.expected          = active ? value : game;
+				spec.unmodified        = (unmodified >= 0.0f) ? unmodified : game;
 			}
 
 			if (BetterCheats::UI::BuildRow(imgui, spec).changed)
@@ -889,32 +918,30 @@ namespace BetterCheats::Panels::Tools
 		// slot of its own, so each button sends only its own field.
 		void RenderServerMine(IModLoaderImGui* imgui)
 		{
-			namespace ServerLink = BetterCheats::ServerLink;
+			namespace ServerLink         = BetterCheats::ServerLink;
 			constexpr ServerLink::Op kOp = ServerLink::Op::Mine;
 
 			const std::string blocker = ServerLink::Blocker(kOp);
 			if (!blocker.empty())
 			{
 				const char* held = !ServerLink::ServerOwns(ServerLink::Rows::MiningBoost) ? "No Handheld Drill Overheat"
-					: !ServerLink::ServerOwns(ServerLink::Rows::DrillHeat) ? "Mining Boost"
-					: "No Handheld Drill Overheat and Mining Boost";
+				                   : !ServerLink::ServerOwns(ServerLink::Rows::DrillHeat) ? "Mining Boost"
+				                                                                          : "No Handheld Drill Overheat and Mining Boost";
 				ServerLink::Say(imgui, held + (": " + blocker));
 				return;
 			}
 
-			static float    boost = 1.0f;
-			static uint64_t seen  = 0;
-			const ServerLink::Result last = ServerLink::LastResult(kOp);
-			if (last.ChangedSince(seen))
-				boost = last.NumberOr("boost", 1.0f, 10.0f, 1.0f);
+			static float             boost = 1.0f;
+			static uint64_t          seen  = 0;
+			const ServerLink::Result last  = ServerLink::LastResult(kOp);
+			if (last.ChangedSince(seen)) boost = last.NumberOr("boost", 1.0f, 10.0f, 1.0f);
 
 			// The two share an op, so its answer goes under the one last clicked.
 			static bool heatAnswers = false;
-			const auto answer = [imgui]
+			const auto  answer      = [imgui]
 			{
 				const std::string result = ServerLink::LastResult(kOp).text;
-				if (!result.empty())
-					ServerLink::Say(imgui, result);
+				if (!result.empty()) ServerLink::Say(imgui, result);
 			};
 
 			ServerLink::Say(imgui, "The server runs the drill overheat and mining boost cheats here. 1x boost is off.");
@@ -931,37 +958,29 @@ namespace BetterCheats::Panels::Tools
 				ServerLink::Queue(kOp, { { "heat", "off" } });
 				heatAnswers = true;
 			}
-			if (heatAnswers)
-				answer();
+			if (heatAnswers) answer();
 			imgui->SliderFloat("Mining Boost##server_mine", &boost, 1.0f, 10.0f, "%.2fx");
 			if (imgui->SmallButton("Apply boost##server_mine"))
 			{
 				ServerLink::Queue(kOp, { { "boost", ServerLink::Number(boost) } });
 				heatAnswers = false;
 			}
-			if (!heatAnswers)
-				answer();
+			if (!heatAnswers) answer();
 			imgui->Spacing();
 		}
 	}
 
 	void Initialize()
 	{
-		InstallHook(
-			AOB::Resolved().GetMiningDamage,
-			reinterpret_cast<void*>(&Detour_GetMiningDamage),
-			reinterpret_cast<void**>(&g_originalGetMiningDamage),
-			&g_hookGetMiningDamage,
-			"GetMiningDamage");
+		InstallHook(AOB::Resolved().GetMiningDamage, reinterpret_cast<void*>(&Detour_GetMiningDamage),
+		            reinterpret_cast<void**>(&g_originalGetMiningDamage), &g_hookGetMiningDamage, "GetMiningDamage");
 
-		if (IPluginSelf* self = GetSelf())
-			self->hooks->World->RegisterOnBeforeWorldEndPlay(&OnBeforeWorldEndPlay);
+		if (IPluginSelf* self = GetSelf()) self->hooks->World->RegisterOnBeforeWorldEndPlay(&OnBeforeWorldEndPlay);
 	}
 
 	void Shutdown()
 	{
-		if (IPluginSelf* self = GetSelf())
-			self->hooks->World->UnregisterOnBeforeWorldEndPlay(&OnBeforeWorldEndPlay);
+		if (IPluginSelf* self = GetSelf()) self->hooks->World->UnregisterOnBeforeWorldEndPlay(&OnBeforeWorldEndPlay);
 
 		RemoveHook(&g_hookGetMiningDamage, reinterpret_cast<void**>(&g_originalGetMiningDamage), "GetMiningDamage");
 
@@ -971,14 +990,24 @@ namespace BetterCheats::Panels::Tools
 	void ReleaseValues()
 	{
 		ReleaseHeatTag();
-		try { ReleaseAllStats(); }
-		catch (...) {}
+		try
+		{
+			ReleaseAllStats();
+		}
+		catch (...)
+		{
+		}
 	}
 
 	void RetryRelease()
 	{
-		try { RestoreBoost(); }
-		catch (...) {}
+		try
+		{
+			RestoreBoost();
+		}
+		catch (...)
+		{
+		}
 	}
 
 	void ForgetSettings()
@@ -995,11 +1024,12 @@ namespace BetterCheats::Panels::Tools
 		try
 		{
 			cdo = ResolveToolCdo(deltaSeconds);
-			if (cdo)
-				ApplyToolStats(cdo);
+			if (cdo) ApplyToolStats(cdo);
 			ApplyCooling(deltaSeconds);
 		}
-		catch (...) {}
+		catch (...)
+		{
+		}
 
 		SDK::ACrCharacterPlayerBase* character = GetLocalCharacter();
 		UpdateHeatTag(deltaSeconds, character);
@@ -1015,40 +1045,45 @@ namespace BetterCheats::Panels::Tools
 			// The data asset the weapon component last equipped IS this CDO
 			// while the mining tool is in hand (the Weapons panel keys its tabs
 			// off the same pointer).
-			SDK::UCrWeaponComponent* weaponSystem = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponSystem, character);
-			const bool equipped = cdo && weaponSystem
-				&& BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrWeaponComponent_LastEquippedWeaponData, weaponSystem) == cdo;
+			SDK::UCrWeaponComponent* weaponSystem =
+				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponSystem, character);
+			const bool equipped =
+				cdo && weaponSystem &&
+				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrWeaponComponent_LastEquippedWeaponData, weaponSystem) == cdo;
 			g_toolEquipped.store(equipped);
 
-			SDK::UCrWeaponAttributeSet* weapons = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponAttributes, character);
+			SDK::UCrWeaponAttributeSet* weapons =
+				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponAttributes, character);
 			if (equipped && weapons)
 			{
 				for (int s = 0; s < kStatCount; ++s)
 					g_statMods[s].store(ModsMultiplier(weapons, kStats[s].mods));
 			}
 		}
-		catch (...) {}
+		catch (...)
+		{
+		}
 
 		// Mining boost. MaxBoost is raised alongside Current because the game
 		// clamps Current against it.
 		const float boostValue  = g_miningBoostValue.load();
-		const bool  boostActive = BetterCheats::DiffersFromDefault(boostValue, 1.0f)
-			&& !BetterCheats::ServerLink::ServerOwns(BetterCheats::ServerLink::Rows::MiningBoost);
+		const bool  boostActive = BetterCheats::DiffersFromDefault(boostValue, 1.0f) &&
+		                          !BetterCheats::ServerLink::ServerOwns(BetterCheats::ServerLink::Rows::MiningBoost);
 		try
 		{
-			SDK::UCrMiningBoostAttributeSet* boost = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_MiningBoostAttributes, character);
-			SDK::FGameplayAttributeData* boostCurrent = BetterCheats::Fields::CrMiningBoostAttributeSet_CurrentBoostMultiplierValue.In(boost);
-			SDK::FGameplayAttributeData* boostMax     = BetterCheats::Fields::CrMiningBoostAttributeSet_MaxBoostMultiplierValue.In(boost);
+			SDK::UCrMiningBoostAttributeSet* boost =
+				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_MiningBoostAttributes, character);
+			SDK::FGameplayAttributeData* boostCurrent =
+				BetterCheats::Fields::CrMiningBoostAttributeSet_CurrentBoostMultiplierValue.In(boost);
+			SDK::FGameplayAttributeData* boostMax = BetterCheats::Fields::CrMiningBoostAttributeSet_MaxBoostMultiplierValue.In(boost);
 			if (boostCurrent && boostMax)
 			{
 				const float before = boostCurrent->CurrentValue;
 				g_boostGame.store(before);
-				if (!boostActive || !g_boostWasActive)
-					g_boostUnmodified.store(before);
+				if (!boostActive || !g_boostWasActive) g_boostUnmodified.store(before);
 
 				// A new character has its own set; what was captured went with the old one.
-				if (g_boostOwner && g_boostOwner != boost)
-					ForgetBoost();
+				if (g_boostOwner && g_boostOwner != boost) ForgetBoost();
 
 				if (boostActive)
 				{
@@ -1068,13 +1103,14 @@ namespace BetterCheats::Panels::Tools
 				g_boostWasActive = boostActive;
 			}
 		}
-		catch (...) {}
+		catch (...)
+		{
+		}
 	}
 
 	void ApplySavedConfig()
 	{
-		if (!SessionConfig::IsLoaded())
-			return;
+		if (!SessionConfig::IsLoaded()) return;
 
 		g_overload.store(SessionConfig::Get("playerTools.overloadMining", false));
 		g_noDrillOverheat.store(SessionConfig::Get("playerTools.noDrillOverheat", false));
@@ -1094,8 +1130,7 @@ namespace BetterCheats::Panels::Tools
 		namespace ServerLink = BetterCheats::ServerLink;
 		const bool heatHeld  = !greyed && ServerLink::ServerOwns(ServerLink::Rows::DrillHeat);
 		const bool boostHeld = !greyed && ServerLink::ServerOwns(ServerLink::Rows::MiningBoost);
-		if (heatHeld || boostHeld)
-			RenderServerMine(imgui);
+		if (heatHeld || boostHeld) RenderServerMine(imgui);
 
 		if (imgui->BeginTable("##mining_table", 2, kToolsTableFlags))
 		{
@@ -1147,16 +1182,16 @@ namespace BetterCheats::Panels::Tools
 
 		imgui->TextDisabled("Multipliers apply to the tool's base stats. Reset a row to turn it off.");
 
-		const float labelReserve = BetterCheats::UI::PrescanLabelWidth(imgui, kStatCount + 1,
-			[](int i) { return (i < kStatCount) ? kStats[i].label : kBoostLabel; });
-		const bool equipped = !greyed && g_toolEquipped.load();
+		const float labelReserve = BetterCheats::UI::PrescanLabelWidth(imgui, kStatCount + 1, [](int i)
+		                                                               { return (i < kStatCount) ? kStats[i].label : kBoostLabel; });
+		const bool  equipped     = !greyed && g_toolEquipped.load();
 
 		if (imgui->BeginTable("##mining_power_table", 3, kToolsTableFlags))
 		{
 			imgui->TableSetupColumn("Attribute", BetterCheats::UI::kColumnWidthFixed,
-				BetterCheats::UI::GetReadoutColumnWidth(imgui, labelReserve));
-			imgui->TableSetupColumn("Value",     0, 0.54f);
-			imgui->TableSetupColumn("",          0, 0.10f);
+			                        BetterCheats::UI::GetReadoutColumnWidth(imgui, labelReserve));
+			imgui->TableSetupColumn("Value", 0, 0.54f);
+			imgui->TableSetupColumn("", 0, 0.10f);
 
 			for (int s = 0; s < kStatCount; ++s)
 				RenderStatRow(imgui, s, equipped, labelReserve, greyed);

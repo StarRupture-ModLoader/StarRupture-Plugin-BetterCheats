@@ -22,7 +22,7 @@ namespace BetterCheats
 	inline float SafeValue(float raw, float fallback, float minValue, float maxValue)
 	{
 		float v = raw;
-		if (!(v == v))    v = fallback;   // NaN
+		if (!(v == v)) v = fallback; // NaN
 		if (v < minValue) v = minValue;
 		if (v > maxValue) v = maxValue;
 		return v;

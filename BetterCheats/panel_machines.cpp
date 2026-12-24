@@ -14,8 +14,8 @@ namespace BetterCheats::Panels
 
 	void RenderMachines_Power(IModLoaderImGui* imgui)
 	{
-		ServerLink::Section(imgui, Features::Power, ServerLink::Op::Power,
-			[&](bool greyed) { Power::RenderImGui(imgui, greyed); },
+		ServerLink::Section(
+			imgui, Features::Power, ServerLink::Op::Power, [&](bool greyed) { Power::RenderImGui(imgui, greyed); },
 			[&] { Power::RenderServerImGui(imgui); });
 	}
 

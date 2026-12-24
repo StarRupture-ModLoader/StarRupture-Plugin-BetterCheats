@@ -66,9 +66,9 @@ namespace BetterCheats::Panels::Inventory
 		constexpr const char* kCommandAlias = "invsize";
 
 		// ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingStretchProp
-		constexpr int kTableFlags  = (1 << 6) | (1 << 9) | (3 << 13);
+		constexpr int kTableFlags    = (1 << 6) | (1 << 9) | (3 << 13);
 		constexpr int kColumnStretch = 1 << 3; // ImGuiTableColumnFlags_WidthStretch
-		constexpr int kColumnFixed = 1 << 4; // ImGuiTableColumnFlags_WidthFixed
+		constexpr int kColumnFixed   = 1 << 4; // ImGuiTableColumnFlags_WidthFixed
 
 		bool g_commandRegistered = false;
 
@@ -95,7 +95,8 @@ namespace BetterCheats::Panels::Inventory
 		SDK::UCrInventoryComponent* GetLocalInventory()
 		{
 			SDK::ACrCharacterPlayerBase* character = GetLocalCharacter();
-			return character ? BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_InventoryComponent, character) : nullptr;
+			return character ? BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_InventoryComponent, character)
+			                 : nullptr;
 		}
 
 		// =====================================================================
@@ -119,14 +120,13 @@ namespace BetterCheats::Panels::Inventory
 		// =====================================================================
 		bool ResizeGrid(SDK::UCrInventoryComponent* inv, int columns, int rows)
 		{
-			if (!inv || columns <= 0 || rows <= 0)
-				return false;
+			if (!inv || columns <= 0 || rows <= 0) return false;
 
-			if (BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrInventoryComponent_GridColumns, inv) == columns && BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrInventoryComponent_GridRows, inv) == rows)
+			if (BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrInventoryComponent_GridColumns, inv) == columns &&
+			    BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrInventoryComponent_GridRows, inv) == rows)
 				return true;
 
-			if (BetterCheats::Fields::SlotCount(inv) == columns * rows)
-				inv->ServerResizeInventory(columns, rows + 1);
+			if (BetterCheats::Fields::SlotCount(inv) == columns * rows) inv->ServerResizeInventory(columns, rows + 1);
 
 			inv->ServerResizeInventory(columns, rows);
 			return true;
@@ -149,15 +149,14 @@ namespace BetterCheats::Panels::Inventory
 		// =====================================================================
 		float SolveSlotScale(int columns, int rows)
 		{
-			if (columns <= 0 || rows <= 0)
-				return 1.0f;
+			if (columns <= 0 || rows <= 0) return 1.0f;
 
 			const float byWidth  = static_cast<float>(kMinGridColumns) / static_cast<float>(columns);
-			const float byHeight = static_cast<float>(kMinGridRows)    / static_cast<float>(rows);
+			const float byHeight = static_cast<float>(kMinGridRows) / static_cast<float>(rows);
 
 			float scale = byWidth < byHeight ? byWidth : byHeight;
 
-			if (scale > 1.0f)          scale = 1.0f;
+			if (scale > 1.0f) scale = 1.0f;
 			if (scale < kMinSlotScale) scale = kMinSlotScale;
 			return scale;
 		}
@@ -178,15 +177,15 @@ namespace BetterCheats::Panels::Inventory
 		{
 			bool known = false;
 			g_containers.erase(std::remove_if(g_containers.begin(), g_containers.end(),
-				[&](const ObjectRef<SDK::UCrUW_InventoryContainer>& ref)
-				{
-					SDK::UCrUW_InventoryContainer* live = ref.Get();
-					if (live == container) known = true;
-					return live == nullptr;
-				}), g_containers.end());
+			                                  [&](const ObjectRef<SDK::UCrUW_InventoryContainer>& ref)
+			                                  {
+												  SDK::UCrUW_InventoryContainer* live = ref.Get();
+												  if (live == container) known = true;
+												  return live == nullptr;
+											  }),
+			                   g_containers.end());
 
-			if (!known)
-				g_containers.emplace_back(container);
+			if (!known) g_containers.emplace_back(container);
 		}
 
 		bool AnyContainerLive()
@@ -246,7 +245,7 @@ namespace BetterCheats::Panels::Inventory
 			// has to be the FVector2D this plugin writes. A build that changed the parameter list
 			// skips the call.
 			const PluginFieldSpec& inSize = BetterCheats::Fields::WBP_InventorySlot_SetSlotSize_InSize;
-			PluginMap::ParamsBlock block = PluginMap::ParamsBlockOf(BetterCheats::Fields::WBP_InventorySlot_SetSlotSize, { &inSize });
+			PluginMap::ParamsBlock block  = PluginMap::ParamsBlockOf(BetterCheats::Fields::WBP_InventorySlot_SetSlotSize, { &inSize });
 			if (!block) return;
 			if (inSize.offset != 0 || block.Size() != inSize.resolvedSize || inSize.resolvedSize != sizeof(SDK::FVector2D))
 			{
@@ -254,7 +253,8 @@ namespace BetterCheats::Panels::Inventory
 				if (!s_logged)
 				{
 					s_logged = true;
-					LOG_WARN("Inventory: SetSlotSize takes 0x%X bytes with InSize at 0x%X (0x%X bytes), not just a FVector2D - skipping the call.",
+					LOG_WARN(
+						"Inventory: SetSlotSize takes 0x%X bytes with InSize at 0x%X (0x%X bytes), not just a FVector2D - skipping the call.",
 						block.Size(), static_cast<uint32_t>(inSize.offset), inSize.resolvedSize);
 				}
 				return;
@@ -272,23 +272,24 @@ namespace BetterCheats::Panels::Inventory
 		{
 			ObjectRef<SDK::USizeBox>             box;
 			ObjectRef<SDK::UWBP_InventorySlot_C> slot;
-			bool  hadWidth, hadHeight;
-			float width, height;
-			float wroteWidth, wroteHeight;
+			bool                                 hadWidth, hadHeight;
+			float                                width, height;
+			float                                wroteWidth, wroteHeight;
 		};
 		std::vector<SlotCapture> g_slotCaptures;
 
 		SlotCapture& CaptureFor(SDK::UWBP_InventorySlot_C* slot, SDK::USizeBox* box)
 		{
-			g_slotCaptures.erase(std::remove_if(g_slotCaptures.begin(), g_slotCaptures.end(),
-				[](const SlotCapture& c) { return c.box.Get() == nullptr; }), g_slotCaptures.end());
+			g_slotCaptures.erase(
+				std::remove_if(g_slotCaptures.begin(), g_slotCaptures.end(), [](const SlotCapture& c) { return c.box.Get() == nullptr; }),
+				g_slotCaptures.end());
 
 			for (SlotCapture& c : g_slotCaptures)
 				if (c.box.Get() == box) return c;
 
 			g_slotCaptures.push_back({ ObjectRef<SDK::USizeBox>(box), ObjectRef<SDK::UWBP_InventorySlot_C>(slot),
-				box->bOverride_WidthOverride != 0, box->bOverride_HeightOverride != 0,
-				box->WidthOverride, box->HeightOverride, 0.0f, 0.0f });
+			                           box->bOverride_WidthOverride != 0, box->bOverride_HeightOverride != 0, box->WidthOverride,
+			                           box->HeightOverride, 0.0f, 0.0f });
 			return g_slotCaptures.back();
 		}
 
@@ -306,8 +307,9 @@ namespace BetterCheats::Panels::Inventory
 		// flag to switch off, so nothing shows whether the server allows it.
 		bool SlotSizingHeld()
 		{
-			return SlotSizingDenied() || (BetterCheats::GameContext::IsJoinedClient()
-				&& !(g_slotSizeSettled && BetterCheats::Features::Usable(BetterCheats::Features::InventorySlotSize)));
+			return SlotSizingDenied() ||
+			       (BetterCheats::GameContext::IsJoinedClient() &&
+			        !(g_slotSizeSettled && BetterCheats::Features::Usable(BetterCheats::Features::InventorySlotSize)));
 		}
 
 		float g_appliedSlotScale = 1.0f; // game thread only
@@ -318,17 +320,19 @@ namespace BetterCheats::Panels::Inventory
 			for (const SlotCapture& c : g_slotCaptures)
 			{
 				SDK::USizeBox* box = c.box.Get();
-				if (!box || box->WidthOverride != c.wroteWidth || box->HeightOverride != c.wroteHeight)
-					continue;
+				if (!box || box->WidthOverride != c.wroteWidth || box->HeightOverride != c.wroteHeight) continue;
 
 				if (SDK::UWBP_InventorySlot_C* slot = c.slot.Get())
-					CallSetSlotSize(slot, c.hadWidth ? c.width : g_baseSlotWidth,
-						c.hadHeight ? c.height : g_baseSlotHeight, true);
+					CallSetSlotSize(slot, c.hadWidth ? c.width : g_baseSlotWidth, c.hadHeight ? c.height : g_baseSlotHeight, true);
 
-				if (c.hadWidth) box->SetWidthOverride(c.width);
-				else            box->ClearWidthOverride();
-				if (c.hadHeight) box->SetHeightOverride(c.height);
-				else             box->ClearHeightOverride();
+				if (c.hadWidth)
+					box->SetWidthOverride(c.width);
+				else
+					box->ClearWidthOverride();
+				if (c.hadHeight)
+					box->SetHeightOverride(c.height);
+				else
+					box->ClearHeightOverride();
 			}
 			g_slotCaptures.clear();
 			g_appliedSlotScale = 1.0f;
@@ -354,10 +358,10 @@ namespace BetterCheats::Panels::Inventory
 				if (!panelSlot || !panelSlot->Content) continue;
 				if (!panelSlot->Content->IsA(slotClass)) continue;
 
-				SDK::UWBP_InventorySlot_C* slot = static_cast<SDK::UWBP_InventorySlot_C*>(panelSlot->Content);
-				IPluginHooks* hooks = GetHooks();
+				SDK::UWBP_InventorySlot_C* slot  = static_cast<SDK::UWBP_InventorySlot_C*>(panelSlot->Content);
+				IPluginHooks*              hooks = GetHooks();
 				SDK::USizeBox** boxAt = BetterCheats::Fields::WBP_InventorySlot_SizeBox.In(hooks ? hooks->ObjectProperties : nullptr, slot);
-				SDK::USizeBox* box = boxAt ? *boxAt : nullptr;
+				SDK::USizeBox*  box   = boxAt ? *boxAt : nullptr;
 				if (!box) continue;
 
 				// Captured once, from a slot nothing has written to yet. Slot
@@ -367,10 +371,9 @@ namespace BetterCheats::Panels::Inventory
 				{
 					if (box->bOverride_WidthOverride && box->WidthOverride > 0.0f)
 					{
-						g_baseSlotWidth  = box->WidthOverride;
-						g_baseSlotHeight = (box->bOverride_HeightOverride && box->HeightOverride > 0.0f)
-							? box->HeightOverride
-							: box->WidthOverride;
+						g_baseSlotWidth = box->WidthOverride;
+						g_baseSlotHeight =
+							(box->bOverride_HeightOverride && box->HeightOverride > 0.0f) ? box->HeightOverride : box->WidthOverride;
 					}
 					else
 					{
@@ -384,7 +387,7 @@ namespace BetterCheats::Panels::Inventory
 					}
 				}
 
-				const float width  = g_baseSlotWidth  * scale;
+				const float width  = g_baseSlotWidth * scale;
 				const float height = g_baseSlotHeight * scale;
 
 				// Every write invalidates layout, so skip the ones that would not
@@ -432,7 +435,10 @@ namespace BetterCheats::Panels::Inventory
 		{
 			// Scaled against the grid the game actually built, not the one that
 			// was asked for — a refused resize should not shrink the slots.
-			return g_wantFitToPanel.load() ? SolveSlotScale(BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrInventoryComponent_GridColumns, inv), BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrInventoryComponent_GridRows, inv)) : 1.0f;
+			return g_wantFitToPanel.load()
+					   ? SolveSlotScale(BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrInventoryComponent_GridColumns, inv),
+					                    BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrInventoryComponent_GridRows, inv))
+					   : 1.0f;
 		}
 
 		// Game thread, straight after the game has built a container's slots.
@@ -442,41 +448,34 @@ namespace BetterCheats::Panels::Inventory
 				return;
 
 			SDK::UCrInventoryComponent* inv = GetLocalInventory();
-			if (!inv || !IsBoundTo(container, inv))
-				return;
+			if (!inv || !IsBoundTo(container, inv)) return;
 
 			// Tracked while the section is off too, so its return reaches this screen.
 			TrackContainer(container);
-			if (!Features::Usable(Features::Inventory))
-				return;
+			if (!Features::Usable(Features::Inventory)) return;
 
 			// Freshly built slots are already at their designer size.
 			const float scale = WantedSlotScale(inv);
-			if (scale == 1.0f && g_baseSlotWidth <= 0.0f)
-				return;
+			if (scale == 1.0f && g_baseSlotWidth <= 0.0f) return;
 
 			const float applied = ApplySlotScale(container, scale);
-			if (applied > 0.0f)
-				g_appliedSlotScale = applied;
+			if (applied > 0.0f) g_appliedSlotScale = applied;
 		}
 
 		void RescaleBuiltContainers()
 		{
-			if (!g_rescaleBuilt.exchange(false))
-				return;
+			if (!g_rescaleBuilt.exchange(false)) return;
 
 			// No pawn, no grid to measure. Nothing is lost: the detour scales
 			// every container again as it is built.
 			SDK::UCrInventoryComponent* inv = GetLocalInventory();
-			if (!inv)
-				return;
+			if (!inv) return;
 
 			const float scale = WantedSlotScale(inv);
 			for (const auto& ref : g_containers)
 			{
 				const float applied = ApplySlotScale(ref.Get(), scale);
-				if (applied > 0.0f)
-					g_appliedSlotScale = applied;
+				if (applied > 0.0f) g_appliedSlotScale = applied;
 			}
 		}
 
@@ -492,24 +491,27 @@ namespace BetterCheats::Panels::Inventory
 		{
 			g_originalInitInventorySlots(self);
 
-			if (!BetterCheats::GameContext::AreCheatsAllowed())
-				return;
+			if (!BetterCheats::GameContext::AreCheatsAllowed()) return;
 
-			try { OnSlotsBuilt(self); }
-			catch (...) { LOG_ERROR("Inventory: exception while scaling the inventory slots."); }
+			try
+			{
+				OnSlotsBuilt(self);
+			}
+			catch (...)
+			{
+				LOG_ERROR("Inventory: exception while scaling the inventory slots.");
+			}
 		}
 
 		void ApplyPendingResize()
 		{
-			if (!g_pendingResize.load())
-				return;
+			if (!g_pendingResize.load()) return;
 
 			// On a server that runs the grid, or refused it, nothing is resized
 			// from here. While it is still being asked, the resize waits.
 			if (ServerLink::ServerOwns(ServerLink::Rows::Grid))
 			{
-				if (ServerLink::RouteOf(ServerLink::Op::Grid) != ServerLink::Route::Checking)
-					g_pendingResize.store(false);
+				if (ServerLink::RouteOf(ServerLink::Op::Grid) != ServerLink::Route::Checking) g_pendingResize.store(false);
 				return;
 			}
 
@@ -526,23 +528,25 @@ namespace BetterCheats::Panels::Inventory
 			try
 			{
 				SDK::UCrInventoryComponent* inv = GetLocalInventory();
-				if (!inv)
-					return; // stays pending: the pawn may not be possessed yet
+				if (!inv) return; // stays pending: the pawn may not be possessed yet
 
 				g_pendingResize.store(false);
 
-				if (!ResizeGrid(inv, columns, rows))
-					return;
+				if (!ResizeGrid(inv, columns, rows)) return;
 
 				// On a host the resize has already run; on a client it is still
 				// in flight, so a mismatch there means nothing yet.
 				SDK::AActor* owner = inv->GetOwner();
-				if (owner && owner->HasAuthority() && (BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrInventoryComponent_GridColumns, inv) != columns || BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrInventoryComponent_GridRows, inv) != rows))
+				if (owner && owner->HasAuthority() &&
+				    (BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrInventoryComponent_GridColumns, inv) != columns ||
+				     BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrInventoryComponent_GridRows, inv) != rows))
 				{
 					LOG_WARN("Inventory: the game would not resize the grid to %d x %d "
-						"(currently %d x %d, %d slots) — it will not shrink below the "
-						"slots that are in use.",
-						columns, rows, BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrInventoryComponent_GridColumns, inv), BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrInventoryComponent_GridRows, inv), BetterCheats::Fields::SlotCount(inv));
+					         "(currently %d x %d, %d slots) — it will not shrink below the "
+					         "slots that are in use.",
+					         columns, rows, BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrInventoryComponent_GridColumns, inv),
+					         BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrInventoryComponent_GridRows, inv),
+					         BetterCheats::Fields::SlotCount(inv));
 					return;
 				}
 
@@ -651,8 +655,7 @@ namespace BetterCheats::Panels::Inventory
 
 			if (!GameContext::AreCheatsAllowed())
 			{
-				console->Write(sink, PluginConsoleLineKind::Error,
-					"Cheats are only available in single player.");
+				console->Write(sink, PluginConsoleLineKind::Error, "Cheats are only available in single player.");
 				return;
 			}
 
@@ -668,24 +671,24 @@ namespace BetterCheats::Panels::Inventory
 				SDK::UCrInventoryComponent* inv = GetLocalInventory();
 				if (!inv)
 				{
-					console->Write(sink, PluginConsoleLineKind::Error,
-						"No player inventory available yet -- load into a world first.");
+					console->Write(sink, PluginConsoleLineKind::Error, "No player inventory available yet -- load into a world first.");
 					return;
 				}
 
 				if (argc < 3)
 				{
 					console->Printf(sink, PluginConsoleLineKind::Output,
-						"Grid is %d x %d (%d slots). Usage: bc_invsize <columns> <rows>, minimum %d x %d.",
-						BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrInventoryComponent_GridColumns, inv), BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrInventoryComponent_GridRows, inv), BetterCheats::Fields::SlotCount(inv), kMinGridColumns, kMinGridRows);
+					                "Grid is %d x %d (%d slots). Usage: bc_invsize <columns> <rows>, minimum %d x %d.",
+					                BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrInventoryComponent_GridColumns, inv),
+					                BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrInventoryComponent_GridRows, inv),
+					                BetterCheats::Fields::SlotCount(inv), kMinGridColumns, kMinGridRows);
 					return;
 				}
 
 				int columns = 0, rows = 0;
 				if (!ParseInt(argv[1], columns) || !ParseInt(argv[2], rows))
 				{
-					console->Write(sink, PluginConsoleLineKind::Error,
-						"Usage: bc_invsize <columns> <rows>");
+					console->Write(sink, PluginConsoleLineKind::Error, "Usage: bc_invsize <columns> <rows>");
 					return;
 				}
 
@@ -699,13 +702,12 @@ namespace BetterCheats::Panels::Inventory
 				SessionConfig::Set("playerInventory.columns", columns);
 				SessionConfig::Set("playerInventory.rows", rows);
 
-				console->Printf(sink, PluginConsoleLineKind::Output,
-					"Inventory grid set to %d x %d (%d slots).", columns, rows, columns * rows);
+				console->Printf(sink, PluginConsoleLineKind::Output, "Inventory grid set to %d x %d (%d slots).", columns, rows,
+				                columns * rows);
 			}
 			catch (...)
 			{
-				console->Write(sink, PluginConsoleLineKind::Error,
-					"Exception while resizing the inventory.");
+				console->Write(sink, PluginConsoleLineKind::Error, "Exception while resizing the inventory.");
 			}
 		}
 
@@ -717,8 +719,7 @@ namespace BetterCheats::Panels::Inventory
 		// Laid out on absolute offsets from the start of the line so the [+]
 		// button does not shuffle sideways as the number gains a digit.
 		// ---------------------------------------------------------------------
-		bool RenderStepper(IModLoaderImGui* imgui, const char* id, const char* label,
-		                   int* value, int minValue, int maxValue, bool greyed)
+		bool RenderStepper(IModLoaderImGui* imgui, const char* id, const char* label, int* value, int minValue, int maxValue, bool greyed)
 		{
 			constexpr float kMinusX = 90.0f;
 			constexpr float kValueX = 126.0f;
@@ -789,36 +790,36 @@ namespace BetterCheats::Panels::Inventory
 		struct StackEntry
 		{
 			ObjectRef<SDK::UAuItemDataBase> item;
-			SDK::FAssetData         assetData;         // re-resolve fresh before a write -- item_registry.h
-			std::string             uniqueName;        // item->UniqueItemName, the identity key
-			std::string             composeKey;        // StackComposeKey(uniqueName), built at scan time
-			std::string             name;              // display name
-			int                     originalMaxStack = 1;  // captured at scan time, the true base
-			bool                    canStack         = true; // StackingType != DoNotStack
-			SDK::EUIItemType        category = SDK::EUIItemType::None;  // item->UIItemType -- the
-			                                                            // game's own UI category
-			                                                            // (AuItems_classes.hpp:320,
-			                                                            // AuItems_structs.hpp:44) --
-			                                                            // already what the game itself
-			                                                            // uses to color/label items
-			                                                            // per type (ChimeraUI's
-			                                                            // UIItemTypesColors data asset
-			                                                            // keys off the same enum).
+			SDK::FAssetData                 assetData;                                 // re-resolve fresh before a write -- item_registry.h
+			std::string                     uniqueName;                                // item->UniqueItemName, the identity key
+			std::string                     composeKey;                                // StackComposeKey(uniqueName), built at scan time
+			std::string                     name;                                      // display name
+			int                             originalMaxStack = 1;                      // captured at scan time, the true base
+			bool                            canStack         = true;                   // StackingType != DoNotStack
+			SDK::EUIItemType                category         = SDK::EUIItemType::None; // item->UIItemType -- the
+																					   // game's own UI category
+																					   // (AuItems_classes.hpp:320,
+																					   // AuItems_structs.hpp:44) --
+																					   // already what the game itself
+																					   // uses to color/label items
+																					   // per type (ChimeraUI's
+																					   // UIItemTypesColors data asset
+																					   // keys off the same enum).
 		};
 
-		std::mutex               g_pendingStackMutex;
-		std::vector<StackEntry>  g_pendingStackItems;
-		bool                     g_pendingStackReady = false;
-		std::atomic<bool>        g_stackRefreshInFlight{ false };
-		bool                     g_stackRefreshSkipped = false;   // game thread only
+		std::mutex              g_pendingStackMutex;
+		std::vector<StackEntry> g_pendingStackItems;
+		bool                    g_pendingStackReady = false;
+		std::atomic<bool>       g_stackRefreshInFlight{ false };
+		bool                    g_stackRefreshSkipped = false; // game thread only
 
-		std::vector<StackEntry>  g_stackItems;          // render-thread owned (UI)
-		bool                     g_stackItemsLoaded  = false;
-		std::vector<StackEntry>  g_stackItemsGameThread; // game-thread owned (apply pass)
+		std::vector<StackEntry> g_stackItems; // render-thread owned (UI)
+		bool                    g_stackItemsLoaded = false;
+		std::vector<StackEntry> g_stackItemsGameThread; // game-thread owned (apply pass)
 
-		char                     g_stackSearchBuf[128] = {};
-		std::vector<int>         g_filteredStackIndices;
-		bool                     g_onlyShowChangedStacks = false;
+		char             g_stackSearchBuf[128] = {};
+		std::vector<int> g_filteredStackIndices;
+		bool             g_onlyShowChangedStacks = false;
 
 		// Every tier sets an absolute stack size, and a size only ever RAISES
 		// an item: one whose own MaxStack is already higher keeps it, so no
@@ -898,8 +899,7 @@ namespace BetterCheats::Panels::Inventory
 		// yet and a leftover would be taken for the base.
 		bool RecoverOriginal(const std::string& key, int current, int& original)
 		{
-			if (!SessionConfig::IsLoaded())
-				return false;
+			if (!SessionConfig::IsLoaded()) return false;
 
 			float value = static_cast<float>(current);
 			BetterCheats::RestoreIfStale(key, value);
@@ -909,7 +909,7 @@ namespace BetterCheats::Panels::Inventory
 
 		int ClampStackValue(int value)
 		{
-			if (value < kStackFloor)   return kStackFloor;
+			if (value < kStackFloor) return kStackFloor;
 			if (value > kStackCeiling) return kStackCeiling;
 			return value;
 		}
@@ -924,8 +924,7 @@ namespace BetterCheats::Panels::Inventory
 		// The same for a global or category tier, which can also be a multiple.
 		int SizeUnderTier(int originalMaxStack, int tier)
 		{
-			return RaiseOnly(originalMaxStack,
-				tier < 0 ? (std::min)(originalMaxStack, kStackCeiling) * -tier : tier);
+			return RaiseOnly(originalMaxStack, tier < 0 ? (std::min)(originalMaxStack, kStackCeiling) * -tier : tier);
 		}
 
 		// A saved or preset multiple as a tier, or off when it isn't one.
@@ -946,19 +945,19 @@ namespace BetterCheats::Panels::Inventory
 		{
 			switch (t)
 			{
-			case SDK::EUIItemType::Combat:        return "Combat";
-			case SDK::EUIItemType::Resource:      return "Resource";
-			case SDK::EUIItemType::Consumable:    return "Consumable";
-			case SDK::EUIItemType::StoryItem:     return "Story Item";
-			case SDK::EUIItemType::AlienItem:     return "Alien Item";
-			case SDK::EUIItemType::Valuable:      return "Valuable";
-			case SDK::EUIItemType::GemMovement:   return "Gem (Movement)";
-			case SDK::EUIItemType::GemCombat:     return "Gem (Combat)";
-			case SDK::EUIItemType::GemSurvival:   return "Gem (Survival)";
-			case SDK::EUIItemType::None:          return "Uncategorized";
-			case SDK::EUIItemType::EmptyItem:     return "Empty Item";
-			case SDK::EUIItemType::BlueprintItem: return "Blueprint Item";
-			default:                              return "Other";
+				case SDK::EUIItemType::Combat: return "Combat";
+				case SDK::EUIItemType::Resource: return "Resource";
+				case SDK::EUIItemType::Consumable: return "Consumable";
+				case SDK::EUIItemType::StoryItem: return "Story Item";
+				case SDK::EUIItemType::AlienItem: return "Alien Item";
+				case SDK::EUIItemType::Valuable: return "Valuable";
+				case SDK::EUIItemType::GemMovement: return "Gem (Movement)";
+				case SDK::EUIItemType::GemCombat: return "Gem (Combat)";
+				case SDK::EUIItemType::GemSurvival: return "Gem (Survival)";
+				case SDK::EUIItemType::None: return "Uncategorized";
+				case SDK::EUIItemType::EmptyItem: return "Empty Item";
+				case SDK::EUIItemType::BlueprintItem: return "Blueprint Item";
+				default: return "Other";
 			}
 		}
 
@@ -969,15 +968,18 @@ namespace BetterCheats::Panels::Inventory
 			for (int i = 0; i <= static_cast<int>(SDK::EUIItemType::BlueprintItem); ++i)
 			{
 				const auto t = static_cast<SDK::EUIItemType>(i);
-				if (label == CategoryLabel(t)) { out = t; return true; }
+				if (label == CategoryLabel(t))
+				{
+					out = t;
+					return true;
+				}
 			}
 			return false;
 		}
 
 		// The tier that covers one item: its category's, or the global one while
 		// the category has no override.
-		int CategoryTierFor(const StackEntry& e, int globalSize,
-			const std::unordered_map<int, int>& categoryOverrides)
+		int CategoryTierFor(const StackEntry& e, int globalSize, const std::unordered_map<int, int>& categoryOverrides)
 		{
 			auto catIt = categoryOverrides.find(static_cast<int>(e.category));
 			return (catIt != categoryOverrides.end()) ? catIt->second : globalSize;
@@ -986,13 +988,11 @@ namespace BetterCheats::Panels::Inventory
 		// Per-item override, keyed by the item's true UniqueItemName -- the
 		// innermost, most-specific tier. Absent = no item-level override,
 		// inherit the category tier below.
-		int EffectiveStackFor(const StackEntry& e, int globalSize,
-			const std::unordered_map<int, int>& categoryOverrides,
-			const std::unordered_map<std::string, int>& itemOverrides)
+		int EffectiveStackFor(const StackEntry& e, int globalSize, const std::unordered_map<int, int>& categoryOverrides,
+		                      const std::unordered_map<std::string, int>& itemOverrides)
 		{
 			auto itemIt = itemOverrides.find(e.uniqueName);
-			if (itemIt != itemOverrides.end())
-				return RaiseOnly(e.originalMaxStack, itemIt->second);
+			if (itemIt != itemOverrides.end()) return RaiseOnly(e.originalMaxStack, itemIt->second);
 			return SizeUnderTier(e.originalMaxStack, CategoryTierFor(e, globalSize, categoryOverrides));
 		}
 
@@ -1015,7 +1015,7 @@ namespace BetterCheats::Panels::Inventory
 
 			nlohmann::json arr = nlohmann::json::array();
 			for (const auto& kv : snapshot)
-				arr.push_back({ {"uniqueName", kv.first}, {"value", kv.second} });
+				arr.push_back({ { "uniqueName", kv.first }, { "value", kv.second } });
 			SessionConfig::Set("playerInventory.stacks.overrides", arr);
 		}
 
@@ -1043,8 +1043,8 @@ namespace BetterCheats::Panels::Inventory
 		// above, keyed by label (a stable string) rather than the raw enum
 		// value, so a future game patch that reorders EUIItemType doesn't
 		// silently remap a saved override onto the wrong category.
-		std::mutex                     g_categoryMutex;
-		std::unordered_map<int, int> g_categoryOverrides;   // key: static_cast<int>(EUIItemType)
+		std::mutex                   g_categoryMutex;
+		std::unordered_map<int, int> g_categoryOverrides; // key: static_cast<int>(EUIItemType)
 
 		void PersistCategoryOverrides()
 		{
@@ -1061,8 +1061,10 @@ namespace BetterCheats::Panels::Inventory
 			for (const auto& kv : snapshot)
 			{
 				const char* label = CategoryLabel(static_cast<SDK::EUIItemType>(kv.first));
-				if (kv.second < 0) multiples.push_back({ {"category", label}, {"value", -kv.second} });
-				else               sizes.push_back({ {"category", label}, {"value", kv.second} });
+				if (kv.second < 0)
+					multiples.push_back({ { "category", label }, { "value", -kv.second } });
+				else
+					sizes.push_back({ { "category", label }, { "value", kv.second } });
 			}
 			SessionConfig::Set("playerInventory.stacks.categorySizes", sizes);
 			SessionConfig::Set("playerInventory.stacks.categoryMultiples", multiples);
@@ -1108,12 +1110,15 @@ namespace BetterCheats::Panels::Inventory
 			{
 				bool seen = false;
 				for (SDK::EUIItemType c : g_stackCategories)
-					if (c == e.category) { seen = true; break; }
-				if (!seen)
-					g_stackCategories.push_back(e.category);
+					if (c == e.category)
+					{
+						seen = true;
+						break;
+					}
+				if (!seen) g_stackCategories.push_back(e.category);
 			}
 			std::sort(g_stackCategories.begin(), g_stackCategories.end(),
-				[](SDK::EUIItemType a, SDK::EUIItemType b) { return std::string(CategoryLabel(a)) < CategoryLabel(b); });
+			          [](SDK::EUIItemType a, SDK::EUIItemType b) { return std::string(CategoryLabel(a)) < CategoryLabel(b); });
 		}
 
 		void RefreshFilteredStackItems()
@@ -1137,18 +1142,15 @@ namespace BetterCheats::Panels::Inventory
 			for (int i = 0; i < static_cast<int>(g_stackItems.size()); ++i)
 			{
 				const StackEntry& e = g_stackItems[i];
-				if (!needle.empty() && ToLowerAsciiStack(e.name).find(needle) == std::string::npos)
-					continue;
+				if (!needle.empty() && ToLowerAsciiStack(e.name).find(needle) == std::string::npos) continue;
 
 				if (g_onlyShowChangedStacks)
 				{
 					// A tier never resizes an item that can't stack.
-					if (!e.canStack)
-						continue;
+					if (!e.canStack) continue;
 
 					const int effective = EffectiveStackFor(e, globalSize, categoryOverrides, overrides);
-					if (effective == e.originalMaxStack)
-						continue;
+					if (effective == e.originalMaxStack) continue;
 				}
 
 				g_filteredStackIndices.push_back(i);
@@ -1183,19 +1185,23 @@ namespace BetterCheats::Panels::Inventory
 				else
 				{
 					SDK::TArray<SDK::FAssetData> assetData;
-					if (!BetterCheats::ItemRegistry::GetAssetsByClass(registry,
-						BetterCheats::ItemRegistry::ItemBlueprintClassPath(), assetData))
+					if (!BetterCheats::ItemRegistry::GetAssetsByClass(registry, BetterCheats::ItemRegistry::ItemBlueprintClassPath(),
+					                                                  assetData))
 					{
 						LOG_WARN("Inventory: IAssetRegistry::GetAssetsByClass failed for stack sizes.");
 					}
 
-					const int rawCount = assetData.Num();
-					int unresolvedCount = 0;
+					const int rawCount        = assetData.Num();
+					int       unresolvedCount = 0;
 
 					for (int i = 0; i < rawCount; ++i)
 					{
 						SDK::UAuItemDataBase* item = BetterCheats::ItemRegistry::ResolveItemFromBlueprintAsset(assetData[i], false);
-						if (!item) { ++unresolvedCount; continue; }
+						if (!item)
+						{
+							++unresolvedCount;
+							continue;
+						}
 
 						StackEntry entry;
 						entry.item.Set(item);
@@ -1207,9 +1213,8 @@ namespace BetterCheats::Panels::Inventory
 
 						// Same placeholder/Blueprint-asset filtering player_items.cpp uses.
 						if (entry.name == "None") continue;
-						if (entry.name.size() >= 9 && entry.name.compare(entry.name.size() - 9, 9, "Blueprint") == 0)
-							continue;
-						if (entry.uniqueName.empty()) continue;   // nothing to key an override against
+						if (entry.name.size() >= 9 && entry.name.compare(entry.name.size() - 9, 9, "Blueprint") == 0) continue;
+						if (entry.uniqueName.empty()) continue; // nothing to key an override against
 						entry.composeKey = StackComposeKey(entry.uniqueName);
 
 						auto known = g_stackOriginals.find(entry.uniqueName);
@@ -1223,14 +1228,16 @@ namespace BetterCheats::Panels::Inventory
 							// (every size and override is still a default),
 							// so the current value serves until the rescan that
 							// ApplySavedConfig requests captures the real one.
-							int original = BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuItemDataBase_MaxStack, item);
-							const bool recovered = RecoverOriginal(entry.composeKey, BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuItemDataBase_MaxStack, item), original);
+							int        original  = BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuItemDataBase_MaxStack, item);
+							const bool recovered = RecoverOriginal(
+								entry.composeKey, BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuItemDataBase_MaxStack, item),
+								original);
 							entry.originalMaxStack = original > 0 ? original : 1;
-							if (recovered)
-								g_stackOriginals[entry.uniqueName] = entry.originalMaxStack;
+							if (recovered) g_stackOriginals[entry.uniqueName] = entry.originalMaxStack;
 						}
-						entry.canStack          = BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuItemDataBase_StackingType, item) != SDK::ENxItemStackType::DoNotStack;
-						entry.category          = BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuItemDataBase_UIItemType, item);
+						entry.canStack = BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuItemDataBase_StackingType, item) !=
+						                 SDK::ENxItemStackType::DoNotStack;
+						entry.category = BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuItemDataBase_UIItemType, item);
 
 						items.push_back(std::move(entry));
 					}
@@ -1238,8 +1245,7 @@ namespace BetterCheats::Panels::Inventory
 					if (unresolvedCount > 0)
 						LOG_INFO("Inventory: %d Blueprint asset(s) could not be resolved for stack sizes.", unresolvedCount);
 
-					std::sort(items.begin(), items.end(),
-						[](const StackEntry& a, const StackEntry& b) { return a.name < b.name; });
+					std::sort(items.begin(), items.end(), [](const StackEntry& a, const StackEntry& b) { return a.name < b.name; });
 
 					LOG_INFO("Inventory: loaded %d item type(s) for stack sizes.", static_cast<int>(items.size()));
 				}
@@ -1262,8 +1268,7 @@ namespace BetterCheats::Panels::Inventory
 		void RequestRefreshStackList()
 		{
 			bool expected = false;
-			if (!g_stackRefreshInFlight.compare_exchange_strong(expected, true))
-				return;
+			if (!g_stackRefreshInFlight.compare_exchange_strong(expected, true)) return;
 
 			IPluginHooks* hooks = GetHooks();
 			if (!hooks)
@@ -1280,8 +1285,7 @@ namespace BetterCheats::Panels::Inventory
 			std::vector<StackEntry> incoming;
 			{
 				std::lock_guard<std::mutex> lock(g_pendingStackMutex);
-				if (!g_pendingStackReady)
-					return;
+				if (!g_pendingStackReady) return;
 				incoming = std::move(g_pendingStackItems);
 				g_pendingStackItems.clear();
 				g_pendingStackReady = false;
@@ -1300,8 +1304,7 @@ namespace BetterCheats::Panels::Inventory
 		// no asset-registry work here, so running it every tick is fine.
 		void ApplyStackSizes()
 		{
-			if (g_stackItemsGameThread.empty())
-				return;
+			if (g_stackItemsGameThread.empty()) return;
 
 			const int globalSize = g_stackSize.load();
 
@@ -1327,8 +1330,7 @@ namespace BetterCheats::Panels::Inventory
 			{
 				for (const StackEntry& e : g_stackItemsGameThread)
 				{
-					if (!e.canStack)
-						continue;
+					if (!e.canStack) continue;
 
 					StackComposeState& state = g_stackComposed[e.uniqueName];
 
@@ -1350,18 +1352,19 @@ namespace BetterCheats::Panels::Inventory
 					float valueF = static_cast<float>(BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuItemDataBase_MaxStack, item));
 
 					const float before = valueF;
-					BetterCheats::ApplyComposedRow(state.composed, item, valueF, e.composeKey, active,
-						static_cast<float>(desired), BetterCheats::ComposedAttribute::Mode::Absolute,
-						static_cast<float>(kStackFloor), static_cast<float>(kStackCeiling));
-					if (valueF == before)
-						continue;
+					BetterCheats::ApplyComposedRow(state.composed, item, valueF, e.composeKey, active, static_cast<float>(desired),
+					                               BetterCheats::ComposedAttribute::Mode::Absolute, static_cast<float>(kStackFloor),
+					                               static_cast<float>(kStackCeiling));
+					if (valueF == before) continue;
 
 					const int newValue = static_cast<int>(valueF + 0.5f);
 					if (int32_t* maxStack = BetterCheats::Fields::AuItemDataBase_MaxStack.In(item); maxStack && *maxStack != newValue)
 						*maxStack = newValue;
 				}
 			}
-			catch (...) {}
+			catch (...)
+			{
+			}
 		}
 
 		// Game thread only. Hands each item we changed its original MaxStack
@@ -1372,8 +1375,7 @@ namespace BetterCheats::Panels::Inventory
 			for (auto& kv : g_stackComposed)
 			{
 				StackComposeState& state = kv.second;
-				if (!state.composed.IsActive())
-					continue;
+				if (!state.composed.IsActive()) continue;
 				SDK::UAuItemDataBase* item = state.item.Get();
 				if (!item)
 				{
@@ -1383,7 +1385,7 @@ namespace BetterCheats::Panels::Inventory
 
 				float valueF = static_cast<float>(BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuItemDataBase_MaxStack, item));
 				state.composed.Release(item, valueF);
-				auto known = g_stackOriginals.find(kv.first);
+				auto      known    = g_stackOriginals.find(kv.first);
 				const int newValue = known != g_stackOriginals.end() ? known->second : static_cast<int>(valueF + 0.5f);
 				if (int32_t* maxStack = BetterCheats::Fields::AuItemDataBase_MaxStack.In(item); maxStack && *maxStack != newValue)
 					*maxStack = newValue;
@@ -1392,9 +1394,9 @@ namespace BetterCheats::Panels::Inventory
 			}
 		}
 
-		constexpr const char* kStackOffText = "Off - each item keeps its own";
+		constexpr const char* kStackOffText    = "Off - each item keeps its own";
 		constexpr const char* kStackNumberHint = "Number";
-		constexpr int         kStackListRows = 20;   // the item list is at least this tall
+		constexpr int         kStackListRows   = 20; // the item list is at least this tall
 
 		// The "Now" cell: wraps at the column's edge, so a narrow window cuts nothing off.
 		void StackNowText(IModLoaderImGui* imgui, const char* text)
@@ -1416,10 +1418,9 @@ namespace BetterCheats::Panels::Inventory
 		bool StackSizeBox(IModLoaderImGui* imgui, const std::string& id, int shown, const char* hint, int& typed)
 		{
 			char idle[sizeof(g_stackEditText)] = {};
-			if (shown > 0)
-				snprintf(idle, sizeof(idle), "%d", shown);
+			if (shown > 0) snprintf(idle, sizeof(idle), "%d", shown);
 			const bool editing = g_stackEditId == id;
-			char* text = editing ? g_stackEditText : idle;
+			char*      text    = editing ? g_stackEditText : idle;
 
 			imgui->SetNextItemWidth(-FLT_MIN);
 			if (imgui->InputTextWithHint("##size", hint, text, sizeof(g_stackEditText)) && !editing)
@@ -1432,17 +1433,14 @@ namespace BetterCheats::Panels::Inventory
 			{
 				const std::string entered = g_stackEditId == id ? g_stackEditText : text;
 				g_stackEditId.clear();
-				if (entered.find_first_not_of("0123456789") != std::string::npos)
-					return false;
+				if (entered.find_first_not_of("0123456789") != std::string::npos) return false;
 				// An edit that ends on what the box already showed, Escape
 				// included, changes nothing.
-				if (entered == (shown > 0 ? std::to_string(shown) : std::string()))
-					return false;
+				if (entered == (shown > 0 ? std::to_string(shown) : std::string())) return false;
 				typed = entered.empty() ? 0 : ClampStackValue(atoi(entered.c_str()));
 				return true;
 			}
-			if (g_stackEditId == id && !imgui->IsItemActive())
-				g_stackEditId.clear();
+			if (g_stackEditId == id && !imgui->IsItemActive()) g_stackEditId.clear();
 			return false;
 		}
 
@@ -1453,8 +1451,7 @@ namespace BetterCheats::Panels::Inventory
 			int pressed = 0;
 			for (int multiple : { 2, 5, 10 })
 			{
-				if (multiple != 2)
-					imgui->SameLine(0.0f, -1.0f);
+				if (multiple != 2) imgui->SameLine(0.0f, -1.0f);
 				char label[8];
 				snprintf(label, sizeof(label), "x%d", multiple);
 				if (imgui->Button(label))
@@ -1478,17 +1475,19 @@ namespace BetterCheats::Panels::Inventory
 		// A global or category tier in words.
 		void FormatStackTier(char* out, size_t cap, int tier)
 		{
-			if (tier < 0)                   snprintf(out, cap, "x%d of each item's default", -tier);
-			else if (tier == kStackSizeOff) snprintf(out, cap, "%s", kStackOffText);
-			else                            snprintf(out, cap, "Number: %d", tier);
+			if (tier < 0)
+				snprintf(out, cap, "x%d of each item's default", -tier);
+			else if (tier == kStackSizeOff)
+				snprintf(out, cap, "%s", kStackOffText);
+			else
+				snprintf(out, cap, "Number: %d", tier);
 		}
 
 		// A reset button with its tooltip, for the stack size tables.
 		bool StackResetButton(IModLoaderImGui* imgui, const char* tooltip)
 		{
 			const bool pressed = BetterCheats::UI::ResetButton(imgui, "##reset");
-			if (imgui->IsItemHovered())
-				imgui->SetTooltip(tooltip);
+			if (imgui->IsItemHovered()) imgui->SetTooltip(tooltip);
 			return pressed;
 		}
 
@@ -1518,8 +1517,8 @@ namespace BetterCheats::Panels::Inventory
 		// Call only with a finite value.
 		int PresetNumber(float value)
 		{
-			return static_cast<int>(std::lround((std::clamp)(value,
-				static_cast<float>(kPresetMultiple), static_cast<float>(kStackCeiling))));
+			return static_cast<int>(
+				std::lround((std::clamp)(value, static_cast<float>(kPresetMultiple), static_cast<float>(kStackCeiling))));
 		}
 
 		// Render thread. Global size row, category rows, search + "only show changed"
@@ -1529,7 +1528,7 @@ namespace BetterCheats::Panels::Inventory
 		// Spawner. g_filteredStackIndices is only ever rebuilt on an actual
 		// input change (search text, filter toggle, a size, an override),
 		// never every frame -- "hundreds of items" is fine to filter on demand,
-        // not fine to re-filter every single frame for no reason.
+		// not fine to re-filter every single frame for no reason.
 		// A greyed section draws the fixed controls only, empty: the category and
 		// item rows come from a scan of the game, so none is asked for.
 		void RenderItemStackSizes(IModLoaderImGui* imgui, bool greyed)
@@ -1548,8 +1547,7 @@ namespace BetterCheats::Panels::Inventory
 			if (!greyed)
 			{
 				AdoptPendingStackItemsIfReady();
-				if (!g_stackItemsLoaded)
-					RequestRefreshStackList();
+				if (!g_stackItemsLoaded) RequestRefreshStackList();
 			}
 
 			if (!greyed && !g_stackItemsLoaded)
@@ -1578,7 +1576,7 @@ namespace BetterCheats::Panels::Inventory
 				static PluginPresets::RowState s_presetRow;
 				static const char*             s_presetError = nullptr;
 
-				const size_t categoryCount = g_stackCategories.size();
+				const size_t             categoryCount = g_stackCategories.size();
 				std::vector<std::string> categoryKeys(categoryCount);
 				std::vector<std::string> multipleKeys(categoryCount);
 				for (size_t i = 0; i < categoryCount; ++i)
@@ -1592,7 +1590,7 @@ namespace BetterCheats::Panels::Inventory
 					itemKeys[i] = "item:" + g_stackItems[i].uniqueName;
 
 				// version, size, multiple, then two per category and one per item.
-				const int fieldCount = 3 + static_cast<int>(2 * categoryCount + g_stackItems.size());
+				const int                         fieldCount = 3 + static_cast<int>(2 * categoryCount + g_stackItems.size());
 				std::vector<PluginPresets::Field> fields(fieldCount);
 
 				auto getLive = [&](PluginPresets::Field* out)
@@ -1608,8 +1606,8 @@ namespace BetterCheats::Panels::Inventory
 						itemOverrides = g_stackOverrides;
 					}
 
-					int idx = 0;
-					auto put = [&](const char* key, int value) { out[idx++] = { key, static_cast<float>(value) }; };
+					int  idx     = 0;
+					auto put     = [&](const char* key, int value) { out[idx++] = { key, static_cast<float>(value) }; };
 					auto putTier = [&](const char* sizeKey, const char* multipleKey, int tier)
 					{
 						put(sizeKey, tier < 0 ? kPresetMultiple : tier);
@@ -1640,8 +1638,7 @@ namespace BetterCheats::Panels::Inventory
 				auto applyFields = [&](const PluginPresets::Field* f, int count)
 				{
 					s_presetError = nullptr;
-					if (count != fieldCount || BetterCheats::g_presets.IsReadOnly())
-						return;
+					if (count != fieldCount || BetterCheats::g_presets.IsReadOnly()) return;
 					if (f[0].value != kPresetVersion)
 					{
 						s_presetError = "That preset was saved in a format this version can't read. Nothing was changed.";
@@ -1656,7 +1653,7 @@ namespace BetterCheats::Panels::Inventory
 						}
 					}
 
-					int idx = 1;
+					int  idx  = 1;
 					auto next = [&] { return PresetNumber(f[idx++].value); };
 
 					const int size           = next();
@@ -1674,11 +1671,12 @@ namespace BetterCheats::Panels::Inventory
 							const int multiple = next();
 							if (value == kPresetMultiple)
 							{
-								if (multiple >= 2)
-									g_categoryOverrides[static_cast<int>(cat)] = MultipleTier(multiple);
+								if (multiple >= 2) g_categoryOverrides[static_cast<int>(cat)] = MultipleTier(multiple);
 							}
-							else if (value < 0) g_categoryOverrides.erase(static_cast<int>(cat));
-							else                g_categoryOverrides[static_cast<int>(cat)] = ClampStackValue(value);
+							else if (value < 0)
+								g_categoryOverrides.erase(static_cast<int>(cat));
+							else
+								g_categoryOverrides[static_cast<int>(cat)] = ClampStackValue(value);
 						}
 					}
 					{
@@ -1686,8 +1684,10 @@ namespace BetterCheats::Panels::Inventory
 						for (const StackEntry& e : g_stackItems)
 						{
 							const int value = next();
-							if (value < 0) g_stackOverrides.erase(e.uniqueName);
-							else           g_stackOverrides[e.uniqueName] = ClampStackValue(value);
+							if (value < 0)
+								g_stackOverrides.erase(e.uniqueName);
+							else
+								g_stackOverrides[e.uniqueName] = ClampStackValue(value);
 						}
 					}
 					++g_stackOverridesVersion;
@@ -1701,15 +1701,15 @@ namespace BetterCheats::Panels::Inventory
 				auto isBuiltin      = [](const char*) { return false; };
 				auto computeSuggest = [](char* out, int cap) { snprintf(out, cap, "Custom"); };
 
-				PluginPresets::RenderSavedRow(imgui, BetterCheats::g_presets, "inventory_saved_presets", "Inventory",
-					fields.data(), fieldCount, getLive, applyFields, isBuiltin, computeSuggest, s_presetRow);
+				PluginPresets::RenderSavedRow(imgui, BetterCheats::g_presets, "inventory_saved_presets", "Inventory", fields.data(),
+				                              fieldCount, getLive, applyFields, isBuiltin, computeSuggest, s_presetRow);
 
 				if (BetterCheats::g_presets.IsReadOnly())
 					imgui->TextDisabled(BetterCheats::g_presets.LoadFailed()
-						? "The presets file couldn't be read. Presets can't be loaded or saved until the\n"
-						  "game restarts. Your current settings are unchanged."
-						: "The presets file has lines that can't be read, so presets can't be loaded or\n"
-						  "saved here. The file and your current settings are unchanged.");
+											? "The presets file couldn't be read. Presets can't be loaded or saved until the\n"
+											  "game restarts. Your current settings are unchanged."
+											: "The presets file has lines that can't be read, so presets can't be loaded or\n"
+											  "saved here. The file and your current settings are unchanged.");
 				else if (s_presetError)
 					imgui->TextDisabled(s_presetError);
 			}
@@ -1733,17 +1733,19 @@ namespace BetterCheats::Panels::Inventory
 				imgui->PushIDStr("##stack_global");
 				imgui->TableSetColumnIndex(0);
 				imgui->AlignTextToFramePadding();
-				if (globalSize != kStackSizeOff) imgui->Text("Stack size");
-				else                             imgui->TextDisabled("Stack size");
+				if (globalSize != kStackSizeOff)
+					imgui->Text("Stack size");
+				else
+					imgui->TextDisabled("Stack size");
 				if (imgui->IsItemHovered())
 					imgui->SetTooltip("Every stackable item stacks to at least this many: the number\n"
 					                  "you type, or a multiple of its own default.\n"
 					                  "Items that already stack higher keep their own size.\n"
 					                  "Empty or 1 = off. A category or item size below replaces this.");
 
-				int  typed      = 0;
-				bool setGlobal  = false;
-				int  newGlobal  = kStackSizeOff;
+				int  typed     = 0;
+				bool setGlobal = false;
+				int  newGlobal = kStackSizeOff;
 				imgui->TableSetColumnIndex(1);
 				if (StackSizeBox(imgui, "global", globalSize > kStackSizeOff ? globalSize : 0, kStackNumberHint, typed))
 				{
@@ -1798,14 +1800,15 @@ namespace BetterCheats::Panels::Inventory
 					imgui->TableNextRow(0, 0.0f);
 					imgui->TableSetColumnIndex(0);
 					imgui->AlignTextToFramePadding();
-					if (hasOverride) imgui->Text(CategoryLabel(cat));
-					else             imgui->TextDisabled(CategoryLabel(cat));
+					if (hasOverride)
+						imgui->Text(CategoryLabel(cat));
+					else
+						imgui->TextDisabled(CategoryLabel(cat));
 					if (imgui->IsItemHovered())
 					{
 						char tooltip[192];
-						snprintf(tooltip, sizeof(tooltip), "%d item%s. %s\n1 = off for this category.",
-							itemCount, itemCount == 1 ? "" : "s",
-							hasOverride ? "Has its own setting." : "Follows the stack size above.");
+						snprintf(tooltip, sizeof(tooltip), "%d item%s. %s\n1 = off for this category.", itemCount,
+						         itemCount == 1 ? "" : "s", hasOverride ? "Has its own setting." : "Follows the stack size above.");
 						imgui->SetTooltip(tooltip);
 					}
 
@@ -1830,8 +1833,7 @@ namespace BetterCheats::Panels::Inventory
 					imgui->TableSetColumnIndex(3);
 					FormatStackTier(tierText, sizeof(tierText), tier);
 					char nowText[96];
-					snprintf(nowText, sizeof(nowText), "%s%s",
-						!hasOverride && tier != kStackSizeOff ? "Follows above - " : "", tierText);
+					snprintf(nowText, sizeof(nowText), "%s%s", !hasOverride && tier != kStackSizeOff ? "Follows above - " : "", tierText);
 					StackNowText(imgui, nowText);
 					imgui->TableSetColumnIndex(4);
 					if (StackResetButton(imgui, "Follow the stack size above."))
@@ -1851,12 +1853,11 @@ namespace BetterCheats::Panels::Inventory
 
 			// ---- search + filter ----------------------------------------------
 			char searchHint[64] = "Search items...";
-			if (!greyed)
-				snprintf(searchHint, sizeof(searchHint), "Search %d items...", static_cast<int>(g_stackItems.size()));
+			if (!greyed) snprintf(searchHint, sizeof(searchHint), "Search %d items...", static_cast<int>(g_stackItems.size()));
 			char noSearch[1] = {};
 			imgui->SetNextItemWidth(-1.0f);
-			if (imgui->InputTextWithHint("##stack_search", searchHint,
-				greyed ? noSearch : g_stackSearchBuf, greyed ? sizeof(noSearch) : sizeof(g_stackSearchBuf)))
+			if (imgui->InputTextWithHint("##stack_search", searchHint, greyed ? noSearch : g_stackSearchBuf,
+			                             greyed ? sizeof(noSearch) : sizeof(g_stackSearchBuf)))
 				RefreshFilteredStackItems();
 
 			bool onlyChanged = !greyed && g_onlyShowChangedStacks;
@@ -1866,8 +1867,7 @@ namespace BetterCheats::Panels::Inventory
 				RefreshFilteredStackItems();
 			}
 
-			if (greyed)
-				return;
+			if (greyed) return;
 
 			imgui->Spacing();
 
@@ -1923,39 +1923,40 @@ namespace BetterCheats::Panels::Inventory
 						// falls back to if its item-level override is reset. May
 						// itself be inheriting global (no category override) or an
 						// explicit category override.
-						const auto  categoryIt   = categoryOverrides.find(static_cast<int>(e.category));
-						const int   categoryTier = CategoryTierFor(e, globalSize, categoryOverrides);
-						const int   inherited    = SizeUnderTier(e.originalMaxStack, categoryTier);
+						const auto categoryIt   = categoryOverrides.find(static_cast<int>(e.category));
+						const int  categoryTier = CategoryTierFor(e, globalSize, categoryOverrides);
+						const int  inherited    = SizeUnderTier(e.originalMaxStack, categoryTier);
 
-						const auto  overrideIt   = overrides.find(e.uniqueName);
-						const bool  hasOverride  = overrideIt != overrides.end();
-						const int   rowValue     = hasOverride
-							? RaiseOnly(e.originalMaxStack, overrideIt->second) : inherited;
+						const auto overrideIt  = overrides.find(e.uniqueName);
+						const bool hasOverride = overrideIt != overrides.end();
+						const int  rowValue    = hasOverride ? RaiseOnly(e.originalMaxStack, overrideIt->second) : inherited;
 
 						imgui->PushIDStr(e.uniqueName.c_str());
 						imgui->TableNextRow(0, 0.0f);
 
 						imgui->TableSetColumnIndex(0);
 						imgui->AlignTextToFramePadding();
-						if (e.canStack && hasOverride) imgui->Text(e.name.c_str());
-						else                           imgui->TextDisabled(e.name.c_str());
+						if (e.canStack && hasOverride)
+							imgui->Text(e.name.c_str());
+						else
+							imgui->TextDisabled(e.name.c_str());
 						if (imgui->IsItemHovered())
 						{
 							char global[64];
 							FormatStackTier(global, sizeof(global), globalSize);
 
 							char category[64];
-							if (categoryIt == categoryOverrides.end()) snprintf(category, sizeof(category), "follows global");
-							else                                       FormatStackTier(category, sizeof(category), categoryIt->second);
+							if (categoryIt == categoryOverrides.end())
+								snprintf(category, sizeof(category), "follows global");
+							else
+								FormatStackTier(category, sizeof(category), categoryIt->second);
 
-							char tooltip[384];
-							const int n = snprintf(tooltip, sizeof(tooltip),
-								"Default: %d\nGlobal: %s\nCategory (%s): %s\nThis item: %s",
-								e.originalMaxStack, global, CategoryLabel(e.category), category,
-								hasOverride ? "has its own size" : "follows its category");
+							char      tooltip[384];
+							const int n = snprintf(tooltip, sizeof(tooltip), "Default: %d\nGlobal: %s\nCategory (%s): %s\nThis item: %s",
+							                       e.originalMaxStack, global, CategoryLabel(e.category), category,
+							                       hasOverride ? "has its own size" : "follows its category");
 							if (!e.canStack && n > 0 && n < static_cast<int>(sizeof(tooltip)))
-								snprintf(tooltip + n, sizeof(tooltip) - n,
-									"\n\nThis item does not stack, so no setting changes it.");
+								snprintf(tooltip + n, sizeof(tooltip) - n, "\n\nThis item does not stack, so no setting changes it.");
 							imgui->SetTooltip(tooltip);
 						}
 
@@ -1975,15 +1976,17 @@ namespace BetterCheats::Panels::Inventory
 						}
 
 						// 0 = nothing chosen this frame.
-						int chosen = 0;
-						int typed  = 0;
-						bool clear = false;
+						int  chosen = 0;
+						int  typed  = 0;
+						bool clear  = false;
 
 						imgui->TableSetColumnIndex(2);
 						if (StackSizeBox(imgui, "item:" + e.uniqueName, rowValue, "", typed))
 						{
-							if (typed == 0) clear = true;
-							else            chosen = RaiseOnly(e.originalMaxStack, typed);
+							if (typed == 0)
+								clear = true;
+							else
+								chosen = RaiseOnly(e.originalMaxStack, typed);
 						}
 
 						imgui->TableSetColumnIndex(3);
@@ -2014,8 +2017,7 @@ namespace BetterCheats::Panels::Inventory
 					imgui->EndTable();
 				}
 
-				if (needsRefilter)
-					RefreshFilteredStackItems();
+				if (needsRefilter) RefreshFilteredStackItems();
 			}
 			imgui->EndChild();
 		}
@@ -2048,8 +2050,8 @@ namespace BetterCheats::Panels::Inventory
 		struct GatherEntry
 		{
 			ObjectRef<SDK::ACrGatherableBaseActor> cdo;
-			std::string                            key;           // SessionConfig path for the compose state
-			int                                    original = 0;  // the Blueprint's own ResourceCount
+			std::string                            key;          // SessionConfig path for the compose state
+			int                                    original = 0; // the Blueprint's own ResourceCount
 			BetterCheats::ComposedAttribute        composed;
 		};
 
@@ -2058,8 +2060,8 @@ namespace BetterCheats::Panels::Inventory
 
 		// The UI reads these; only the game thread touches g_gather itself.
 		std::atomic<int>  g_gatherTypeCount{ 0 };
-		std::atomic<bool> g_gatherScanNow{ true };     // plugin start, new session
-		std::atomic<bool> g_gatherPanelOpen{ false };  // keeps the rescan going while the panel shows
+		std::atomic<bool> g_gatherScanNow{ true };    // plugin start, new session
+		std::atomic<bool> g_gatherPanelOpen{ false }; // keeps the rescan going while the panel shows
 
 		// Capped at 5x. 1x is the floor -- this is a reward
 		// multiplier, not a way to make plants worse. Whole steps only: a
@@ -2082,8 +2084,8 @@ namespace BetterCheats::Panels::Inventory
 
 		float ClampGatherMultiplier(float value)
 		{
-			if (!(value >= kGatherMultMin)) return kGatherMultMin;   // also catches NaN
-			if (value > kGatherMultMax)     return kGatherMultMax;
+			if (!(value >= kGatherMultMin)) return kGatherMultMin; // also catches NaN
+			if (value > kGatherMultMax) return kGatherMultMax;
 			return std::round(value);
 		}
 
@@ -2091,22 +2093,19 @@ namespace BetterCheats::Panels::Inventory
 		// CDO, new or reloaded since the last pass.
 		void ScanGatherables()
 		{
-			SDK::TUObjectArray* arr = SDK::UObject::GObjects.GetTypedPtr();
-			SDK::UClass* generatedClass = SDK::UBlueprintGeneratedClass::StaticClass();
-			SDK::UClass* gatherBase     = SDK::ACrGatherableBaseActor::StaticClass();
-			if (!arr || !generatedClass || !gatherBase)
-				return;
+			SDK::TUObjectArray* arr            = SDK::UObject::GObjects.GetTypedPtr();
+			SDK::UClass*        generatedClass = SDK::UBlueprintGeneratedClass::StaticClass();
+			SDK::UClass*        gatherBase     = SDK::ACrGatherableBaseActor::StaticClass();
+			if (!arr || !generatedClass || !gatherBase) return;
 
 			int bound = 0;
 
 			// Still being loaded (its CDO may not hold the Blueprint's value
 			// yet), or on its way out.
 			constexpr uint32_t kSkipFlags =
-				static_cast<uint32_t>(SDK::EObjectFlags::NeedLoad) |
-				static_cast<uint32_t>(SDK::EObjectFlags::NeedPostLoad) |
+				static_cast<uint32_t>(SDK::EObjectFlags::NeedLoad) | static_cast<uint32_t>(SDK::EObjectFlags::NeedPostLoad) |
 				static_cast<uint32_t>(SDK::EObjectFlags::NeedPostLoadSubobjects) |
-				static_cast<uint32_t>(SDK::EObjectFlags::BeginDestroyed) |
-				static_cast<uint32_t>(SDK::EObjectFlags::FinishDestroyed) |
+				static_cast<uint32_t>(SDK::EObjectFlags::BeginDestroyed) | static_cast<uint32_t>(SDK::EObjectFlags::FinishDestroyed) |
 				static_cast<uint32_t>(SDK::EObjectFlags::MirroredGarbage);
 
 			for (int i = 0; i < arr->Num(); ++i)
@@ -2114,28 +2113,23 @@ namespace BetterCheats::Panels::Inventory
 				// Pointer compare before any dereference: GObjects can hand back
 				// half-registered entries whose Class is garbage (world_wave.cpp).
 				SDK::UObject* obj = arr->GetByIndex(i);
-				if (!obj || obj->Class != generatedClass)
-					continue;
+				if (!obj || obj->Class != generatedClass) continue;
 
 				SDK::UClass* cls = static_cast<SDK::UClass*>(obj);
-				if (static_cast<uint32_t>(cls->Flags) & kSkipFlags)
-					continue;
-				if (!cls->IsSubclassOf(gatherBase))
-					continue;
+				if (static_cast<uint32_t>(cls->Flags) & kSkipFlags) continue;
+				if (!cls->IsSubclassOf(gatherBase)) continue;
 
 				SDK::UObject* cdoObj = cls->ClassDefaultObject;
-				if (!cdoObj || (static_cast<uint32_t>(cdoObj->Flags) & kSkipFlags))
-					continue;
+				if (!cdoObj || (static_cast<uint32_t>(cdoObj->Flags) & kSkipFlags)) continue;
 
-				SDK::ACrGatherableBaseActor* cdo = static_cast<SDK::ACrGatherableBaseActor*>(cdoObj);
-				const std::string name = cls->GetName();
+				SDK::ACrGatherableBaseActor* cdo  = static_cast<SDK::ACrGatherableBaseActor*>(cdoObj);
+				const std::string            name = cls->GetName();
 
 				auto it = g_gather.find(name);
 				if (it != g_gather.end())
 				{
 					GatherEntry& e = it->second;
-					if (e.cdo.Get() == cdo)
-						continue;
+					if (e.cdo.Get() == cdo) continue;
 
 					// Reloaded since we bound it: a fresh CDO holding the
 					// original again, so there is nothing of ours to hand back.
@@ -2147,12 +2141,12 @@ namespace BetterCheats::Panels::Inventory
 
 				// First sighting this plugin lifetime. Not bound until the
 				// session config loads; ApplySavedConfig rescans then.
-				const std::string key = "playerInventory.gather." + SanitizeStackKey(name);
-				int original = 0;
-				if (!RecoverOriginal(key, BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrGatherableBaseActor_ResourceCount, cdo), original))
+				const std::string key      = "playerInventory.gather." + SanitizeStackKey(name);
+				int               original = 0;
+				if (!RecoverOriginal(key, BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrGatherableBaseActor_ResourceCount, cdo),
+				                     original))
 					continue;
-				if (original <= 0)
-					continue;   // no reward to scale
+				if (original <= 0) continue; // no reward to scale
 
 				GatherEntry& e = g_gather[name];
 				e.cdo.Set(cdo);
@@ -2162,8 +2156,7 @@ namespace BetterCheats::Panels::Inventory
 			}
 
 			if (bound > 0)
-				LOG_INFO("Inventory: bound %d gatherable type(s) for plant pickup (%d known).",
-					bound, static_cast<int>(g_gather.size()));
+				LOG_INFO("Inventory: bound %d gatherable type(s) for plant pickup (%d known).", bound, static_cast<int>(g_gather.size()));
 			g_gatherTypeCount.store(static_cast<int>(g_gather.size()));
 		}
 
@@ -2174,7 +2167,7 @@ namespace BetterCheats::Panels::Inventory
 		{
 			for (auto& kv : g_gather)
 			{
-				GatherEntry& e = kv.second;
+				GatherEntry&                 e   = kv.second;
 				SDK::ACrGatherableBaseActor* cdo = e.cdo.Get();
 
 				if (cdo && e.composed.IsActive())
@@ -2185,8 +2178,7 @@ namespace BetterCheats::Panels::Inventory
 						e.composed.Release(cdo, value);
 
 						const int restored = static_cast<int>(value + 0.5f);
-						if (*count != restored)
-							*count = restored;
+						if (*count != restored) *count = restored;
 						BetterCheats::ClearComposeState(e.key);
 					}
 				}
@@ -2201,17 +2193,22 @@ namespace BetterCheats::Panels::Inventory
 		{
 			// While the server holds the row, the pickup count is not this game's
 			// to set, so anything written earlier is handed back.
-			const float multiplier = ServerLink::ServerOwns(ServerLink::Rows::PlantPickup)
-				? kGatherMultDefault : g_gatherMultiplier.load();
+			const float multiplier = ServerLink::ServerOwns(ServerLink::Rows::PlantPickup) ? kGatherMultDefault : g_gatherMultiplier.load();
 
 			g_gatherRescanTimer += deltaSeconds;
-			const bool periodic = g_gatherRescanTimer >= kGatherRescanSeconds &&
-				(multiplier != kGatherMultDefault || g_gatherPanelOpen.exchange(false));
+			const bool periodic =
+				g_gatherRescanTimer >= kGatherRescanSeconds && (multiplier != kGatherMultDefault || g_gatherPanelOpen.exchange(false));
 			if (g_gatherScanNow.exchange(false) || periodic)
 			{
 				g_gatherRescanTimer = 0.0f;
-				try { ScanGatherables(); }
-				catch (...) { LOG_WARN("Inventory: exception scanning for gatherable classes."); }
+				try
+				{
+					ScanGatherables();
+				}
+				catch (...)
+				{
+					LOG_WARN("Inventory: exception scanning for gatherable classes.");
+				}
 			}
 
 			try
@@ -2229,27 +2226,30 @@ namespace BetterCheats::Panels::Inventory
 
 					// Nearest whole item, never below the original (so never 0).
 					int desired = static_cast<int>(static_cast<float>(e.original) * multiplier + 0.5f);
-					if (desired < e.original)             desired = e.original;
+					if (desired < e.original) desired = e.original;
 					if (desired > kGatherResourceCeiling) desired = kGatherResourceCeiling;
 					const bool active = desired != e.original;
 
-					float valueF = static_cast<float>(BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrGatherableBaseActor_ResourceCount, cdo));
-					BetterCheats::ApplyComposedRow(e.composed, cdo, valueF, e.key, active,
-						static_cast<float>(desired), BetterCheats::ComposedAttribute::Mode::Absolute,
-						1.0f, static_cast<float>(kGatherResourceCeiling));
+					float valueF =
+						static_cast<float>(BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrGatherableBaseActor_ResourceCount, cdo));
+					BetterCheats::ApplyComposedRow(e.composed, cdo, valueF, e.key, active, static_cast<float>(desired),
+					                               BetterCheats::ComposedAttribute::Mode::Absolute, 1.0f,
+					                               static_cast<float>(kGatherResourceCeiling));
 
 					const int newValue = static_cast<int>(valueF + 0.5f);
 					if (int32_t* count = BetterCheats::Fields::CrGatherableBaseActor_ResourceCount.In(cdo); count && *count != newValue)
 						*count = newValue;
 				}
 			}
-			catch (...) {}
+			catch (...)
+			{
+			}
 		}
 
 		// The pickup multiplier a joined player asks the server for.
 		void RenderServerPlant(IModLoaderImGui* imgui)
 		{
-			namespace ServerLink = BetterCheats::ServerLink;
+			namespace ServerLink         = BetterCheats::ServerLink;
 			constexpr ServerLink::Op kOp = ServerLink::Op::Plant;
 
 			const std::string blocker = ServerLink::Blocker(kOp);
@@ -2270,16 +2270,14 @@ namespace BetterCheats::Panels::Inventory
 				ServerLink::Queue(kOp, { { "mult", std::to_string((std::min)((std::max)(multiplier, 1), 5)) } });
 
 			const std::string result = ServerLink::LastResult(kOp).text;
-			if (!result.empty())
-				ServerLink::Say(imgui, result);
+			if (!result.empty()) ServerLink::Say(imgui, result);
 		}
 
 		// Render thread. Single global multiplier row, same BuildRow shape as
 		// the stack-size rows.
 		void RenderPlantPickup(IModLoaderImGui* imgui, bool greyed)
 		{
-			if (!greyed)
-				g_gatherPanelOpen.store(true);
+			if (!greyed) g_gatherPanelOpen.store(true);
 
 			imgui->Spacing();
 			imgui->Separator();
@@ -2289,30 +2287,27 @@ namespace BetterCheats::Panels::Inventory
 			imgui->Spacing();
 
 			const bool serverHeld = !greyed && ServerLink::ServerOwns(ServerLink::Rows::PlantPickup);
-			if (serverHeld)
-				RenderServerPlant(imgui);
+			if (serverHeld) RenderServerPlant(imgui);
 			const bool rowOff = greyed || serverHeld;
 
 			float multiplier = rowOff ? kGatherMultDefault : g_gatherMultiplier.load();
 			imgui->BeginDisabled(serverHeld);
 			if (imgui->BeginTable("##gather_mult_table", 3, kTableFlags))
 			{
-				const float labelReserve = BetterCheats::UI::PrescanLabelWidth(imgui, 1,
-					[](int) { return "Plant Pickup"; });
+				const float labelReserve = BetterCheats::UI::PrescanLabelWidth(imgui, 1, [](int) { return "Plant Pickup"; });
 
-				imgui->TableSetupColumn("Attribute", kColumnFixed,
-					BetterCheats::UI::GetReadoutColumnWidth(imgui, labelReserve));
+				imgui->TableSetupColumn("Attribute", kColumnFixed, BetterCheats::UI::GetReadoutColumnWidth(imgui, labelReserve));
 				imgui->TableSetupColumn("Value", 0, 0.54f);
-				imgui->TableSetupColumn("",      0, 0.10f);
+				imgui->TableSetupColumn("", 0, 0.10f);
 
 				imgui->TableNextRow(0, 0.0f);
 
 				const int typeCount = g_gatherTypeCount.load();
-				char tooltip[192];
+				char      tooltip[192];
 				snprintf(tooltip, sizeof(tooltip),
-					"Multiplies every wild gatherable's original ResourceCount.\n"
-					"%d gatherable type%s loaded. Capped at %.0fx.",
-					typeCount, typeCount == 1 ? "" : "s", kGatherMultMax);
+				         "Multiplies every wild gatherable's original ResourceCount.\n"
+				         "%d gatherable type%s loaded. Capped at %.0fx.",
+				         typeCount, typeCount == 1 ? "" : "s", kGatherMultMax);
 
 				BetterCheats::UI::RowSpec spec;
 				spec.label        = "Plant Pickup";
@@ -2343,8 +2338,8 @@ namespace BetterCheats::Panels::Inventory
 
 	void Initialize()
 	{
-		IPluginHookUtils* hookUtils = GetHooks() ? GetHooks()->Hooks : nullptr;
-		const uintptr_t initSlotsAddr = AOB::Resolved().InventoryContainer_InitInventorySlots;
+		IPluginHookUtils* hookUtils     = GetHooks() ? GetHooks()->Hooks : nullptr;
+		const uintptr_t   initSlotsAddr = AOB::Resolved().InventoryContainer_InitInventorySlots;
 
 		if (!initSlotsAddr)
 		{
@@ -2356,10 +2351,8 @@ namespace BetterCheats::Panels::Inventory
 		}
 		else
 		{
-			g_hookInitInventorySlots = hookUtils->Install(
-				initSlotsAddr,
-				reinterpret_cast<void*>(&Detour_InitInventorySlots),
-				reinterpret_cast<void**>(&g_originalInitInventorySlots));
+			g_hookInitInventorySlots = hookUtils->Install(initSlotsAddr, reinterpret_cast<void*>(&Detour_InitInventorySlots),
+			                                              reinterpret_cast<void**>(&g_originalInitInventorySlots));
 
 			if (!g_hookInitInventorySlots)
 				LOG_WARN("Inventory: failed to install InitInventorySlots hook.");
@@ -2389,19 +2382,17 @@ namespace BetterCheats::Panels::Inventory
 		// whole registration — retry on the prefixed name alone before giving up.
 		if (!g_commandRegistered)
 		{
-			desc.aliases = nullptr;
+			desc.aliases        = nullptr;
 			g_commandRegistered = self->hooks->Console->RegisterCommand(self, &desc);
 		}
 
-		if (!g_commandRegistered)
-			LOG_WARN("Inventory: console command '%s' is already taken.", kCommandName);
+		if (!g_commandRegistered) LOG_WARN("Inventory: console command '%s' is already taken.", kCommandName);
 	}
 
 	void Shutdown()
 	{
 		IPluginSelf* self = GetSelf();
-		if (g_commandRegistered && self && self->hooks && self->hooks->Console)
-			self->hooks->Console->UnregisterCommand(self, kCommandName);
+		if (g_commandRegistered && self && self->hooks && self->hooks->Console) self->hooks->Console->UnregisterCommand(self, kCommandName);
 
 		g_commandRegistered = false;
 
@@ -2434,10 +2425,20 @@ namespace BetterCheats::Panels::Inventory
 
 	void ReleaseValues()
 	{
-		try { RestoreGatherables(); }
-		catch (...) {}
-		try { RestoreSlotSizes(); }
-		catch (...) {}
+		try
+		{
+			RestoreGatherables();
+		}
+		catch (...)
+		{
+		}
+		try
+		{
+			RestoreSlotSizes();
+		}
+		catch (...)
+		{
+		}
 	}
 
 	void ShutdownStackSizes()
@@ -2456,8 +2457,13 @@ namespace BetterCheats::Panels::Inventory
 
 	void ReleaseStackSizes()
 	{
-		try { RestoreStackSizes(); }
-		catch (...) {}
+		try
+		{
+			RestoreStackSizes();
+		}
+		catch (...)
+		{
+		}
 	}
 
 	void Tick(float deltaSeconds)
@@ -2474,8 +2480,10 @@ namespace BetterCheats::Panels::Inventory
 		if (const bool held = SlotSizingHeld(); held != s_sizingHeld)
 		{
 			s_sizingHeld = held;
-			if (held) RestoreSlotSizes();
-			else      g_rescaleBuilt.store(true);
+			if (held)
+				RestoreSlotSizes();
+			else
+				g_rescaleBuilt.store(true);
 		}
 
 		ApplyPendingResize();
@@ -2494,8 +2502,7 @@ namespace BetterCheats::Panels::Inventory
 
 	void ApplySavedConfig()
 	{
-		if (!SessionConfig::IsLoaded())
-			return;
+		if (!SessionConfig::IsLoaded()) return;
 
 		const int  savedColumns = SessionConfig::Get("playerInventory.columns", 0);
 		const int  savedRows    = SessionConfig::Get("playerInventory.rows", 0);
@@ -2538,8 +2545,13 @@ namespace BetterCheats::Panels::Inventory
 		}
 		if (BetterCheats::IsGameThread())
 		{
-			try { RestoreGatherables(); }
-			catch (...) {}
+			try
+			{
+				RestoreGatherables();
+			}
+			catch (...)
+			{
+			}
 		}
 		else
 		{
@@ -2551,8 +2563,7 @@ namespace BetterCheats::Panels::Inventory
 
 	void ResumeStackListRefresh()
 	{
-		if (!g_stackRefreshSkipped)
-			return;
+		if (!g_stackRefreshSkipped) return;
 
 		g_stackRefreshSkipped = false;
 		RequestRefreshStackList();
@@ -2560,8 +2571,7 @@ namespace BetterCheats::Panels::Inventory
 
 	void ApplySavedStackConfig()
 	{
-		if (!SessionConfig::IsLoaded())
-			return;
+		if (!SessionConfig::IsLoaded()) return;
 
 		// Item stack sizes. Sizes replaced the old multipliers; a multiplier
 		// has no single size it maps to, so the old keys are dropped, not
@@ -2570,19 +2580,18 @@ namespace BetterCheats::Panels::Inventory
 		SessionConfig::Remove("playerInventory.stacks.categoryOverrides");
 		{
 			const nlohmann::json saved = SessionConfig::Get("playerInventory.stacks.globalSize", kStackSizeOff);
-			int tier = ClampStackValue(saved.is_number() ? saved.get<int>() : kStackSizeOff);
+			int                  tier  = ClampStackValue(saved.is_number() ? saved.get<int>() : kStackSizeOff);
 			if (tier == kStackSizeOff)
 			{
 				const nlohmann::json multiple = SessionConfig::Get("playerInventory.stacks.globalMultiple", 0);
-				if (multiple.is_number())
-					tier = MultipleTier(multiple.get<int>());
+				if (multiple.is_number()) tier = MultipleTier(multiple.get<int>());
 			}
 			g_stackSize.store(tier);
 		}
 
 		{
 			std::unordered_map<std::string, int> loaded;
-			const nlohmann::json arr = SessionConfig::Get("playerInventory.stacks.overrides", nlohmann::json::array());
+			const nlohmann::json                 arr = SessionConfig::Get("playerInventory.stacks.overrides", nlohmann::json::array());
 			if (arr.is_array())
 			{
 				for (const auto& e : arr)
@@ -2590,8 +2599,8 @@ namespace BetterCheats::Panels::Inventory
 					const std::string uniqueName = e.value("uniqueName", std::string());
 					// A size saved under "None" (before unnamed items had keys of their
 					// own) covered every unnamed item at once; it fits none of them now.
-					if (uniqueName.empty() || uniqueName == BetterCheats::Fields::kUnsetUniqueName
-						|| !e.contains("value") || !e["value"].is_number())
+					if (uniqueName.empty() || uniqueName == BetterCheats::Fields::kUnsetUniqueName || !e.contains("value") ||
+					    !e["value"].is_number())
 						continue;
 					loaded[uniqueName] = ClampStackValue(e["value"].get<int>());
 				}
@@ -2606,16 +2615,15 @@ namespace BetterCheats::Panels::Inventory
 			// Multiples first: a size saved for the same category replaces one.
 			for (const bool isMultiple : { true, false })
 			{
-				const nlohmann::json arr = SessionConfig::Get(isMultiple ? "playerInventory.stacks.categoryMultiples"
-					: "playerInventory.stacks.categorySizes", nlohmann::json::array());
-				if (!arr.is_array())
-					continue;
+				const nlohmann::json arr =
+					SessionConfig::Get(isMultiple ? "playerInventory.stacks.categoryMultiples" : "playerInventory.stacks.categorySizes",
+					                   nlohmann::json::array());
+				if (!arr.is_array()) continue;
 				for (const auto& e : arr)
 				{
 					const std::string label = e.value("category", std::string());
 					SDK::EUIItemType  cat{};
-					if (label.empty() || !e.contains("value") || !e["value"].is_number() || !CategoryFromLabel(label, cat))
-						continue;
+					if (label.empty() || !e.contains("value") || !e["value"].is_number() || !CategoryFromLabel(label, cat)) continue;
 					const int value = e["value"].get<int>();
 					if (!isMultiple)
 						loaded[static_cast<int>(cat)] = ClampStackValue(value);
@@ -2635,8 +2643,13 @@ namespace BetterCheats::Panels::Inventory
 		// has been written yet) dropping state is enough.
 		if (BetterCheats::IsGameThread())
 		{
-			try { RestoreStackSizes(); }
-			catch (...) {}
+			try
+			{
+				RestoreStackSizes();
+			}
+			catch (...)
+			{
+			}
 		}
 		g_stackItemsGameThread.clear();
 		g_stackComposed.clear();
@@ -2671,10 +2684,11 @@ namespace BetterCheats::Panels::Inventory
 		if (imgui->BeginTable("##inventory_grid_table", 2, kTableFlags))
 		{
 			imgui->TableSetupColumn("Property", kColumnFixed, 150.0f);
-			imgui->TableSetupColumn("Value",    0,            0.0f);
+			imgui->TableSetupColumn("Value", 0, 0.0f);
 
 			imgui->TableNextRow(0, 0.0f);
-			imgui->TableSetColumnIndex(0); imgui->Text("Current grid");
+			imgui->TableSetColumnIndex(0);
+			imgui->Text("Current grid");
 			imgui->TableSetColumnIndex(1);
 			if (greyed)
 				snprintf(buffer, sizeof(buffer), "-");
@@ -2683,13 +2697,15 @@ namespace BetterCheats::Panels::Inventory
 			imgui->Text(buffer);
 
 			imgui->TableNextRow(0, 0.0f);
-			imgui->TableSetColumnIndex(0); imgui->Text("Reference grid");
+			imgui->TableSetColumnIndex(0);
+			imgui->Text("Reference grid");
 			imgui->TableSetColumnIndex(1);
 			snprintf(buffer, sizeof(buffer), "%d x %d  (100%% slot size)", kMinGridColumns, kMinGridRows);
 			imgui->Text(buffer);
 
 			imgui->TableNextRow(0, 0.0f);
-			imgui->TableSetColumnIndex(0); imgui->Text("Slot size");
+			imgui->TableSetColumnIndex(0);
+			imgui->Text("Slot size");
 			imgui->TableSetColumnIndex(1);
 			if (greyed)
 			{
@@ -2721,39 +2737,45 @@ namespace BetterCheats::Panels::Inventory
 		const int loadedRows    = greyed ? 0 : g_wantRows.load();
 
 		const int wantColumns = loadedColumns > 0 ? loadedColumns : snap.columns;
-		const int wantRows    = loadedRows    > 0 ? loadedRows    : snap.rows;
+		const int wantRows    = loadedRows > 0 ? loadedRows : snap.rows;
 
-		if (!greyed && wantColumns != seenColumns) { columns = wantColumns; seenColumns = wantColumns; }
-		if (!greyed && wantRows    != seenRows)    { rows    = wantRows;    seenRows    = wantRows; }
+		if (!greyed && wantColumns != seenColumns)
+		{
+			columns     = wantColumns;
+			seenColumns = wantColumns;
+		}
+		if (!greyed && wantRows != seenRows)
+		{
+			rows     = wantRows;
+			seenRows = wantRows;
+		}
 
 		// The server's grid goes into the steppers only, never the saved setting.
-		static uint64_t seenServerGrid = 0;
+		static uint64_t seenServerGrid   = 0;
 		static bool     serverInSteppers = false;
-		if (const ServerLink::Result last = ServerLink::LastResult(ServerLink::Op::Grid);
-			!greyed && last.ChangedSince(seenServerGrid))
+		if (const ServerLink::Result last = ServerLink::LastResult(ServerLink::Op::Grid); !greyed && last.ChangedSince(seenServerGrid))
 		{
 			// With no grid read back, steppers that never held a server's stay as
 			// the player left them.
 			const bool reported = last.readBack && !last.Value("cols").empty();
 			if (reported || serverInSteppers)
 			{
-				columns = static_cast<int>(last.NumberOr("cols", static_cast<float>(kMinGridColumns),
-					static_cast<float>(kMaxGridColumns), static_cast<float>(wantColumns)));
-				rows = static_cast<int>(last.NumberOr("rows", static_cast<float>(kMinGridRows),
-					static_cast<float>(kMaxGridRows), static_cast<float>(wantRows)));
+				columns = static_cast<int>(last.NumberOr("cols", static_cast<float>(kMinGridColumns), static_cast<float>(kMaxGridColumns),
+				                                         static_cast<float>(wantColumns)));
+				rows    = static_cast<int>(last.NumberOr("rows", static_cast<float>(kMinGridRows), static_cast<float>(kMaxGridRows),
+				                                         static_cast<float>(wantRows)));
 			}
 			serverInSteppers = reported;
 		}
 
-		const bool serverGrid = !greyed && ServerLink::ServerOwns(ServerLink::Rows::Grid);
-		const ServerLink::Route gridRoute =
-			serverGrid ? ServerLink::RouteOf(ServerLink::Op::Grid) : ServerLink::Route::Local;
+		const bool              serverGrid = !greyed && ServerLink::ServerOwns(ServerLink::Rows::Grid);
+		const ServerLink::Route gridRoute  = serverGrid ? ServerLink::RouteOf(ServerLink::Op::Grid) : ServerLink::Route::Local;
 		// The route can come back to this game on the same connection. The
 		// player's own grid returns then, so a click never saves the server's.
 		if (!greyed && serverInSteppers && gridRoute == ServerLink::Route::Local)
 		{
-			columns = wantColumns;
-			rows    = wantRows;
+			columns          = wantColumns;
+			rows             = wantRows;
 			serverInSteppers = false;
 		}
 		const bool gridHeld = serverGrid && gridRoute != ServerLink::Route::Server;
@@ -2763,23 +2785,18 @@ namespace BetterCheats::Panels::Inventory
 			imgui->BeginDisabled(true);
 		}
 
-		const bool columnsChanged =
-			RenderStepper(imgui, "grid_columns", "Columns", &columns, kMinGridColumns, kMaxGridColumns, greyed);
-		const bool rowsChanged =
-			RenderStepper(imgui, "grid_rows", "Rows", &rows, kMinGridRows, kMaxGridRows, greyed);
+		const bool columnsChanged = RenderStepper(imgui, "grid_columns", "Columns", &columns, kMinGridColumns, kMaxGridColumns, greyed);
+		const bool rowsChanged    = RenderStepper(imgui, "grid_rows", "Rows", &rows, kMinGridRows, kMaxGridRows, greyed);
 
-		if (gridHeld)
-			imgui->EndDisabled();
+		if (gridHeld) imgui->EndDisabled();
 
 		if (gridRoute == ServerLink::Route::Server)
 		{
 			// The server keeps the new size, so it is sent once, on the button.
 			if (imgui->SmallButton("Apply##server_grid"))
-				ServerLink::Queue(ServerLink::Op::Grid,
-					{ { "cols", std::to_string(columns) }, { "rows", std::to_string(rows) } });
+				ServerLink::Queue(ServerLink::Op::Grid, { { "cols", std::to_string(columns) }, { "rows", std::to_string(rows) } });
 			const std::string result = ServerLink::LastResult(ServerLink::Op::Grid).text;
-			if (!result.empty())
-				ServerLink::Say(imgui, result);
+			if (!result.empty()) ServerLink::Say(imgui, result);
 		}
 		else if (!gridHeld && (columnsChanged || rowsChanged))
 		{
@@ -2799,14 +2816,13 @@ namespace BetterCheats::Panels::Inventory
 		imgui->Spacing();
 
 		// A greyed section has already said why.
-		const PluginMap::Feature& sizing = BetterCheats::Features::InventorySlotSize;
-		const bool sizingBuilt = BetterCheats::Features::Built(sizing);
-		const bool sizingOff = !greyed && !sizing.On() && (sizingBuilt || BetterCheats::GameContext::IsJoinedClient());
+		const PluginMap::Feature& sizing      = BetterCheats::Features::InventorySlotSize;
+		const bool                sizingBuilt = BetterCheats::Features::Built(sizing);
+		const bool                sizingOff   = !greyed && !sizing.On() && (sizingBuilt || BetterCheats::GameContext::IsJoinedClient());
 		if (sizingOff)
-			imgui->TextWrapped(sizingBuilt
-				? BetterCheats::Features::ReasonText(BetterCheats::Features::StateOf(sizing))
-				: "Not ready on this server. It needs the inventory screen to have been opened once. "
-				  "If it stays off, see the loader's hook report.");
+			imgui->TextWrapped(sizingBuilt ? BetterCheats::Features::ReasonText(BetterCheats::Features::StateOf(sizing))
+			                               : "Not ready on this server. It needs the inventory screen to have been opened once. "
+			                                 "If it stays off, see the loader's hook report.");
 
 		bool fit = !greyed && !sizingOff && g_wantFitToPanel.load();
 		imgui->BeginDisabled(sizingOff);
@@ -2825,21 +2841,21 @@ namespace BetterCheats::Panels::Inventory
 		if (greyed)
 			snprintf(buffer, sizeof(buffer), "- slots.  Minimum %d x %d.", kMinGridColumns, kMinGridRows);
 		else
-			snprintf(buffer, sizeof(buffer), "%d x %d = %d slots, drawn at %.0f%% slot size.  Minimum %d x %d.",
-				columns, rows, columns * rows, preview * 100.0f, kMinGridColumns, kMinGridRows);
+			snprintf(buffer, sizeof(buffer), "%d x %d = %d slots, drawn at %.0f%% slot size.  Minimum %d x %d.", columns, rows,
+			         columns * rows, preview * 100.0f, kMinGridColumns, kMinGridRows);
 		imgui->TextDisabled(buffer);
 
 		imgui->Spacing();
 		imgui->TextWrapped("The inventory frame does not scroll, so a taller grid runs off the bottom "
-			"of it. Slot size is measured against the 8 x 8 minimum: 8 x 8 draws at 100%, 16 x 16 at "
-			"50%, 20 x 20 at 40%. Slots stop shrinking there -- past 20 x 20 the grid overflows "
-			"rather than becoming unreadable. Slots stay square, so a wide, short grid leaves space "
-			"below it instead of stretching.");
+		                   "of it. Slot size is measured against the 8 x 8 minimum: 8 x 8 draws at 100%, 16 x 16 at "
+		                   "50%, 20 x 20 at 40%. Slots stop shrinking there -- past 20 x 20 the grid overflows "
+		                   "rather than becoming unreadable. Slots stay square, so a wide, short grid leaves space "
+		                   "below it instead of stretching.");
 
 		imgui->Spacing();
 		imgui->TextColored(1.0f, 0.3f, 0.3f, 1.0f,
-			"The game will not shrink the grid below the slots you are already using. "
-			"Empty it out first if a smaller grid is refused.");
+		                   "The game will not shrink the grid below the slots you are already using. "
+		                   "Empty it out first if a smaller grid is refused.");
 
 		imgui->Spacing();
 		imgui->TextDisabled("Console: bc_invsize <columns> <rows>");
@@ -2851,11 +2867,10 @@ namespace BetterCheats::Panels::Inventory
 	{
 		void RenderServerStackSizes(IModLoaderImGui* imgui)
 		{
-			static int      size = 0;
-			static uint64_t seen = 0;
+			static int               size = 0;
+			static uint64_t          seen = 0;
 			const ServerLink::Result last = ServerLink::LastResult(ServerLink::Op::Stack);
-			if (last.ChangedSince(seen))
-				size = static_cast<int>(last.NumberOr("size", 0.0f, 9999.0f, 0.0f));
+			if (last.ChangedSince(seen)) size = static_cast<int>(last.NumberOr("size", 0.0f, 9999.0f, 0.0f));
 
 			imgui->SeparatorText("Item Stack Sizes");
 			imgui->InputInt("##server_stack_size", &size, 1, 100);
@@ -2866,8 +2881,7 @@ namespace BetterCheats::Panels::Inventory
 			imgui->TextDisabled("0 puts the server's own sizes back. A size only raises a stack.");
 
 			const std::string current = last.Value("size");
-			if (!current.empty())
-				ServerLink::Say(imgui, "In effect: " + current);
+			if (!current.empty()) ServerLink::Say(imgui, "In effect: " + current);
 		}
 	}
 
@@ -2879,9 +2893,8 @@ namespace BetterCheats::Panels::Inventory
 			imgui->Separator();
 		}
 
-		ServerLink::Section(imgui, Features::StackSize, ServerLink::Op::Stack,
-			[&](bool greyed) { RenderItemStackSizes(imgui, greyed); },
-			[&] { RenderServerStackSizes(imgui); },
-			Features::StateOf(Features::Inventory));
+		ServerLink::Section(
+			imgui, Features::StackSize, ServerLink::Op::Stack, [&](bool greyed) { RenderItemStackSizes(imgui, greyed); },
+			[&] { RenderServerStackSizes(imgui); }, Features::StateOf(Features::Inventory));
 	}
 }

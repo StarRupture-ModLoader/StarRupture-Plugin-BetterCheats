@@ -7,17 +7,25 @@
 // (which defines _DEBUG); "Client Release" defines NDEBUG and leaves it off, so
 // nothing under this macro reaches a shipped build.
 #if defined(_DEBUG)
-	#define BETTERCHEATS_DEV_BUILD 1
+#define BETTERCHEATS_DEV_BUILD 1
 #else
-	#define BETTERCHEATS_DEV_BUILD 0
+#define BETTERCHEATS_DEV_BUILD 0
 #endif
 
 // Forward declaration to access the global plugin self pointer
 IPluginSelf* GetSelf();
 
 // Convenience wrappers used by implementation files
-inline IPluginHooks*   GetHooks()   { auto* s = GetSelf(); return s ? s->hooks   : nullptr; }
-inline IPluginConfig*  GetConfig()  { auto* s = GetSelf(); return s ? s->config  : nullptr; }
+inline IPluginHooks* GetHooks()
+{
+	auto* s = GetSelf();
+	return s ? s->hooks : nullptr;
+}
+inline IPluginConfig* GetConfig()
+{
+	auto* s = GetSelf();
+	return s ? s->config : nullptr;
+}
 
 // Convenience macros for logging.
 //
@@ -33,11 +41,31 @@ inline IPluginConfig*  GetConfig()  { auto* s = GetSelf(); return s ? s->config 
 // binds the else to `if (auto s = GetSelf())` and prints the success line
 // only when there is no logger to print it with -- i.e. never. The failure
 // branch still works, which is what makes it easy to miss.
-#define LOG_TRACE(format, ...) do { if (auto s = GetSelf()) s->logger->Trace(s, format, ##__VA_ARGS__); } while (0)
-#define LOG_DEBUG(format, ...) do { if (auto s = GetSelf()) s->logger->Debug(s, format, ##__VA_ARGS__); } while (0)
-#define LOG_INFO(format, ...)  do { if (auto s = GetSelf()) s->logger->Info (s, format, ##__VA_ARGS__); } while (0)
-#define LOG_WARN(format, ...)  do { if (auto s = GetSelf()) s->logger->Warn (s, format, ##__VA_ARGS__); } while (0)
-#define LOG_ERROR(format, ...) do { if (auto s = GetSelf()) s->logger->Error(s, format, ##__VA_ARGS__); } while (0)
+#define LOG_TRACE(format, ...)                                                                                                             \
+	do                                                                                                                                     \
+	{                                                                                                                                      \
+		if (auto s = GetSelf()) s->logger->Trace(s, format, ##__VA_ARGS__);                                                                \
+	} while (0)
+#define LOG_DEBUG(format, ...)                                                                                                             \
+	do                                                                                                                                     \
+	{                                                                                                                                      \
+		if (auto s = GetSelf()) s->logger->Debug(s, format, ##__VA_ARGS__);                                                                \
+	} while (0)
+#define LOG_INFO(format, ...)                                                                                                              \
+	do                                                                                                                                     \
+	{                                                                                                                                      \
+		if (auto s = GetSelf()) s->logger->Info(s, format, ##__VA_ARGS__);                                                                 \
+	} while (0)
+#define LOG_WARN(format, ...)                                                                                                              \
+	do                                                                                                                                     \
+	{                                                                                                                                      \
+		if (auto s = GetSelf()) s->logger->Warn(s, format, ##__VA_ARGS__);                                                                 \
+	} while (0)
+#define LOG_ERROR(format, ...)                                                                                                             \
+	do                                                                                                                                     \
+	{                                                                                                                                      \
+		if (auto s = GetSelf()) s->logger->Error(s, format, ##__VA_ARGS__);                                                                \
+	} while (0)
 
 namespace BetterCheats
 {

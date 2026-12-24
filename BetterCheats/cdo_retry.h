@@ -16,9 +16,9 @@ namespace BetterCheats
 	// Shared by every lookup. Game thread only.
 	struct CdoLookupGate
 	{
-		uint64_t frame     = 1;   // advanced once per engine tick
-		uint64_t usedFrame = 0;   // the last frame a lookup ran in
-		uint32_t restart   = 0;   // advanced to start every backoff over
+		uint64_t frame     = 1; // advanced once per engine tick
+		uint64_t usedFrame = 0; // the last frame a lookup ran in
+		uint32_t restart   = 0; // advanced to start every backoff over
 
 		// Object indices of what has been equipped since the world began.
 		std::vector<int32_t> equipped;
@@ -34,8 +34,7 @@ namespace BetterCheats
 		// item, so switching back and forth costs no further walks.
 		void Equipped(int32_t item)
 		{
-			if (std::find(equipped.begin(), equipped.end(), item) != equipped.end())
-				return;
+			if (std::find(equipped.begin(), equipped.end(), item) != equipped.end()) return;
 			equipped.push_back(item);
 			++restart;
 		}
@@ -63,12 +62,11 @@ namespace BetterCheats
 				restart = gate.restart;
 			}
 			cooldown -= deltaSeconds;
-			if (cooldown > 0.0f || gate.usedFrame == gate.frame)
-				return false;
+			if (cooldown > 0.0f || gate.usedFrame == gate.frame) return false;
 
 			gate.usedFrame = gate.frame;
-			interval = interval > 0.0f ? (std::min)(interval * 2.0f, kCdoRetryMaxInterval) : kCdoRetryInterval;
-			cooldown = interval;
+			interval       = interval > 0.0f ? (std::min)(interval * 2.0f, kCdoRetryMaxInterval) : kCdoRetryInterval;
+			cooldown       = interval;
 			return true;
 		}
 	};
