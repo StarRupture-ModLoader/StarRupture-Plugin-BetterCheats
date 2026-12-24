@@ -13,6 +13,10 @@
 #include <string>
 #include <vector>
 
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
 using namespace BetterCheats;
 namespace fs = std::filesystem;
 
@@ -104,6 +108,26 @@ namespace
 			log.clear();
 			CHECK(ImportSession(legacyDir.string(), own.store, sink) == Result::AlreadyDone);
 			CHECK(log.empty());
+		}
+
+		// A file that exists but cannot be opened (held by another program): not damaged, so no marker
+		// and no copy; the next start tries again and then succeeds.
+		{
+			const fs::path base      = root / "s_locked";
+			const fs::path legacyDir = base / "Older";
+			WriteBytes(legacyDir / "Save1.json", kLegacyJson);
+			Own    own(base, "BestMovement", "Save1");
+			HANDLE hold = CreateFileW((legacyDir / "Save1.json").c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+			CHECK(hold != INVALID_HANDLE_VALUE);
+			log.clear();
+			CHECK(ImportSession(legacyDir.string(), own.store, sink) == Result::NothingToImport);
+			CHECK(!Marked(own.store));
+			CHECK(Number(own.store, "playerMovement.flySpeedMultiplier") < 0.0);
+			CHECK(log.size() == 1);
+			CloseHandle(hold);
+			CHECK(ImportSession(legacyDir.string(), own.store, sink) == Result::Imported);
+			CHECK(Number(own.store, "playerMovement.flySpeedMultiplier") == 5.0);
+			CHECK(Marked(own.store));
 		}
 
 		// A good file: only playerMovement.* moves, the older plugin's bytes stay exactly as they were.

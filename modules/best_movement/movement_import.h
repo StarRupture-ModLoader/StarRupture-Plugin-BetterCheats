@@ -12,7 +12,7 @@ namespace BetterCheats::MovementImport
 
 	enum class Result
 	{
-		NothingToImport, // no file to read from; nothing was written
+		NothingToImport, // no file to read from, or it could not be opened (retried next start); nothing was written
 		Imported,        // the values were copied and the import is marked done
 		Damaged,         // the file could not be used; nothing was copied, the import is marked done
 		AlreadyDone,     // an earlier start finished this import; nothing was touched

@@ -128,10 +128,17 @@ namespace BetterCheats::MovementImport
 		std::error_code ec;
 		if (!fs::exists(legacy, ec)) return Result::NothingToImport;
 
-		std::string    text;
-		nlohmann::json parsed;
-		if (ReadFile(legacy, text)) parsed = nlohmann::json::parse(text, nullptr, false);
+		// A file that exists but cannot be opened (a lock, a sharing violation) is not damaged:
+		// no marker, so the next start tries again.
+		std::string text;
+		if (!ReadFile(legacy, text))
+		{
+			Say(log, "Movement: the saved settings of session '" + session +
+			             "' in the older plugin's folder could not be opened; will try again on the next start.");
+			return Result::NothingToImport;
+		}
 
+		const nlohmann::json parsed = nlohmann::json::parse(text, nullptr, false);
 		if (text.empty() || parsed.is_discarded() || !parsed.is_object())
 		{
 			Say(log, "Movement: the saved settings of session '" + session +
