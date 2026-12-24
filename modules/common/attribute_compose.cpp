@@ -73,20 +73,29 @@ namespace BetterCheats
 	{
 		SessionStore* g_store = nullptr;
 
-		// With no store set, the rows behave as if no session were loaded.
-		nlohmann::json StoreGet(const std::string& path, const nlohmann::json& defaultValue)
+		// The store a call names, else the one set at startup.
+		SessionStore* Pick(SessionStore* store)
 		{
-			return g_store ? g_store->Get(path, defaultValue) : defaultValue;
+			return store ? store : g_store;
 		}
 
-		void StoreSet(const std::string& path, const nlohmann::json& value)
+		// With no store, the rows behave as if no session were loaded.
+		nlohmann::json StoreGet(SessionStore* store, const std::string& path, const nlohmann::json& defaultValue)
 		{
-			if (g_store) g_store->Set(path, value);
+			store = Pick(store);
+			return store ? store->Get(path, defaultValue) : defaultValue;
 		}
 
-		uint32_t StoreGeneration()
+		void StoreSet(SessionStore* store, const std::string& path, const nlohmann::json& value)
 		{
-			return g_store ? g_store->Generation() : 0;
+			store = Pick(store);
+			if (store) store->Set(path, value);
+		}
+
+		uint32_t StoreGeneration(SessionStore* store)
+		{
+			store = Pick(store);
+			return store ? store->Generation() : 0;
 		}
 	}
 
@@ -95,30 +104,31 @@ namespace BetterCheats
 		g_store = store;
 	}
 
-	void RestoreIfStale(const std::string& keyPrefix, float& value)
+	void RestoreIfStale(const std::string& keyPrefix, float& value, SessionStore* store)
 	{
-		if (!StoreGet(keyPrefix + ".stored", false)) return;
+		if (!StoreGet(store, keyPrefix + ".stored", false)) return;
 
-		const float storedWritten = StoreGet(keyPrefix + ".written", 0.0f);
+		const float storedWritten = StoreGet(store, keyPrefix + ".written", 0.0f);
 		if (value != storedWritten) return; // not stale -- the game (or nothing) has touched it since
 
-		value = StoreGet(keyPrefix + ".game", value);
+		value = StoreGet(store, keyPrefix + ".game", value);
 	}
 
-	void SaveComposeState(const std::string& keyPrefix, float game, float written)
+	void SaveComposeState(const std::string& keyPrefix, float game, float written, SessionStore* store)
 	{
-		StoreSet(keyPrefix + ".game", game);
-		StoreSet(keyPrefix + ".written", written);
-		StoreSet(keyPrefix + ".stored", true);
+		StoreSet(store, keyPrefix + ".game", game);
+		StoreSet(store, keyPrefix + ".written", written);
+		StoreSet(store, keyPrefix + ".stored", true);
 	}
 
-	void ClearComposeState(const std::string& keyPrefix)
+	void ClearComposeState(const std::string& keyPrefix, SessionStore* store)
 	{
-		StoreSet(keyPrefix + ".stored", false);
+		StoreSet(store, keyPrefix + ".stored", false);
 	}
 
 	ComposeStep ApplyComposedRow(ComposedAttribute& composed, const void* owner, float& value, const std::string& key, bool active,
-	                             float amount, ComposedAttribute::Mode mode, float minValue, float maxValue, const float* baseValue)
+	                             float amount, ComposedAttribute::Mode mode, float minValue, float maxValue, const float* baseValue,
+	                             SessionStore* store)
 	{
 		const bool  wasActive     = composed.IsActive();
 		const float previousWrite = composed.GetWritten();
@@ -127,10 +137,10 @@ namespace BetterCheats
 		{
 			// Generation 0 means no session yet -- the stored pair can't be read,
 			// so leave the check for the first tick after it loads.
-			const uint32_t generation = StoreGeneration();
+			const uint32_t generation = StoreGeneration(store);
 			if (generation != 0 && composed.NeedsStaleCheck(owner, generation))
 			{
-				RestoreIfStale(key, value);
+				RestoreIfStale(key, value, store);
 				composed.MarkStaleChecked(owner, generation);
 				staleChecked = true;
 			}
@@ -146,9 +156,9 @@ namespace BetterCheats
 		// a leftover that still equals the stored `written`, so a stale one
 		// would otherwise be captured as the game's own value after a reload.
 		if (active && (!wasActive || gameBefore != previousWrite || composed.GetWritten() != previousWrite))
-			SaveComposeState(key, composed.GetGame(), composed.GetWritten());
+			SaveComposeState(key, composed.GetGame(), composed.GetWritten(), store);
 		else if (!active && (wasActive || staleChecked))
-			ClearComposeState(key);
+			ClearComposeState(key, store);
 
 		const float expected = active ? (wasActive ? previousWrite : gameBefore) : gameBefore;
 		return { gameBefore, expected };

@@ -111,7 +111,8 @@ namespace BetterCheats
 
 	// The store the three functions below and ApplyComposedRow persist to. Set
 	// once at startup, before the first tick; null (the default) behaves like an
-	// unloaded session. The store must outlive every call.
+	// unloaded session. The store must outlive every call. Each function below
+	// takes an optional store of its own; null means this one.
 	void SetComposeStore(SessionStore* store);
 
 	// Call once per row, only when the row was inactive going into this tick
@@ -119,14 +120,14 @@ namespace BetterCheats
 	// truth on first activation). If a stored pair exists and `value` still equals
 	// the stored `written`, that's a stale leftover -- restores `value` to the
 	// stored `game` in place so Apply() captures the pre-reload aggregate instead.
-	void RestoreIfStale(const std::string& keyPrefix, float& value);
+	void RestoreIfStale(const std::string& keyPrefix, float& value, SessionStore* store = nullptr);
 
 	// Call after Apply(), only when this tick recaptured (first activation,
 	// or the game re-aggregated) or wrote a new value -- never every frame.
-	void SaveComposeState(const std::string& keyPrefix, float game, float written);
+	void SaveComposeState(const std::string& keyPrefix, float game, float written, SessionStore* store = nullptr);
 
 	// Call after Release() (or when persistence should stop tracking this slot).
-	void ClearComposeState(const std::string& keyPrefix);
+	void ClearComposeState(const std::string& keyPrefix, SessionStore* store = nullptr);
 
 	// The capture/write/restore/persist dance shared by every composed row --
 	// the GAS attribute rows (Weapons and Movement), weapon CDO fields
@@ -149,5 +150,5 @@ namespace BetterCheats
 
 	ComposeStep ApplyComposedRow(ComposedAttribute& composed, const void* owner, float& value, const std::string& key, bool active,
 	                             float amount, ComposedAttribute::Mode mode, float minValue, float maxValue,
-	                             const float* baseValue = nullptr);
+	                             const float* baseValue = nullptr, SessionStore* store = nullptr);
 }
