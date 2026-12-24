@@ -324,7 +324,7 @@ namespace BetterCheats::Panels::Weapons
 		struct GrenadeGlobalDef
 		{
 			const char* label;
-			const char* key;                                    // SessionConfig leaf + compose-state key segment
+			const char* key;                                    // session store leaf + compose-state key segment
 			const char* className;                              // CDO's class, "Default__<className>" is its object name
 			const char* propertyName;                           // resolved via IPluginObjectProperties::FindPropertyByName
 			float       defaultValue, minValue, maxValue, step; // slider range, multiplier space
@@ -1666,7 +1666,7 @@ namespace BetterCheats::Panels::Weapons
 		}
 
 		// Off the game thread: drop the state without touching the curve.
-		// SessionConfig keeps what the next capture needs to undo the leftover.
+		// The session store keeps what the next capture needs to undo the leftover.
 		void ForgetGrenadeFalloff()
 		{
 			g_grenadeFalloff = {};
@@ -1821,7 +1821,7 @@ namespace BetterCheats::Panels::Weapons
 		{
 			if (!worldName || _stricmp(worldName, kChimeraMainWorldName) != 0) return;
 
-			// Off the game thread there is nothing safe to write; SessionConfig keeps
+			// Off the game thread there is nothing safe to write; the session store keeps
 			// the pair RestoreIfStale needs to undo the leftover on the next activation.
 			if (!BetterCheats::IsGameThread())
 			{
@@ -2250,7 +2250,7 @@ namespace BetterCheats::Panels::Weapons
 
 		// ApplySavedConfig() is driven by save load, which a hot-reloaded plugin has
 		// already missed. plugin.cpp does call OnExperienceLoadComplete() on reload, but
-		// from PluginInit's thread -- and SessionConfig::Reload() resolves the save name
+		// from PluginInit's thread -- and the store's own reload resolves the save name
 		// through UCrSaveSubsystem, which needs the game thread. It returns false there,
 		// so the config silently never loads and NOTHING persists. Retry from the engine
 		// tick, which is the game thread.
@@ -2646,12 +2646,12 @@ namespace BetterCheats::Panels::Weapons
 	{
 		ModuleHost*  host = g_host.exchange(nullptr);
 		IPluginSelf* self = host ? host->Self() : nullptr;
-		if (self) self->hooks->World->UnregisterOnBeforeWorldEndPlay(&OnBeforeWorldEndPlay);
+		if (self && self->hooks && self->hooks->World) self->hooks->World->UnregisterOnBeforeWorldEndPlay(&OnBeforeWorldEndPlay);
 
 		// The loader's own RELOAD button runs PluginShutdown from its D3D Present
 		// hook, not the game thread Tick() recorded -- GetLocalCharacter() and
 		// every UObject touch below intermittently crash there (see player_lookup.h).
-		// Forget instead of Release: SessionConfig still has whatever RestoreIfStale
+		// Forget instead of Release: the session store still has whatever RestoreIfStale
 		// needs to undo a leftover write on the next activation, off-thread or not.
 		if (!BetterCheats::IsGameThread())
 		{
