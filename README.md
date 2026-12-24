@@ -18,12 +18,14 @@ Most settings are one row: label, live value (what the game uses now; red when i
 
 ### Saved Presets <sup>[✦](#msantoro12)</sup>
 
-Power, Self, Inventory (Item Stack Sizes only), Movement, Skills, Tools and each weapon tab have a **Saved Presets** row: pick one to load it, **Save** stores the page's settings (with a preset selected it asks "You're saving over <name>. Continue?" first, then overwrites it; with none selected it makes a new one), **Rename**, **Delete** (asks first).
+Power, Self, Inventory (Item Stack Sizes only), Movement, Skills, Tools and each weapon tab have a **Saved Presets** row: pick one to load it, **Save** stores the page's settings under a name you type, **Rename**, **Delete** (asks first).
 
-- Save names it `<built-in> Custom` or `Custom`, made unique. Built-in names are reserved.
-- Pick **(none)** at the top of the list to clear the selection. Applying a built-in preset clears it too, so the next Save makes a new preset.
-- On load, the saved preset that matches the current settings shows as selected, so Save can overwrite it right away.
-- Up to 16 are listed per page.
+- **Save** opens a box asking for a name. It starts with the selected preset's name, or `<built-in> Custom` or `Custom` (made unique) when none is selected. A new name adds a preset and selects it.
+- A name you already use shows "This replaces <name>." and the button reads **Save over <name>**. It replaces that preset's values and keeps the count. A name that is not allowed greys the button and says why in red.
+- Names: at least one character (spaces at the ends are dropped), at most 64 bytes (a longer name is cut; letters outside A to Z take more than one byte), no `##`, and not a built-in preset name. Capitals don't matter, so `my set` and `My Set` are the same preset and the first spelling is kept. **Rename** follows the same rules.
+- Up to 16 per page. At 16, delete one or save over one.
+- Pick **(none)** at the top of the list to clear the selection. Applying a built-in preset clears it too, so the next Save starts from a new name.
+- On load, the saved preset that matches the current settings shows as selected, so **Save over** is one click away.
 - If the presets file can't be read, or has lines that can't be read, the Item Stack Sizes section says so and presets can't be loaded or saved. A stack preset in a format this version can't read, or with a value that isn't a number, changes nothing. Presets saved by earlier versions still load.
 - Stored in `Plugins\config\BetterCheats-Presets.ini`, shared by every save.
 

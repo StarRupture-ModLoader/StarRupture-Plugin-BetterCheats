@@ -7,4 +7,5 @@
 - Fixes: features no longer stop working when the game spells an internal name with different capitals.
 - Fixes: a possible crash when the player's pawn, an enemy's controller, the game instance, the game state or a weapon data asset was not the kind of object the cheats expect. They now check first and skip the cheat instead.
 - Movement: keeps its own settings and presets in its own files and copies yours across once on first start. Nothing to do, and your old files stay as they are.
+- Saved presets: Save now asks for a name. A new name adds a preset; a name you already use shows "Save over <name>" and replaces that preset. A blank name, a name with ## in it or a built-in preset name is refused, and the red line says why. Rename follows the same rules. Presets files from earlier versions load as they are.
 - Needs Mod Loader 1.24.0 or newer
