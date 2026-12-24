@@ -76,4 +76,12 @@ namespace BetterCheats::Fields
 		static T scratch{};
 		return at ? *at : scratch;
 	}
+
+	// Asks the loader for a BC_NATIVE field, offering this plugin's rows. No
+	// build is named: the field has no compiled-in offset to stand for one.
+	template <size_t N>
+	bool ResolveNative(IPluginHookScanner* scanner, IPluginSelf* self, PluginFieldSpec& field, const PluginFieldCandidate (&rows)[N])
+	{
+		return PluginMap::ResolveField(scanner, self, field, rows, static_cast<uint32_t>(N), 0);
+	}
 }

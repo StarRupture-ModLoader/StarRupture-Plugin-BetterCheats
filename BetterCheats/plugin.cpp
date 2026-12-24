@@ -512,6 +512,7 @@ extern "C"
 		BetterCheats::Features::Declare(self, scanner);
 		BetterCheats::AOB::ResolveAll(self, scanner);
 		BetterCheats::Fields::Resolve(self, scanner);
+		BetterCheats::Fields::ResolveWeapons(self, scanner);
 		BetterCheats::Panels::Movement::Instance().ResolveRows(scanner, self);
 		BetterCheats::Features::ResolveSlotSize(self, scanner);
 		BetterCheats::Features::RecordBuilt();

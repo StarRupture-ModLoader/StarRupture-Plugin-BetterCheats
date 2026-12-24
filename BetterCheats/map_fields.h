@@ -11,7 +11,9 @@
 #include "game_context.h"
 #include "map_field_macros.h"
 #include "player_fields.h"
+#include "weapon_shared_fields.h"
 #include "../modules/best_movement/movement_fields.h"
+#include "../modules/best_weapons/weapons_fields.h"
 
 #include <algorithm>
 #include <atomic>
@@ -31,18 +33,6 @@
 
 namespace BetterCheats::Fields
 {
-
-	// UCrWeaponAttributeSet
-	inline auto CrWeaponAttributeSet_ADS_TransitionSpeedModMultiplier = BC_FIELD(UCrWeaponAttributeSet, ADS_TransitionSpeedModMultiplier);
-	inline auto CrWeaponAttributeSet_DamageFallOffModMultiplier       = BC_FIELD(UCrWeaponAttributeSet, DamageFallOffModMultiplier);
-	inline auto CrWeaponAttributeSet_DamageModMultiplier              = BC_FIELD(UCrWeaponAttributeSet, DamageModMultiplier);
-	inline auto CrWeaponAttributeSet_FireRateModMultiplier            = BC_FIELD(UCrWeaponAttributeSet, FireRateModMultiplier);
-	inline auto CrWeaponAttributeSet_MaxMagAmmoModOffset              = BC_FIELD(UCrWeaponAttributeSet, MaxMagAmmoModOffset);
-	inline auto CrWeaponAttributeSet_PossibleEnemiesHitPerTrace       = BC_FIELD(UCrWeaponAttributeSet, PossibleEnemiesHitPerTrace);
-	inline auto CrWeaponAttributeSet_RecoilModMultiplier              = BC_FIELD(UCrWeaponAttributeSet, RecoilModMultiplier);
-	inline auto CrWeaponAttributeSet_ReloadSpeedModMultiplier         = BC_FIELD(UCrWeaponAttributeSet, ReloadSpeedModMultiplier);
-	inline auto CrWeaponAttributeSet_SpreadModMultiplier              = BC_FIELD(UCrWeaponAttributeSet, SpreadModMultiplier);
-	inline auto CrWeaponAttributeSet_SwayModMultiplier                = BC_FIELD(UCrWeaponAttributeSet, SwayModMultiplier);
 
 	// UCrGameInstance
 	inline auto                       CrGameInstance_ServerSessionName        = BC_NATIVE(SDK::FString, UCrGameInstance, ServerSessionName);
@@ -92,39 +82,12 @@ namespace BetterCheats::Fields
 		BC_ROW(bool, 130045, 0x8F),
 	};
 
-	// FMassEnemyHealthFragment: a Mass fragment, not a UObject, so Dumper-7 pads it out as
-	// unnamed bytes and HP (the first member) has no name in the SDK. Confirmed from the PDB.
-	inline auto                       MassEnemyHealthFragment_HP        = BC_NATIVE(float, FMassEnemyHealthFragment, HP);
-	inline const PluginFieldCandidate kMassEnemyHealthFragment_HPRows[] = {
-		BC_ROW(float, 127004, 0x0),
-		BC_ROW(float, 128786, 0x0),
-		BC_ROW(float, 130045, 0x0),
-	};
-
 	// UCrUW_InventoryContainer: a private TWeakObjectPtr<UCrInventoryComponent>
 	inline auto CrUW_InventoryContainer_InventoryComponent = BC_NATIVE(SDK::FWeakObjectPtr, UCrUW_InventoryContainer, InventoryComponent);
 	inline const PluginFieldCandidate kCrUW_InventoryContainer_InventoryComponentRows[] = {
 		BC_ROW(SDK::FWeakObjectPtr, 127004, 0x468),
 		BC_ROW(SDK::FWeakObjectPtr, 128786, 0x468),
 		BC_ROW(SDK::FWeakObjectPtr, 130045, 0x468),
-	};
-
-	// FGameplayEffectSpec: the two SetByCaller maps, which Dumper-7 folds into Pad_1D8
-	// (name-keyed, then tag-keyed; an FGameplayTag is a single FName, so both share one
-	// layout). The grenade throw probe reads them from the engine's struct.
-	using SetByCallerMap = UC::TMap<SDK::FName, float>;
-	static_assert(sizeof(SetByCallerMap) == 0x50, "TMap layout");
-	inline auto GameplayEffectSpec_SetByCallerNameMagnitudes = BC_NATIVE(SetByCallerMap, FGameplayEffectSpec, SetByCallerNameMagnitudes);
-	inline const PluginFieldCandidate kGameplayEffectSpec_SetByCallerNameMagnitudesRows[] = {
-		BC_ROW(SetByCallerMap, 127004, 0x1D8),
-		BC_ROW(SetByCallerMap, 128786, 0x1D8),
-		BC_ROW(SetByCallerMap, 130045, 0x1D8),
-	};
-	inline auto GameplayEffectSpec_SetByCallerTagMagnitudes = BC_NATIVE(SetByCallerMap, FGameplayEffectSpec, SetByCallerTagMagnitudes);
-	inline const PluginFieldCandidate kGameplayEffectSpec_SetByCallerTagMagnitudesRows[] = {
-		BC_ROW(SetByCallerMap, 127004, 0x228),
-		BC_ROW(SetByCallerMap, 128786, 0x228),
-		BC_ROW(SetByCallerMap, 130045, 0x228),
 	};
 
 	// FMassEntityManager::ConstSharedFragmentsContainer: a TSharedFragmentsContainer<FConstSharedStruct>.
@@ -137,24 +100,18 @@ namespace BetterCheats::Fields
 	// Members the plugin reads and writes by name, one row each for the running build.
 
 	// ACrCharacterPlayerBase
-	inline auto CrCharacterPlayerBase_InventoryComponent       = BC_FIELD(ACrCharacterPlayerBase, InventoryComponent);
-	inline auto CrCharacterPlayerBase_HiddenInventoryComponent = BC_FIELD(ACrCharacterPlayerBase, HiddenInventoryComponent);
-	inline auto CrCharacterPlayerBase_WeaponSystem             = BC_FIELD(ACrCharacterPlayerBase, WeaponSystem);
-	inline auto CrCharacterPlayerBase_WeaponAttributes         = BC_FIELD(ACrCharacterPlayerBase, WeaponAttributes);
-	inline auto CrCharacterPlayerBase_MiningBoostAttributes    = BC_FIELD(ACrCharacterPlayerBase, MiningBoostAttributes);
-	inline auto CrCharacterPlayerBase_GrenadeChargeAttributes  = BC_FIELD(ACrCharacterPlayerBase, GrenadeChargeAttributes);
-	inline auto CrCharacterPlayerBase_HealthAttributes         = BC_FIELD(ACrCharacterPlayerBase, HealthAttributes);
-	inline auto CrCharacterPlayerBase_ShieldAttributes         = BC_FIELD(ACrCharacterPlayerBase, ShieldAttributes);
-	inline auto CrCharacterPlayerBase_HydrationAttributes      = BC_FIELD(ACrCharacterPlayerBase, HydrationAttributes);
-	inline auto CrCharacterPlayerBase_CaloriesAttributes       = BC_FIELD(ACrCharacterPlayerBase, CaloriesAttributes);
-	inline auto CrCharacterPlayerBase_OxygenAttributes         = BC_FIELD(ACrCharacterPlayerBase, OxygenAttributes);
-	inline auto CrCharacterPlayerBase_ToxicityAttributes       = BC_FIELD(ACrCharacterPlayerBase, ToxicityAttributes);
-	inline auto CrCharacterPlayerBase_RadiationAttributes      = BC_FIELD(ACrCharacterPlayerBase, RadiationAttributes);
-	inline auto CrCharacterPlayerBase_HeatAttributes           = BC_FIELD(ACrCharacterPlayerBase, HeatAttributes);
-	inline auto CrCharacterPlayerBase_DrainAttributes          = BC_FIELD(ACrCharacterPlayerBase, DrainAttributes);
-	inline auto CrCharacterPlayerBase_CorrosionAttributes      = BC_FIELD(ACrCharacterPlayerBase, CorrosionAttributes);
-	inline auto CrCharacterPlayerBase_InfectionAttributes      = BC_FIELD(ACrCharacterPlayerBase, InfectionAttributes);
-	inline auto CrCharacterPlayerBase_TemperatureAttributes    = BC_FIELD(ACrCharacterPlayerBase, TemperatureAttributes);
+	inline auto CrCharacterPlayerBase_MiningBoostAttributes = BC_FIELD(ACrCharacterPlayerBase, MiningBoostAttributes);
+	inline auto CrCharacterPlayerBase_ShieldAttributes      = BC_FIELD(ACrCharacterPlayerBase, ShieldAttributes);
+	inline auto CrCharacterPlayerBase_HydrationAttributes   = BC_FIELD(ACrCharacterPlayerBase, HydrationAttributes);
+	inline auto CrCharacterPlayerBase_CaloriesAttributes    = BC_FIELD(ACrCharacterPlayerBase, CaloriesAttributes);
+	inline auto CrCharacterPlayerBase_OxygenAttributes      = BC_FIELD(ACrCharacterPlayerBase, OxygenAttributes);
+	inline auto CrCharacterPlayerBase_ToxicityAttributes    = BC_FIELD(ACrCharacterPlayerBase, ToxicityAttributes);
+	inline auto CrCharacterPlayerBase_RadiationAttributes   = BC_FIELD(ACrCharacterPlayerBase, RadiationAttributes);
+	inline auto CrCharacterPlayerBase_HeatAttributes        = BC_FIELD(ACrCharacterPlayerBase, HeatAttributes);
+	inline auto CrCharacterPlayerBase_DrainAttributes       = BC_FIELD(ACrCharacterPlayerBase, DrainAttributes);
+	inline auto CrCharacterPlayerBase_CorrosionAttributes   = BC_FIELD(ACrCharacterPlayerBase, CorrosionAttributes);
+	inline auto CrCharacterPlayerBase_InfectionAttributes   = BC_FIELD(ACrCharacterPlayerBase, InfectionAttributes);
+	inline auto CrCharacterPlayerBase_TemperatureAttributes = BC_FIELD(ACrCharacterPlayerBase, TemperatureAttributes);
 
 	// UCrShieldAttributeSet
 	inline auto CrShieldAttributeSet_CurrentShield = BC_FIELD(UCrShieldAttributeSet, CurrentShield);
@@ -207,51 +164,17 @@ namespace BetterCheats::Fields
 	inline auto CrTemperatureAttributeSet_MaxTemperature     = BC_FIELD(UCrTemperatureAttributeSet, MaxTemperature);
 	inline auto CrTemperatureAttributeSet_MinTemperature     = BC_FIELD(UCrTemperatureAttributeSet, MinTemperature);
 
-	// UCrHealthAttributeSet
-	inline auto CrHealthAttributeSet_CurrentHealth = BC_FIELD(UCrHealthAttributeSet, CurrentHealth);
-	inline auto CrHealthAttributeSet_MaxHealth     = BC_FIELD(UCrHealthAttributeSet, MaxHealth);
-
 	// UCrMiningBoostAttributeSet
 	inline auto CrMiningBoostAttributeSet_CurrentBoostMultiplierValue = BC_FIELD(UCrMiningBoostAttributeSet, CurrentBoostMultiplierValue);
 	inline auto CrMiningBoostAttributeSet_MaxBoostMultiplierValue     = BC_FIELD(UCrMiningBoostAttributeSet, MaxBoostMultiplierValue);
 
-	// UCrGrenadeChargeAttributeSet
-	inline auto CrGrenadeChargeAttributeSet_CurrentGrenadeCharge = BC_FIELD(UCrGrenadeChargeAttributeSet, CurrentGrenadeCharge);
-	inline auto CrGrenadeChargeAttributeSet_MaxGrenadeCharge     = BC_FIELD(UCrGrenadeChargeAttributeSet, MaxGrenadeCharge);
-	inline auto CrGrenadeChargeAttributeSet_MinGrenadeCharge     = BC_FIELD(UCrGrenadeChargeAttributeSet, MinGrenadeCharge);
-
 	// UCrWeaponAttributeSet
 	inline auto CrWeaponAttributeSet_AggroPerShotModMultiplier = BC_FIELD(UCrWeaponAttributeSet, AggroPerShotModMultiplier);
 
-	// ACrAIBase
-	inline auto CrAIBase_BaseAttributes = BC_FIELD(ACrAIBase, BaseAttributes);
-
-	// UCrWeaponComponent
-	inline auto CrWeaponComponent_LastEquippedWeaponData = BC_FIELD(UCrWeaponComponent, LastEquippedWeaponData);
-
-	// UAuWeaponItemDataBase
-	inline auto AuWeaponItemDataBase_BaseDamage        = BC_FIELD(UAuWeaponItemDataBase, BaseDamage);
-	inline auto AuWeaponItemDataBase_BaseRange         = BC_FIELD(UAuWeaponItemDataBase, BaseRange);
-	inline auto AuWeaponItemDataBase_RoundsPerMinute   = BC_FIELD(UAuWeaponItemDataBase, RoundsPerMinute);
-	inline auto AuWeaponItemDataBase_BaseMagazine      = BC_FIELD(UAuWeaponItemDataBase, BaseMagazine);
-	inline auto AuWeaponItemDataBase_BaseDamageFalloff = BC_FIELD(UAuWeaponItemDataBase, BaseDamageFalloff);
-	inline auto AuWeaponItemDataBase_ReloadTime        = BC_FIELD(UAuWeaponItemDataBase, ReloadTime);
-	inline auto AuWeaponItemDataBase_Spread            = BC_FIELD(UAuWeaponItemDataBase, Spread);
-	inline auto AuWeaponItemDataBase_AimCameraSpeed    = BC_FIELD(UAuWeaponItemDataBase, AimCameraSpeed);
-	inline auto AuWeaponItemDataBase_RequiredItem      = BC_FIELD(UAuWeaponItemDataBase, RequiredItem);
-
 	// UCrWeaponItemDataBase
-	inline auto CrWeaponItemDataBase_MiningTypeDamage           = BC_FIELD(UCrWeaponItemDataBase, MiningTypeDamage);
-	inline auto CrWeaponItemDataBase_WeakpointDamageMultiplier  = BC_FIELD(UCrWeaponItemDataBase, WeakpointDamageMultiplier);
-	inline auto CrWeaponItemDataBase_ShotAggro                  = BC_FIELD(UCrWeaponItemDataBase, ShotAggro);
-	inline auto CrWeaponItemDataBase_PossibleEnemiesHitPerTrace = BC_FIELD(UCrWeaponItemDataBase, PossibleEnemiesHitPerTrace);
-
-	// UCrGrenadeWeaponItemDataBase
-	inline auto CrGrenadeWeaponItemDataBase_GrenadeThrowCostOfGrenadeCharge =
-		BC_FIELD(UCrGrenadeWeaponItemDataBase, GrenadeThrowCostOfGrenadeCharge);
-
-	// UCrWeaponModDataAsset
-	inline auto CrWeaponModDataAsset_BaseDamageFalloffCurveOverride = BC_FIELD(UCrWeaponModDataAsset, BaseDamageFalloffCurveOverride);
+	inline auto CrWeaponItemDataBase_MiningTypeDamage          = BC_FIELD(UCrWeaponItemDataBase, MiningTypeDamage);
+	inline auto CrWeaponItemDataBase_WeakpointDamageMultiplier = BC_FIELD(UCrWeaponItemDataBase, WeakpointDamageMultiplier);
+	inline auto CrWeaponItemDataBase_ShotAggro                 = BC_FIELD(UCrWeaponItemDataBase, ShotAggro);
 
 	// UCrInventoryComponent
 	inline auto CrInventoryComponent_GridColumns = BC_FIELD(UCrInventoryComponent, GridColumns);
@@ -271,9 +194,6 @@ namespace BetterCheats::Fields
 
 	// ACrGatherableBaseActor
 	inline auto CrGatherableBaseActor_ResourceCount = BC_FIELD(ACrGatherableBaseActor, ResourceCount);
-
-	// FAuAddedItem
-	inline auto AuAddedItem_Amount = BC_FIELD(FAuAddedItem, Amount);
 
 	// UCrElectricityTrait
 	inline auto CrElectricityTrait_Parameters = BC_FIELD_ANY_SIZE(UCrElectricityTrait, Parameters);
@@ -333,11 +253,7 @@ namespace BetterCheats::Fields
 	// wind mute then follows the loader's pause-menu flag alone.
 	inline PluginLazyField<bool> CrPlayerControllerBase_bReplInPauseMenu{ "bReplInPauseMenu" };
 
-	// UAuWeaponItemDataBase (flag)
-	inline auto AuWeaponItemDataBase_bIsUsingDamageFalloff = BC_FIELD(UAuWeaponItemDataBase, bIsUsingDamageFalloff);
-
 	// AMassEnemyCharacterBase
-	inline auto MassEnemyCharacterBase_bIsInPool                     = BC_FIELD(AMassEnemyCharacterBase, bIsInPool);
 	inline auto MassEnemyCharacterBase_AllowedAttackDistance         = BC_FIELD(AMassEnemyCharacterBase, AllowedAttackDistance);
 	inline auto MassEnemyCharacterBase_AllowedAttackConeHalfAngle    = BC_FIELD(AMassEnemyCharacterBase, AllowedAttackConeHalfAngle);
 	inline auto MassEnemyCharacterBase_AllowedBuildingAttackDistance = BC_FIELD(AMassEnemyCharacterBase, AllowedBuildingAttackDistance);
@@ -348,7 +264,6 @@ namespace BetterCheats::Fields
 	// Structs the plugin only steps through in a game array: the size the running build
 	// reflects, read with PluginMap::ElementAt. A build that resizes them does not turn
 	// the plugin off.
-	inline auto AuAddedItem_Size = SR_SIZE(FAuAddedItem);
 	inline auto CrSkillData_Size = SR_SIZE(FCrSkillData);
 
 	// A struct the plugin saves whole before an edit and hands back to the game: the size
@@ -400,28 +315,15 @@ namespace BetterCheats::Fields
 		return text ? SDK::UKismetTextLibrary::Conv_TextToString(*text).ToString() : std::string();
 	}
 
-	// Asks the loader for a BC_NATIVE field, offering this plugin's rows. No
-	// build is named: the field has no compiled-in offset to stand for one.
-	template <size_t N>
-	bool ResolveNative(IPluginHookScanner* scanner, IPluginSelf* self, PluginFieldSpec& field, const PluginFieldCandidate (&rows)[N])
-	{
-		return PluginMap::ResolveField(scanner, self, field, rows, static_cast<uint32_t>(N), 0);
-	}
-
 	// Asks the loader for every row above. False when any did not resolve; the
 	// loader has then recorded the failure and refuses the plugin.
 	inline bool Resolve(IPluginSelf* self, IPluginHookScanner* scanner)
 	{
-		bool all =
-			PluginMap::ResolveFields(scanner, self, MassEntityManager_ConstSharedFragmentsContainer, AuAddedItem_Size, CrSkillData_Size,
-			                         CrElectricityParameters_Size, CrWeaponAttributeSet_ADS_TransitionSpeedModMultiplier,
-			                         CrWeaponAttributeSet_DamageFallOffModMultiplier, CrWeaponAttributeSet_DamageModMultiplier,
-			                         CrWeaponAttributeSet_FireRateModMultiplier, CrWeaponAttributeSet_MaxMagAmmoModOffset,
-			                         CrWeaponAttributeSet_PossibleEnemiesHitPerTrace, CrWeaponAttributeSet_RecoilModMultiplier,
-			                         CrWeaponAttributeSet_ReloadSpeedModMultiplier, CrWeaponAttributeSet_SpreadModMultiplier,
-			                         CrWeaponAttributeSet_SwayModMultiplier);
-		all = ResolveNative(scanner, self, CrGameInstance_ServerSessionName, kCrGameInstance_ServerSessionNameRows) && all;
-		all = ResolveNative(scanner, self, CrTechnologyKeeper_bUnlockAllBuildings, kCrTechnologyKeeper_bUnlockAllBuildingsRows) && all;
+		bool all = PluginMap::ResolveFields(scanner, self, MassEntityManager_ConstSharedFragmentsContainer, AuAddedItem_Size,
+		                                    CrSkillData_Size, CrElectricityParameters_Size, CrWeaponAttributeSet_DamageModMultiplier,
+		                                    CrWeaponAttributeSet_FireRateModMultiplier);
+		all      = ResolveNative(scanner, self, CrGameInstance_ServerSessionName, kCrGameInstance_ServerSessionNameRows) && all;
+		all      = ResolveNative(scanner, self, CrTechnologyKeeper_bUnlockAllBuildings, kCrTechnologyKeeper_bUnlockAllBuildingsRows) && all;
 		all = ResolveNative(scanner, self, CrEnviroWaveTimerSubsystem_NextWaveTimer, kCrEnviroWaveTimerSubsystem_NextWaveTimerRows) && all;
 		all = ResolveNative(scanner, self, CrEnviroWaveTimerSubsystem_bWaitingForNextWave,
 		                    kCrEnviroWaveTimerSubsystem_bWaitingForNextWaveRows) &&
@@ -431,20 +333,14 @@ namespace BetterCheats::Fields
 		all = ResolveNative(scanner, self, MassEnemyHealthFragment_HP, kMassEnemyHealthFragment_HPRows) && all;
 		all = ResolveNative(scanner, self, CrUW_InventoryContainer_InventoryComponent, kCrUW_InventoryContainer_InventoryComponentRows) &&
 		      all;
-		all =
-			ResolveNative(scanner, self, GameplayEffectSpec_SetByCallerNameMagnitudes, kGameplayEffectSpec_SetByCallerNameMagnitudesRows) &&
-			all;
-		all = ResolveNative(scanner, self, GameplayEffectSpec_SetByCallerTagMagnitudes, kGameplayEffectSpec_SetByCallerTagMagnitudesRows) &&
-		      all;
 		// A miss turns off Features::BuildAnywhereSnapState only, so not counted in `all`.
 		PluginMap::ResolveFields(scanner, self, CrAPHelper_SnapState, CrHelperSnapState_SnappedActors);
 		all =
 			PluginMap::ResolveFields(
-				scanner, self, AuWeaponItemDataBase_bIsUsingDamageFalloff, MassEnemyCharacterBase_bIsInPool,
-				MassEnemyCharacterBase_AllowedAttackDistance, MassEnemyCharacterBase_AllowedAttackConeHalfAngle,
-				MassEnemyCharacterBase_AllowedBuildingAttackDistance, CrCharacterPlayerBase_InventoryComponent,
-				CrCharacterPlayerBase_HiddenInventoryComponent, CrCharacterPlayerBase_WeaponSystem, CrCharacterPlayerBase_WeaponAttributes,
-				CrCharacterPlayerBase_MiningBoostAttributes, CrCharacterPlayerBase_GrenadeChargeAttributes,
+				scanner, self, MassEnemyCharacterBase_bIsInPool, MassEnemyCharacterBase_AllowedAttackDistance,
+				MassEnemyCharacterBase_AllowedAttackConeHalfAngle, MassEnemyCharacterBase_AllowedBuildingAttackDistance,
+				CrCharacterPlayerBase_InventoryComponent, CrCharacterPlayerBase_HiddenInventoryComponent,
+				CrCharacterPlayerBase_WeaponSystem, CrCharacterPlayerBase_WeaponAttributes, CrCharacterPlayerBase_MiningBoostAttributes,
 				CrCharacterPlayerBase_HealthAttributes, CrCharacterPlayerBase_EnergyAttributes, CrCharacterPlayerBase_ShieldAttributes,
 				CrCharacterPlayerBase_HydrationAttributes, CrCharacterPlayerBase_CaloriesAttributes, CrCharacterPlayerBase_OxygenAttributes,
 				CrCharacterPlayerBase_ToxicityAttributes, CrCharacterPlayerBase_RadiationAttributes, CrCharacterPlayerBase_HeatAttributes,
@@ -461,23 +357,22 @@ namespace BetterCheats::Fields
 				CrInfectionAttributeSet_MinInfection, CrTemperatureAttributeSet_CurrentTemperature,
 				CrTemperatureAttributeSet_MaxTemperature, CrTemperatureAttributeSet_MinTemperature, CrHealthAttributeSet_CurrentHealth,
 				CrHealthAttributeSet_MaxHealth, CrMiningBoostAttributeSet_CurrentBoostMultiplierValue,
-				CrMiningBoostAttributeSet_MaxBoostMultiplierValue, CrGrenadeChargeAttributeSet_CurrentGrenadeCharge,
-				CrGrenadeChargeAttributeSet_MaxGrenadeCharge, CrGrenadeChargeAttributeSet_MinGrenadeCharge,
+				CrMiningBoostAttributeSet_MaxBoostMultiplierValue,
+
 				CrWeaponAttributeSet_AggroPerShotModMultiplier, CrAIBase_BaseAttributes, CrWeaponComponent_LastEquippedWeaponData,
 				AuWeaponItemDataBase_BaseDamage, AuWeaponItemDataBase_BaseRange, AuWeaponItemDataBase_RoundsPerMinute,
-				AuWeaponItemDataBase_BaseMagazine, AuWeaponItemDataBase_BaseDamageFalloff, AuWeaponItemDataBase_ReloadTime,
-				AuWeaponItemDataBase_Spread, AuWeaponItemDataBase_AimCameraSpeed, AuWeaponItemDataBase_RequiredItem,
+
 				CrWeaponItemDataBase_MiningTypeDamage, CrWeaponItemDataBase_WeakpointDamageMultiplier, CrWeaponItemDataBase_ShotAggro,
-				CrWeaponItemDataBase_PossibleEnemiesHitPerTrace, CrGrenadeWeaponItemDataBase_GrenadeThrowCostOfGrenadeCharge,
-				CrWeaponModDataAsset_BaseDamageFalloffCurveOverride, CrInventoryComponent_GridColumns, CrInventoryComponent_GridRows,
-				CrInventoryComponent_Slots, CrUW_InventoryContainer_ItemGridPanel, AuItemDataBase_UniqueItemName, AuItemDataBase_ItemName,
-				AuItemDataBase_MaxStack, AuItemDataBase_StackingType, AuItemDataBase_UIItemType, AuItemDataBase_ItemIcon,
-				CrGatherableBaseActor_ResourceCount, AuAddedItem_Amount, CrElectricityTrait_Parameters,
-				CrElectricityParameters_ElectricityValue, CrElectricityParameters_Type, AuActorPlacementData_EntityType,
-				AuActorPlacementData_BuildingID, AuAPMassSpawnedEntityType_EntityConfig, CrBuildingData_BuildingName,
-				CrAPHelper_BuildingData, CrPlayerControllerBase_PlayerSkills, CrSkillData_Skill, CrSkillData_Level, CrSkillData_Experience,
-				CrGameStateBase_CorporationsOwner, CrGameStateBase_TechnologyKeeper, CrCorporationsOwner_DataPoints,
-				CrEnviroWaveTimerSubsystem_TimerActor, CrWaveTimerActor_bPause, AudioComponent_Sound, AudioComponent_VolumeMultiplier) &&
+
+				CrInventoryComponent_GridColumns, CrInventoryComponent_GridRows, CrInventoryComponent_Slots,
+				CrUW_InventoryContainer_ItemGridPanel, AuItemDataBase_UniqueItemName, AuItemDataBase_ItemName, AuItemDataBase_MaxStack,
+				AuItemDataBase_StackingType, AuItemDataBase_UIItemType, AuItemDataBase_ItemIcon, CrGatherableBaseActor_ResourceCount,
+				AuAddedItem_Amount, CrElectricityTrait_Parameters, CrElectricityParameters_ElectricityValue, CrElectricityParameters_Type,
+				AuActorPlacementData_EntityType, AuActorPlacementData_BuildingID, AuAPMassSpawnedEntityType_EntityConfig,
+				CrBuildingData_BuildingName, CrAPHelper_BuildingData, CrPlayerControllerBase_PlayerSkills, CrSkillData_Skill,
+				CrSkillData_Level, CrSkillData_Experience, CrGameStateBase_CorporationsOwner, CrGameStateBase_TechnologyKeeper,
+				CrCorporationsOwner_DataPoints, CrEnviroWaveTimerSubsystem_TimerActor, CrWaveTimerActor_bPause, AudioComponent_Sound,
+				AudioComponent_VolumeMultiplier) &&
 			all;
 		all = PluginMap::ResolveMassEntityManager(scanner, self) && all;
 		return all;
@@ -545,55 +440,7 @@ namespace BetterCheats::Features
 		                               Fields::CrHealthAttributeSet_CurrentHealth.key,
 		                               Fields::CrHealthAttributeSet_MaxHealth.key } };
 
-	inline PluginMap::Feature Weapons{ "weapons",
-	                                   "Weapon and grenade tuning",
-	                                   { "UAuItemsComponent::AddNewItem",
-		                                 Fields::CrWeaponAttributeSet_ADS_TransitionSpeedModMultiplier.key,
-		                                 Fields::CrWeaponAttributeSet_DamageFallOffModMultiplier.key,
-		                                 Fields::CrWeaponAttributeSet_DamageModMultiplier.key,
-		                                 Fields::CrWeaponAttributeSet_FireRateModMultiplier.key,
-		                                 Fields::CrWeaponAttributeSet_MaxMagAmmoModOffset.key,
-		                                 Fields::CrWeaponAttributeSet_PossibleEnemiesHitPerTrace.key,
-		                                 Fields::CrWeaponAttributeSet_RecoilModMultiplier.key,
-		                                 Fields::CrWeaponAttributeSet_ReloadSpeedModMultiplier.key,
-		                                 Fields::CrWeaponAttributeSet_SpreadModMultiplier.key,
-		                                 Fields::CrWeaponAttributeSet_SwayModMultiplier.key,
-		                                 Fields::CrCharacterPlayerBase_InventoryComponent.key,
-		                                 Fields::CrCharacterPlayerBase_HiddenInventoryComponent.key,
-		                                 Fields::CrCharacterPlayerBase_WeaponSystem.key,
-		                                 Fields::CrCharacterPlayerBase_WeaponAttributes.key,
-		                                 Fields::CrCharacterPlayerBase_GrenadeChargeAttributes.key,
-		                                 Fields::CrCharacterPlayerBase_HealthAttributes.key,
-		                                 Fields::CrHealthAttributeSet_CurrentHealth.key,
-		                                 Fields::CrHealthAttributeSet_MaxHealth.key,
-		                                 Fields::CrGrenadeChargeAttributeSet_CurrentGrenadeCharge.key,
-		                                 Fields::CrGrenadeChargeAttributeSet_MaxGrenadeCharge.key,
-		                                 Fields::CrGrenadeChargeAttributeSet_MinGrenadeCharge.key,
-		                                 Fields::CrAIBase_BaseAttributes.key,
-		                                 Fields::CrWeaponComponent_LastEquippedWeaponData.key,
-		                                 Fields::AuWeaponItemDataBase_BaseDamage.key,
-		                                 Fields::AuWeaponItemDataBase_BaseRange.key,
-		                                 Fields::AuWeaponItemDataBase_RoundsPerMinute.key,
-		                                 Fields::AuWeaponItemDataBase_BaseMagazine.key,
-		                                 Fields::AuWeaponItemDataBase_BaseDamageFalloff.key,
-		                                 Fields::AuWeaponItemDataBase_ReloadTime.key,
-		                                 Fields::AuWeaponItemDataBase_Spread.key,
-		                                 Fields::AuWeaponItemDataBase_AimCameraSpeed.key,
-		                                 Fields::AuWeaponItemDataBase_RequiredItem.key,
-		                                 Fields::CrWeaponItemDataBase_PossibleEnemiesHitPerTrace.key,
-		                                 Fields::CrGrenadeWeaponItemDataBase_GrenadeThrowCostOfGrenadeCharge.key,
-		                                 Fields::CrWeaponModDataAsset_BaseDamageFalloffCurveOverride.key,
-		                                 Fields::AuWeaponItemDataBase_bIsUsingDamageFalloff.key,
-		                                 Fields::MassEnemyCharacterBase_bIsInPool.key,
-		                                 Fields::MassEnemyHealthFragment_HP.key,
-		                                 Fields::AuAddedItem_Amount.key,
-		                                 Fields::AuAddedItem_Size.key } };
-
 	// Only the log-only grenade damage probe reads these, so a miss turns off that probe and nothing else.
-	inline PluginMap::Feature GrenadeProbe{ "grenade-probe",
-	                                        "Grenade damage probe (log only)",
-	                                        { Fields::GameplayEffectSpec_SetByCallerNameMagnitudes.key,
-		                                      Fields::GameplayEffectSpec_SetByCallerTagMagnitudes.key } };
 
 	inline PluginMap::Feature Mining{
 		"mining-tools",
