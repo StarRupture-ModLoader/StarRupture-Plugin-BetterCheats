@@ -1,9 +1,15 @@
 #include "player_weapons.h"
-#include "cheat_menu.h"
-#include "map_fields.h"
-#include "plugin_helpers.h"
-#include "session_config.h"
-#include "aob_resolver.h"
+#include "Chimera_classes.hpp"
+#include "MassAIPrototypeEnemyRuntime_classes.hpp"
+#include "Chimera_parameters.hpp"
+#include "weapons_fields.h"
+#include "weapon_shared_fields.h"
+#include "map_field_macros.h"
+#include "player_fields.h"
+#include "plugin_log.h"
+#include "plugin_presets.h"
+#include "module_host.h"
+#include "session_store.h"
 #include "ui_widgets.h"
 #include "attribute_compose.h"
 #include "cheat_math.h"
@@ -11,13 +17,6 @@
 #include "game_thread.h"
 #include "object_ref.h"
 #include "cdo_lookup.h"
-#include "enemies.h"
-#include "game_context.h"
-#include "server_link.h"
-
-#include "Chimera_classes.hpp"
-#include "MassAIPrototypeEnemyRuntime_classes.hpp"
-#include "Chimera_parameters.hpp"
 
 #include <algorithm>
 #include <array>
@@ -26,6 +25,7 @@
 #include <cstdio>
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
 #include <mutex>
 #include <string>
 #include <unordered_map>
@@ -35,6 +35,43 @@ namespace BetterCheats::Panels::Weapons
 {
 	namespace
 	{
+		// The host the module was given in Init, null before and after. Keybind
+		// callbacks and the render thread read it into a local first, because a
+		// reload can end it between two reads.
+		std::atomic<ModuleHost*> g_host{ nullptr };
+
+		void LogStoreLine(SessionStore::LogLevel level, const char* message)
+		{
+			switch (level)
+			{
+				case SessionStore::LogLevel::Debug: LOG_DEBUG("%s", message); break;
+				case SessionStore::LogLevel::Info: LOG_INFO("%s", message); break;
+				case SessionStore::LogLevel::Warn: LOG_WARN("%s", message); break;
+			}
+		}
+
+		// Weapons' own values and saved presets: <Plugins>\BestWeapons\<session>.json and
+		// <Plugins>\config\BestWeapons-Presets.ini. Before Init the store holds nothing and writes nothing.
+		SessionStore         g_store{ "BestWeapons" };
+		uint32_t             g_syncedGeneration = 0; // the host generation last followed; game thread only
+		PluginPresets::Store g_presets([](const char* msg) { LOG_WARN("%s", msg); });
+
+		SessionStore& Session()
+		{
+			return g_store;
+		}
+
+		// Game thread. Follows the host to the session it has loaded.
+		void SyncSession(ModuleHost& host)
+		{
+			const uint32_t generation = host.SessionGeneration();
+			if (generation == 0 || generation == g_syncedGeneration) return;
+
+			const std::string name = host.SessionName();
+			if (!g_store.IsLoaded() || g_store.GetSessionName() != name) g_store.Reload(name);
+			g_syncedGeneration = generation;
+		}
+
 		// ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingStretchProp
 		constexpr int kWeaponsTableFlags = (1 << 6) | (1 << 9) | (3 << 13);
 
@@ -680,8 +717,9 @@ namespace BetterCheats::Panels::Weapons
 
 		void SampleHitHealth(SDK::AActor* actor, bool& hasMass, float& mass, bool& hasGas, float& gas)
 		{
-			hasMass = BetterCheats::Panels::Enemies::TryReadMassHealth(actor, mass);
-			hasGas  = false;
+			ModuleHost* host = g_host.load();
+			hasMass          = host && host->TryReadEnemyMassHealth(actor, mass);
+			hasGas           = false;
 			SDK::UCrAIBaseAttributeSet* attrs =
 				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrAIBase_BaseAttributes, static_cast<SDK::ACrAIBase*>(actor));
 			if (attrs)
@@ -768,7 +806,7 @@ namespace BetterCheats::Panels::Weapons
 
 			try
 			{
-				BetterCheats::Panels::Enemies::PrepareHealthReads(deltaSeconds);
+				if (ModuleHost* host = g_host.load()) host->PrepareEnemyHealthReads(deltaSeconds);
 
 				if (selfHealth && g_hitSelfHave)
 				{
@@ -1226,7 +1264,8 @@ namespace BetterCheats::Panels::Weapons
 			if (tried) return fn;
 			tried = true;
 
-			const uintptr_t address = AOB::Resolved().AddNewItem;
+			ModuleHost*     host    = g_host.load();
+			const uintptr_t address = host ? host->AddNewItem() : 0;
 			if (!address)
 			{
 				LOG_WARN("Weapons: auto-restock unavailable -- AddNewItem pattern unresolved.");
@@ -1326,7 +1365,7 @@ namespace BetterCheats::Panels::Weapons
 				if (g_restockFailures.fetch_add(1) + 1 >= kRestockMaxFailures)
 				{
 					g_autoRestock.store(false);
-					SessionConfig::Set("playerWeapons.autoRestock", false);
+					Session().Set("playerWeapons.autoRestock", false);
 					LOG_WARN("Weapons: auto-restock disabled itself -- %d adds of '%s' returned "
 					         "nothing (target %s inventory).",
 					         kRestockMaxFailures, ammo->GetName().c_str(), restockHidden ? "hidden" : "visible");
@@ -1410,15 +1449,15 @@ namespace BetterCheats::Panels::Weapons
 
 		void RestoreLegacyGrenadeChargeWrites(SDK::UCrGrenadeChargeAttributeSet* attrs)
 		{
-			const uint32_t generation = SessionConfig::Generation();
+			const uint32_t generation = Session().Generation();
 			if (!attrs || generation == 0 || generation == g_legacyChargeCheckedGeneration) return;
 			g_legacyChargeCheckedGeneration = generation;
 
 			const auto restore = [](const char* key, float& value)
 			{
-				if (!SessionConfig::Get(std::string(key) + ".stored", false)) return;
-				BetterCheats::RestoreIfStale(key, value);
-				BetterCheats::ClearComposeState(key);
+				if (!Session().Get(std::string(key) + ".stored", false)) return;
+				BetterCheats::RestoreIfStale(key, value, &Session());
+				BetterCheats::ClearComposeState(key, &Session());
 			};
 			restore("playerWeapons.compose.grenadeMax",
 			        BetterCheats::Fields::Ref(BetterCheats::Fields::CrGrenadeChargeAttributeSet_MaxGrenadeCharge.In(attrs)).CurrentValue);
@@ -1444,7 +1483,7 @@ namespace BetterCheats::Panels::Weapons
 			if (previous)
 			{
 				composed.Release(previous, valueOf(previous));
-				BetterCheats::ClearComposeState(key);
+				BetterCheats::ClearComposeState(key, &Session());
 			}
 			else
 			{
@@ -1520,7 +1559,7 @@ namespace BetterCheats::Panels::Weapons
 			{
 				g_composedGrenadeBaseDamage.Release(owner, BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(
 															   BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, owner)));
-				BetterCheats::ClearComposeState(kGrenadeBaseDamageKey);
+				BetterCheats::ClearComposeState(kGrenadeBaseDamageKey, &Session());
 			}
 			else
 			{
@@ -1611,7 +1650,7 @@ namespace BetterCheats::Panels::Weapons
 			if (curve && !g_grenadeFalloff.shared && g_grenadeFalloff.written != 1.0f &&
 			    curve->FloatCurve.Keys.Num() == static_cast<int>(g_grenadeFalloff.orig.size()))
 				WriteGrenadeFalloffKeys(curve, 1.0f);
-			BetterCheats::ClearComposeState(kGrenadeFalloffKey);
+			BetterCheats::ClearComposeState(kGrenadeFalloffKey, &Session());
 			g_grenadeFalloff = {};
 		}
 
@@ -1695,7 +1734,7 @@ namespace BetterCheats::Panels::Weapons
 			}
 			// No session yet means the leftover check below can't read its pair:
 			// capture only once one is loaded.
-			if (!g_grenadeFalloff.captured && SessionConfig::Generation() == 0) return readout;
+			if (!g_grenadeFalloff.captured && Session().Generation() == 0) return readout;
 
 			auto& keys = curve->FloatCurve.Keys;
 			if (!g_grenadeFalloff.captured)
@@ -1715,7 +1754,7 @@ namespace BetterCheats::Panels::Weapons
 				{
 					const float now   = keys[g_grenadeFalloff.anchor].Value;
 					float       stock = now;
-					BetterCheats::RestoreIfStale(kGrenadeFalloffKey, stock);
+					BetterCheats::RestoreIfStale(kGrenadeFalloffKey, stock, &Session());
 					if (stock != now)
 					{
 						const float undo = stock / now;
@@ -1736,7 +1775,7 @@ namespace BetterCheats::Panels::Weapons
 						WriteGrenadeFalloffKeys(curve, 1.0f);
 						g_grenadeFalloff.written = 1.0f;
 					}
-					BetterCheats::ClearComposeState(kGrenadeFalloffKey);
+					BetterCheats::ClearComposeState(kGrenadeFalloffKey, &Session());
 					LOG_WARN("Weapons: grenade falloff curve '%s' is also read by '%s'; the Damage row will not scale it.",
 					         curve->GetFullName().c_str(), other.c_str());
 				}
@@ -1748,7 +1787,7 @@ namespace BetterCheats::Panels::Weapons
 				// Someone else rebuilt the curve: its keys are not what we captured.
 				LOG_WARN("GrenadeDamageProbe: falloff curve '%s' changed its key count; recapturing.", curve->GetName().c_str());
 				ForgetGrenadeFalloff();
-				BetterCheats::ClearComposeState(kGrenadeFalloffKey);
+				BetterCheats::ClearComposeState(kGrenadeFalloffKey, &Session());
 				return readout;
 			}
 
@@ -1758,10 +1797,10 @@ namespace BetterCheats::Panels::Weapons
 			WriteGrenadeFalloffKeys(curve, want);
 			g_grenadeFalloff.written = want;
 			if (want == 1.0f || g_grenadeFalloff.anchor < 0)
-				BetterCheats::ClearComposeState(kGrenadeFalloffKey);
+				BetterCheats::ClearComposeState(kGrenadeFalloffKey, &Session());
 			else
 				BetterCheats::SaveComposeState(kGrenadeFalloffKey, g_grenadeFalloff.orig[g_grenadeFalloff.anchor][0],
-				                               keys[g_grenadeFalloff.anchor].Value);
+				                               keys[g_grenadeFalloff.anchor].Value, &Session());
 			return readout;
 		}
 
@@ -1808,45 +1847,43 @@ namespace BetterCheats::Panels::Weapons
 		// The two rows a server runs, as one setting for every weapon.
 		bool ServerOwnsAttr(int attr)
 		{
-			namespace ServerLink = BetterCheats::ServerLink;
-			return (attr == kAttrDamage && ServerLink::ServerOwns(ServerLink::Rows::WeaponDamage)) ||
-			       (attr == kAttrFireRate && ServerLink::ServerOwns(ServerLink::Rows::WeaponFireRate));
+			ModuleHost*       host = g_host.load();
+			ModuleServerLink* link = host ? host->ServerLink() : nullptr;
+			if (!link) return false;
+			return (attr == kAttrDamage && link->ServerOwnsWeaponDamage()) || (attr == kAttrFireRate && link->ServerOwnsWeaponFireRate());
 		}
 
 		// Drawn above the rows while the server holds either: the server's
 		// controls, or why the held rows are greyed out.
 		void RenderServerWeapon(IModLoaderImGui* imgui)
 		{
-			namespace ServerLink         = BetterCheats::ServerLink;
-			constexpr ServerLink::Op kOp = ServerLink::Op::Weapon;
+			ModuleHost*       host = g_host.load();
+			ModuleServerLink* link = host ? host->ServerLink() : nullptr;
+			if (!link) return;
 
-			const std::string blocker = ServerLink::Blocker(kOp);
+			const std::string blocker = link->WeaponBlocker();
 			if (!blocker.empty())
 			{
 				const char* held = !ServerOwnsAttr(kAttrFireRate) ? "Damage"
 				                   : !ServerOwnsAttr(kAttrDamage) ? "Fire Rate"
 				                                                  : "Damage and Fire Rate";
-				ServerLink::Say(imgui, held + (": " + blocker));
+				link->Say(imgui, held + (": " + blocker));
 				return;
 			}
 
 			static float    damage = 1.0f;
 			static float    rate   = 1.0f;
 			static uint64_t seen   = 0;
-			if (const ServerLink::Result last = ServerLink::LastResult(kOp); last.ChangedSince(seen))
-			{
-				damage = last.NumberOr("damage", kAttrs[kAttrDamage].minValue, kAttrs[kAttrDamage].maxValue, 1.0f);
-				rate   = last.NumberOr("rate", kAttrs[kAttrFireRate].minValue, kAttrs[kAttrFireRate].maxValue, 1.0f);
-			}
+			link->WeaponReply(seen, kAttrs[kAttrDamage].minValue, kAttrs[kAttrDamage].maxValue, kAttrs[kAttrFireRate].minValue,
+			                  kAttrs[kAttrFireRate].maxValue, damage, rate);
 
-			ServerLink::Say(imgui, "Damage and Fire Rate here are one server setting for every weapon. 1x is off.");
+			link->Say(imgui, "Damage and Fire Rate here are one server setting for every weapon. 1x is off.");
 			imgui->SliderFloat("Damage##server_weapon", &damage, kAttrs[kAttrDamage].minValue, kAttrs[kAttrDamage].maxValue, "%.2fx");
 			imgui->SliderFloat("Fire Rate##server_weapon", &rate, kAttrs[kAttrFireRate].minValue, kAttrs[kAttrFireRate].maxValue, "%.2fx");
-			if (imgui->SmallButton("Apply##server_weapon"))
-				ServerLink::Queue(kOp, { { "damage", ServerLink::Number(damage) }, { "rate", ServerLink::Number(rate) } });
+			if (imgui->SmallButton("Apply##server_weapon")) link->RequestWeapon(damage, rate);
 
-			const std::string result = ServerLink::LastResult(kOp).text;
-			if (!result.empty()) ServerLink::Say(imgui, result);
+			const std::string result = link->WeaponResult();
+			if (!result.empty()) link->Say(imgui, result);
 			imgui->Spacing();
 		}
 
@@ -1944,25 +1981,25 @@ namespace BetterCheats::Panels::Weapons
 
 		void LoadProfileFromConfig(Profile& p)
 		{
-			if (!SessionConfig::IsLoaded()) return;
+			if (!Session().IsLoaded()) return;
 			for (int a = 0; a < kAttrCount; ++a)
-				p.values[a] = SessionConfig::Get(ConfigKey(p, kAttrs[a].key, "value"), p.values[a]);
-			p.oneHitKill       = SessionConfig::Get(ConfigKey(p, "oneHitKill", "enabled"), false);
-			p.infiniteMagazine = SessionConfig::Get(ConfigKey(p, "infiniteMagazine", "enabled"), false);
+				p.values[a] = Session().Get(ConfigKey(p, kAttrs[a].key, "value"), p.values[a]);
+			p.oneHitKill       = Session().Get(ConfigKey(p, "oneHitKill", "enabled"), false);
+			p.infiniteMagazine = Session().Get(ConfigKey(p, "infiniteMagazine", "enabled"), false);
 
 			for (int g = 0; g < kGrenadeRowCount; ++g)
-				p.grenadeValues[g] = SessionConfig::Get(ConfigKey(p, kGrenadeRows[g].key, "value"), p.grenadeValues[g]);
-			p.infiniteCharges = SessionConfig::Get(ConfigKey(p, "infiniteCharges", "enabled"), false);
+				p.grenadeValues[g] = Session().Get(ConfigKey(p, kGrenadeRows[g].key, "value"), p.grenadeValues[g]);
+			p.infiniteCharges = Session().Get(ConfigKey(p, "infiniteCharges", "enabled"), false);
 		}
 
 		// Caller must hold g_profilesMutex.
 		void PersistKnownWeapons()
 		{
-			if (!SessionConfig::IsLoaded()) return;
+			if (!Session().IsLoaded()) return;
 			nlohmann::json arr = nlohmann::json::array();
 			for (const Profile& p : g_profiles)
 				arr.push_back({ { "key", p.key }, { "display", p.display }, { "raw", p.raw }, { "isGrenade", p.isGrenade } });
-			SessionConfig::Set("playerWeapons.known", arr);
+			Session().Set("playerWeapons.known", arr);
 		}
 
 		int FindOrCreateProfile(const std::string& rawName, bool isGrenade);
@@ -2152,9 +2189,53 @@ namespace BetterCheats::Panels::Weapons
 
 	}
 
-	void Tick(float deltaSeconds)
+	namespace
+	{
+		class WeaponsModule final : public Module
+		{
+		public:
+			const char* Name() const override { return "Weapons"; }
+
+			bool ResolveRows(IPluginHookScanner* scanner, IPluginSelf* self) override
+			{
+				return BetterCheats::Fields::ResolveWeapons(self, scanner);
+			}
+
+			void Init(ModuleHost& host) override;
+			void OnDisabled() override
+			{
+				ReleaseValues();
+				g_store.Commit(true);
+			}
+			void Tick(float deltaSeconds) override;
+			void ApplySaved() override;
+			void ForgetWorld() override { g_store.StartUnsaved(); }
+			void Render(IModLoaderImGui* imgui, bool greyed) override;
+			void Shutdown() override;
+
+		private:
+			// Hands every composed attribute and grenade value back to the game,
+			// keeping the callbacks. Shutdown ends with it; OnDisabled calls it when
+			// the Weapons section is switched off while the game runs.
+			void ReleaseValues();
+		};
+	}
+
+	Module& Instance()
+	{
+		static WeaponsModule module;
+		return module;
+	}
+
+	void WeaponsModule::Tick(float deltaSeconds)
 	{
 		BetterCheats::RecordGameThread();
+
+		ModuleHost* host = g_host.load();
+		if (!host) return;
+
+		SyncSession(*host);
+		g_store.Commit();
 
 		// ApplySavedConfig() is driven by save load, which a hot-reloaded plugin has
 		// already missed. plugin.cpp does call OnExperienceLoadComplete() on reload, but
@@ -2162,7 +2243,7 @@ namespace BetterCheats::Panels::Weapons
 		// through UCrSaveSubsystem, which needs the game thread. It returns false there,
 		// so the config silently never loads and NOTHING persists. Retry from the engine
 		// tick, which is the game thread.
-		if (!g_configApplied && SessionConfig::IsLoaded()) ApplySavedConfig();
+		if (!g_configApplied && Session().IsLoaded()) ApplySaved();
 
 		{
 			std::lock_guard<std::mutex> lock(g_profilesMutex);
@@ -2260,9 +2341,9 @@ namespace BetterCheats::Panels::Weapons
 					const ComposeStep step =
 						oneHitKill ? ApplyComposedRow(g_composed[a], weapons, attr.CurrentValue, key, active, kOneHitKillDamage,
 						                              BetterCheats::ComposedAttribute::Mode::Absolute, kOneHitKillDamage, kOneHitKillDamage,
-						                              &attr.BaseValue)
+						                              &attr.BaseValue, &Session())
 						           : ApplyComposedRow(g_composed[a], weapons, attr.CurrentValue, key, active, profile.values[a],
-						                              kAttrModes[a], kAttrs[a].minValue, kAttrs[a].maxValue, &attr.BaseValue);
+						                              kAttrModes[a], kAttrs[a].minValue, kAttrs[a].maxValue, &attr.BaseValue, &Session());
 					const float gameBefore = step.game;
 					// On the very first activation frame there is no previous write to
 					// compare against yet -- expected is trivially "game" until next tick.
@@ -2314,11 +2395,12 @@ namespace BetterCheats::Panels::Weapons
 			if (equippedData)
 			{
 				const bool        active = IsActive(kAttrMagazine, profile.values[kAttrMagazine]);
-				const ComposeStep step   = ApplyComposedRow(g_composedMagazine, equippedData,
-				                                            BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(
-																BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, equippedData)),
-				                                            kMagazineKey, active, profile.values[kAttrMagazine],
-				                                            BetterCheats::ComposedAttribute::Mode::Add, kMagazineFloor, kMagazineCeiling);
+				const ComposeStep step =
+					ApplyComposedRow(g_composedMagazine, equippedData,
+					                 BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(
+										 BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, equippedData)),
+					                 kMagazineKey, active, profile.values[kAttrMagazine], BetterCheats::ComposedAttribute::Mode::Add,
+					                 kMagazineFloor, kMagazineCeiling, nullptr, &Session());
 
 				g_dbgAttrGame[kAttrMagazine].store(step.game);
 				g_dbgAttrExpected[kAttrMagazine].store(step.expected);
@@ -2380,11 +2462,12 @@ namespace BetterCheats::Panels::Weapons
 					BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuWeaponItemDataBase_bIsUsingDamageFalloff, grenadeData) &&
 					BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamageFalloff, grenadeData);
 				const GrenadeFalloffReadout falloff = ApplyGrenadeFalloff(grenadeData, damageActive, damageScale);
-				const ComposeStep damageStep = ApplyComposedRow(g_composedGrenadeBaseDamage, grenadeData,
-				                                                BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(
-																	BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, grenadeData)),
-				                                                kGrenadeBaseDamageKey, damageActive && !usesFalloff, damageScale,
-				                                                kGrenadeModes[kGrenadeDamage], 0.0f, kGrenadeBaseDamageFinalMax);
+				const ComposeStep           damageStep =
+					ApplyComposedRow(g_composedGrenadeBaseDamage, grenadeData,
+					                 BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(
+										 BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, grenadeData)),
+					                 kGrenadeBaseDamageKey, damageActive && !usesFalloff, damageScale, kGrenadeModes[kGrenadeDamage], 0.0f,
+					                 kGrenadeBaseDamageFinalMax, nullptr, &Session());
 
 				// A falloff grenade shows the curve's live peak: BaseDamage is not
 				// what the explosion reads.
@@ -2409,7 +2492,7 @@ namespace BetterCheats::Panels::Weapons
 					                 BetterCheats::Fields::Ref(
 										 BetterCheats::Fields::CrGrenadeWeaponItemDataBase_GrenadeThrowCostOfGrenadeCharge.In(grenadeData)),
 					                 kGrenadeCostKey, active, grenadeProfile.grenadeValues[kGrenadeCost], kGrenadeModes[kGrenadeCost],
-					                 kGrenadeRows[kGrenadeCost].minValue, kGrenadeRows[kGrenadeCost].maxValue);
+					                 kGrenadeRows[kGrenadeCost].minValue, kGrenadeRows[kGrenadeCost].maxValue, nullptr, &Session());
 
 				g_dbgGrenadeGame[kGrenadeCost].store(step.game);
 				g_dbgGrenadeExpected[kGrenadeCost].store(step.expected);
@@ -2480,9 +2563,9 @@ namespace BetterCheats::Panels::Weapons
 					const bool         active      = BetterCheats::DiffersFromDefault(sliderValue, def.defaultValue);
 					const std::string& key         = GlobalComposeKey(g);
 
-					const ComposeStep step =
-						ApplyComposedRow(g_composedGrenadeGlobal[g], object, valueF, key, active, sliderValue,
-						                 BetterCheats::ComposedAttribute::Mode::Multiply, kGrenadeGlobalFinalMin, kGrenadeGlobalFinalMax);
+					const ComposeStep step = ApplyComposedRow(g_composedGrenadeGlobal[g], object, valueF, key, active, sliderValue,
+					                                          BetterCheats::ComposedAttribute::Mode::Multiply, kGrenadeGlobalFinalMin,
+					                                          kGrenadeGlobalFinalMax, nullptr, &Session());
 
 					g_dbgGrenadeGlobalGame[g].store(step.game);
 					g_dbgGrenadeGlobalExpected[g].store(step.expected);
@@ -2497,9 +2580,10 @@ namespace BetterCheats::Panels::Weapons
 			// reloads, so the reserve is never drawn from.
 			// These reads are ProcessEvent calls, made only for the open menu's readout
 			// and the two ammo options.
-			const bool menuOpen         = CheatMenu::IsOpen();
-			const bool infiniteMagazine = g_allInfiniteMagazine.load() || profile.infiniteMagazine;
-			const bool autoRestock      = g_autoRestock.load();
+			ModuleHost* menuHost         = g_host.load();
+			const bool  menuOpen         = menuHost && menuHost->IsMenuOpen();
+			const bool  infiniteMagazine = g_allInfiniteMagazine.load() || profile.infiniteMagazine;
+			const bool  autoRestock      = g_autoRestock.load();
 			if (menuOpen || infiniteMagazine || autoRestock)
 			{
 				SDK::UCrWeaponComponent* ws =
@@ -2527,14 +2611,26 @@ namespace BetterCheats::Panels::Weapons
 		}
 	}
 
-	void Initialize()
+	void WeaponsModule::Init(ModuleHost& host)
 	{
-		if (IPluginSelf* self = GetSelf()) self->hooks->World->RegisterOnBeforeWorldEndPlay(&OnBeforeWorldEndPlay);
+		g_host.store(&host);
+
+		g_store.SetLogger(&LogStoreLine);
+		g_store.Initialize();
+		{
+			const std::filesystem::path ownDir(g_store.GetDirectory());
+			const std::string           ownPresets = (ownDir.parent_path() / "config" / "BestWeapons-Presets.ini").string();
+			g_presets.LoadFile(ownPresets.c_str());
+		}
+
+		if (IPluginSelf* self = host.Self()) self->hooks->World->RegisterOnBeforeWorldEndPlay(&OnBeforeWorldEndPlay);
 	}
 
-	void Shutdown()
+	void WeaponsModule::Shutdown()
 	{
-		if (IPluginSelf* self = GetSelf()) self->hooks->World->UnregisterOnBeforeWorldEndPlay(&OnBeforeWorldEndPlay);
+		ModuleHost*  host = g_host.exchange(nullptr);
+		IPluginSelf* self = host ? host->Self() : nullptr;
+		if (self) self->hooks->World->UnregisterOnBeforeWorldEndPlay(&OnBeforeWorldEndPlay);
 
 		// The loader's own RELOAD button runs PluginShutdown from its D3D Present
 		// hook, not the game thread Tick() recorded -- GetLocalCharacter() and
@@ -2551,13 +2647,15 @@ namespace BetterCheats::Panels::Weapons
 			ForgetGrenadeFalloff();
 			for (int g = 0; g < kGrenadeGlobalCount; ++g)
 				g_composedGrenadeGlobal[g].Forget();
+			g_store.Shutdown();
 			return;
 		}
 
 		ReleaseValues();
+		g_store.Shutdown();
 	}
 
-	void ReleaseValues()
+	void WeaponsModule::ReleaseValues()
 	{
 		// Same character the composed state was captured against -- safe to hand
 		// CurrentValue back. A different or null character means the attribute set
@@ -2576,7 +2674,7 @@ namespace BetterCheats::Panels::Weapons
 					if (a == kAttrMagazine) continue;
 					if (SDK::FGameplayAttributeData* attr = kAttrs[a].member->In(weapons))
 						g_composed[a].Release(weapons, attr->CurrentValue);
-					BetterCheats::ClearComposeState(AttrComposeKey(a));
+					BetterCheats::ClearComposeState(AttrComposeKey(a), &Session());
 				}
 			}
 			else
@@ -2589,7 +2687,7 @@ namespace BetterCheats::Panels::Weapons
 			{
 				g_composedMagazine.Release(owner, BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(
 													  BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, owner)));
-				BetterCheats::ClearComposeState(kMagazineKey);
+				BetterCheats::ClearComposeState(kMagazineKey, &Session());
 			}
 			else
 			{
@@ -2601,7 +2699,7 @@ namespace BetterCheats::Panels::Weapons
 				g_composedGrenadeCost.Release(
 					owner,
 					BetterCheats::Fields::Ref(BetterCheats::Fields::CrGrenadeWeaponItemDataBase_GrenadeThrowCostOfGrenadeCharge.In(owner)));
-				BetterCheats::ClearComposeState(kGrenadeCostKey);
+				BetterCheats::ClearComposeState(kGrenadeCostKey, &Session());
 			}
 			else
 			{
@@ -2629,7 +2727,7 @@ namespace BetterCheats::Panels::Weapons
 						g_composedGrenadeGlobal[g].Release(object, valueF);
 						if (raw != static_cast<double>(valueF)) props->SetFloatProperty(object, h.property, static_cast<double>(valueF));
 					}
-					BetterCheats::ClearComposeState(GlobalComposeKey(g));
+					BetterCheats::ClearComposeState(GlobalComposeKey(g), &Session());
 				}
 				else
 				{
@@ -2642,9 +2740,10 @@ namespace BetterCheats::Panels::Weapons
 		}
 	}
 
-	void ApplySavedConfig()
+	void WeaponsModule::ApplySaved()
 	{
-		if (!SessionConfig::IsLoaded()) return;
+		if (ModuleHost* host = g_host.load()) SyncSession(*host);
+		if (!Session().IsLoaded()) return;
 
 		size_t profileCount = 0;
 		{
@@ -2654,7 +2753,7 @@ namespace BetterCheats::Panels::Weapons
 			// player re-equips them.
 			g_profiles.clear();
 			++g_profileListGeneration;
-			const nlohmann::json known = SessionConfig::Get("playerWeapons.known", nlohmann::json::array());
+			const nlohmann::json known = Session().Get("playerWeapons.known", nlohmann::json::array());
 			if (known.is_array())
 			{
 				bool dropped = false;
@@ -2690,22 +2789,21 @@ namespace BetterCheats::Panels::Weapons
 			profileCount = g_profiles.size();
 		}
 
-		g_allInfiniteMagazine.store(SessionConfig::Get("playerWeapons.allInfiniteMagazine", false));
-		g_autoRestock.store(SessionConfig::Get("playerWeapons.autoRestock", false));
-		g_restockHidden.store(SessionConfig::Get("playerWeapons.restockHidden", true));
-		g_restockMags.store(SessionConfig::Get("playerWeapons.restockMags", 3.0f));
+		g_allInfiniteMagazine.store(Session().Get("playerWeapons.allInfiniteMagazine", false));
+		g_autoRestock.store(Session().Get("playerWeapons.autoRestock", false));
+		g_restockHidden.store(Session().Get("playerWeapons.restockHidden", true));
+		g_restockMags.store(Session().Get("playerWeapons.restockMags", 3.0f));
 
 		for (int g = 0; g < kGrenadeGlobalCount; ++g)
 			g_grenadeGlobalValue[g].store(
-				SessionConfig::Get(std::string("playerWeapons.") + kGrenadeGlobals[g].key + ".value", kGrenadeGlobals[g].defaultValue));
+				Session().Get(std::string("playerWeapons.") + kGrenadeGlobals[g].key + ".value", kGrenadeGlobals[g].defaultValue));
 
 		g_configApplied = true;
 
-		LOG_INFO("Weapons: applied saved config for session '%s' (%zu known weapons).", SessionConfig::GetSessionName().c_str(),
-		         profileCount);
+		LOG_INFO("Weapons: applied saved config for session '%s' (%zu known weapons).", Session().GetSessionName().c_str(), profileCount);
 	}
 
-	void RenderImGui(IModLoaderImGui* imgui, bool greyed)
+	void WeaponsModule::Render(IModLoaderImGui* imgui, bool greyed)
 	{
 		// A greyed page draws every control, with no values from the game and
 		// none of the saved settings.
@@ -2726,7 +2824,7 @@ namespace BetterCheats::Panels::Weapons
 		if (imgui->Checkbox("Infinite clip - ALL weapons", &allInfiniteMagazine))
 		{
 			g_allInfiniteMagazine.store(allInfiniteMagazine);
-			SessionConfig::Set("playerWeapons.allInfiniteMagazine", allInfiniteMagazine);
+			Session().Set("playerWeapons.allInfiniteMagazine", allInfiniteMagazine);
 		}
 		if (imgui->IsItemHovered())
 			imgui->SetTooltip("Holds the clip at full. It never empties, so it never reloads -- and\n"
@@ -2737,7 +2835,7 @@ namespace BetterCheats::Panels::Weapons
 		if (imgui->Checkbox("Keep ammo stocked", &autoRestock))
 		{
 			g_autoRestock.store(autoRestock);
-			SessionConfig::Set("playerWeapons.autoRestock", autoRestock);
+			Session().Set("playerWeapons.autoRestock", autoRestock);
 			g_restockFailures.store(0);
 			g_restockItem.store(nullptr); // re-baseline and re-seed on next tick
 			g_restockLast.store(-1);
@@ -2758,7 +2856,7 @@ namespace BetterCheats::Panels::Weapons
 			if (imgui->Checkbox("Keep it out of my inventory", &restockHidden))
 			{
 				g_restockHidden.store(restockHidden);
-				SessionConfig::Set("playerWeapons.restockHidden", restockHidden);
+				Session().Set("playerWeapons.restockHidden", restockHidden);
 			}
 			if (imgui->IsItemHovered())
 				imgui->SetTooltip("Stocks the hidden inventory instead of your visible one, so it costs\n"
@@ -2778,7 +2876,7 @@ namespace BetterCheats::Panels::Weapons
 				if (restockMags < 1.0f) restockMags = 1.0f;
 				if (restockMags > 100.0f) restockMags = 100.0f;
 				g_restockMags.store(restockMags);
-				SessionConfig::Set("playerWeapons.restockMags", restockMags);
+				Session().Set("playerWeapons.restockMags", restockMags);
 			}
 
 			imgui->Unindent(imgui->GetFrameHeight());
@@ -2919,13 +3017,13 @@ namespace BetterCheats::Panels::Weapons
 							for (int g = 0; g < kGrenadeRowCount; ++g)
 							{
 								profile.grenadeValues[g] = kGrenadeRows[g].defaultValue;
-								SessionConfig::Set(ConfigKey(profile, kGrenadeRows[g].key, "value"), kGrenadeRows[g].defaultValue);
+								Session().Set(ConfigKey(profile, kGrenadeRows[g].key, "value"), kGrenadeRows[g].defaultValue);
 							}
 							for (const GrenadePresetVal& v : preset.vals)
 							{
 								if (v.row < 0) break;
 								profile.grenadeValues[v.row] = v.value;
-								SessionConfig::Set(ConfigKey(profile, kGrenadeRows[v.row].key, "value"), v.value);
+								Session().Set(ConfigKey(profile, kGrenadeRows[v.row].key, "value"), v.value);
 							}
 							LOG_INFO("Weapons: applied grenade preset '%s' to '%s'", preset.label, profile.display.c_str());
 							profile.presetRow.ClearSelection();
@@ -2973,12 +3071,12 @@ namespace BetterCheats::Panels::Weapons
 							for (int g = 0; g < kGrenadeRowCount && g < count; ++g)
 							{
 								profile.grenadeValues[g] = f[g].value;
-								SessionConfig::Set(ConfigKey(profile, kGrenadeRows[g].key, "value"), f[g].value);
+								Session().Set(ConfigKey(profile, kGrenadeRows[g].key, "value"), f[g].value);
 							}
 							if (count > kGrenadeRowCount)
 							{
 								profile.infiniteCharges = f[kGrenadeRowCount].value != 0.0f;
-								SessionConfig::Set(ConfigKey(profile, "infiniteCharges", "enabled"), profile.infiniteCharges);
+								Session().Set(ConfigKey(profile, "infiniteCharges", "enabled"), profile.infiniteCharges);
 							}
 						};
 						// Only the built-ins above should be guarded against; a saved
@@ -3029,14 +3127,14 @@ namespace BetterCheats::Panels::Weapons
 							snprintf(out, cap, "Custom");
 						};
 
-						PluginPresets::RenderSavedRow(imgui, BetterCheats::g_presets, "grenade_saved_presets", presetGroup.c_str(),
-						                              presetFields, kGrenadePresetFieldCount, getLive, applyFields, isBuiltin,
-						                              computeSuggest, profile.presetRow);
+						PluginPresets::RenderSavedRow(imgui, g_presets, "grenade_saved_presets", presetGroup.c_str(), presetFields,
+						                              kGrenadePresetFieldCount, getLive, applyFields, isBuiltin, computeSuggest,
+						                              profile.presetRow);
 					}
 					imgui->Spacing();
 
 					if (imgui->Checkbox("Infinite charges", &profile.infiniteCharges))
-						SessionConfig::Set(ConfigKey(profile, "infiniteCharges", "enabled"), profile.infiniteCharges);
+						Session().Set(ConfigKey(profile, "infiniteCharges", "enabled"), profile.infiniteCharges);
 					if (imgui->IsItemHovered())
 						imgui->SetTooltip("Refills your charge bar to full the moment it drops.\n"
 						                  "Same top-up 'Infinite magazine' uses for ammo, not a\n"
@@ -3086,8 +3184,7 @@ namespace BetterCheats::Panels::Weapons
 							spec.labelReserve = grenadeLabelReserve;
 							spec.greyed       = greyed;
 
-							if (BetterCheats::UI::BuildRow(imgui, spec).changed)
-								SessionConfig::Set(ConfigKey(profile, def.key, "value"), value);
+							if (BetterCheats::UI::BuildRow(imgui, spec).changed) Session().Set(ConfigKey(profile, def.key, "value"), value);
 
 							imgui->PopID();
 						}
@@ -3099,11 +3196,11 @@ namespace BetterCheats::Panels::Weapons
 					if (imgui->SmallButton("Reset this weapon to stock"))
 					{
 						profile.infiniteCharges = false;
-						SessionConfig::Set(ConfigKey(profile, "infiniteCharges", "enabled"), false);
+						Session().Set(ConfigKey(profile, "infiniteCharges", "enabled"), false);
 						for (int g = 0; g < kGrenadeRowCount; ++g)
 						{
 							profile.grenadeValues[g] = kGrenadeRows[g].defaultValue;
-							SessionConfig::Set(ConfigKey(profile, kGrenadeRows[g].key, "value"), kGrenadeRows[g].defaultValue);
+							Session().Set(ConfigKey(profile, kGrenadeRows[g].key, "value"), kGrenadeRows[g].defaultValue);
 						}
 					}
 					imgui->SameLine(0.0f, -1.0f);
@@ -3168,7 +3265,7 @@ namespace BetterCheats::Panels::Weapons
 							if (BetterCheats::UI::BuildRow(imgui, spec).changed)
 							{
 								g_grenadeGlobalValue[g].store(value);
-								SessionConfig::Set(std::string("playerWeapons.") + def.key + ".value", value);
+								Session().Set(std::string("playerWeapons.") + def.key + ".value", value);
 							}
 
 							imgui->PopID();
@@ -3233,13 +3330,13 @@ namespace BetterCheats::Panels::Weapons
 							for (int a = 0; a < kAttrCount; ++a)
 							{
 								profile.values[a] = kAttrs[a].defaultValue;
-								SessionConfig::Set(ConfigKey(profile, kAttrs[a].key, "value"), kAttrs[a].defaultValue);
+								Session().Set(ConfigKey(profile, kAttrs[a].key, "value"), kAttrs[a].defaultValue);
 							}
 							for (const PresetVal& v : preset.vals)
 							{
 								if (v.attr < 0) break;
 								profile.values[v.attr] = v.value;
-								SessionConfig::Set(ConfigKey(profile, kAttrs[v.attr].key, "value"), v.value);
+								Session().Set(ConfigKey(profile, kAttrs[v.attr].key, "value"), v.value);
 							}
 							LOG_INFO("Weapons: applied preset '%s' to '%s'", preset.label, profile.display.c_str());
 							profile.presetRow.ClearSelection();
@@ -3286,17 +3383,17 @@ namespace BetterCheats::Panels::Weapons
 							for (int a = 0; a < kAttrCount && a < count; ++a)
 							{
 								profile.values[a] = f[a].value;
-								SessionConfig::Set(ConfigKey(profile, kAttrs[a].key, "value"), f[a].value);
+								Session().Set(ConfigKey(profile, kAttrs[a].key, "value"), f[a].value);
 							}
 							if (count > kAttrCount)
 							{
 								profile.oneHitKill = f[kAttrCount].value != 0.0f;
-								SessionConfig::Set(ConfigKey(profile, "oneHitKill", "enabled"), profile.oneHitKill);
+								Session().Set(ConfigKey(profile, "oneHitKill", "enabled"), profile.oneHitKill);
 							}
 							if (count > kAttrCount + 1)
 							{
 								profile.infiniteMagazine = f[kAttrCount + 1].value != 0.0f;
-								SessionConfig::Set(ConfigKey(profile, "infiniteMagazine", "enabled"), profile.infiniteMagazine);
+								Session().Set(ConfigKey(profile, "infiniteMagazine", "enabled"), profile.infiniteMagazine);
 							}
 						};
 						// Only the built-ins that actually apply to THIS weapon (same
@@ -3354,22 +3451,22 @@ namespace BetterCheats::Panels::Weapons
 							snprintf(out, cap, "Custom");
 						};
 
-						PluginPresets::RenderSavedRow(imgui, BetterCheats::g_presets, "weapon_saved_presets", presetGroup.c_str(),
-						                              presetFields, kWeaponPresetFieldCount, getLive, applyFields, isBuiltin,
-						                              computeSuggest, profile.presetRow);
+						PluginPresets::RenderSavedRow(imgui, g_presets, "weapon_saved_presets", presetGroup.c_str(), presetFields,
+						                              kWeaponPresetFieldCount, getLive, applyFields, isBuiltin, computeSuggest,
+						                              profile.presetRow);
 					}
 					imgui->Spacing();
 
 					// ---- per-weapon toggles --------------------------------------------
 					if (imgui->Checkbox("One Hit Kill", &profile.oneHitKill))
-						SessionConfig::Set(ConfigKey(profile, "oneHitKill", "enabled"), profile.oneHitKill);
+						Session().Set(ConfigKey(profile, "oneHitKill", "enabled"), profile.oneHitKill);
 					if (imgui->IsItemHovered())
 						imgui->SetTooltip("Overrides Damage with a flat 10000x while enabled. Turning it off\n"
 						                  "hands Damage back to the game (attachment bonuses included).");
 
 					imgui->SameLine(0.0f, -1.0f);
 					if (imgui->Checkbox("Infinite magazine", &profile.infiniteMagazine))
-						SessionConfig::Set(ConfigKey(profile, "infiniteMagazine", "enabled"), profile.infiniteMagazine);
+						Session().Set(ConfigKey(profile, "infiniteMagazine", "enabled"), profile.infiniteMagazine);
 
 					imgui->Spacing();
 
@@ -3514,8 +3611,7 @@ namespace BetterCheats::Panels::Weapons
 							spec.greyed       = greyed;
 
 							imgui->BeginDisabled(serverRow);
-							if (BetterCheats::UI::BuildRow(imgui, spec).changed)
-								SessionConfig::Set(ConfigKey(profile, def.key, "value"), value);
+							if (BetterCheats::UI::BuildRow(imgui, spec).changed) Session().Set(ConfigKey(profile, def.key, "value"), value);
 							imgui->EndDisabled();
 
 							imgui->PopID();
@@ -3536,12 +3632,12 @@ namespace BetterCheats::Panels::Weapons
 					{
 						profile.oneHitKill       = false;
 						profile.infiniteMagazine = false;
-						SessionConfig::Set(ConfigKey(profile, "oneHitKill", "enabled"), false);
-						SessionConfig::Set(ConfigKey(profile, "infiniteMagazine", "enabled"), false);
+						Session().Set(ConfigKey(profile, "oneHitKill", "enabled"), false);
+						Session().Set(ConfigKey(profile, "infiniteMagazine", "enabled"), false);
 						for (int a = 0; a < kAttrCount; ++a)
 						{
 							profile.values[a] = kAttrs[a].defaultValue;
-							SessionConfig::Set(ConfigKey(profile, kAttrs[a].key, "value"), kAttrs[a].defaultValue);
+							Session().Set(ConfigKey(profile, kAttrs[a].key, "value"), kAttrs[a].defaultValue);
 						}
 					}
 					imgui->SameLine(0.0f, -1.0f);

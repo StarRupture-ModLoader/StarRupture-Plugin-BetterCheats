@@ -165,7 +165,7 @@ static void ReleaseForShutGate()
 	Panels::Movement::Instance().ForgetWish();
 	FollowFlag(g_initRan.Mining, false, g_wasOn.Mining, nullptr, nullptr);
 	if (g_initRan.Mining) Panels::Tools::ForgetSettings();
-	FollowFlag(g_initRan.Weapons, false, g_wasOn.Weapons, &Panels::Weapons::ReleaseValues, nullptr);
+	FollowFlag(g_initRan.Weapons, false, g_wasOn.Weapons, [] { Panels::Weapons::Instance().OnDisabled(); }, nullptr);
 	FollowFlag(g_initRan.Wave, false, g_wasOn.Wave, &Panels::Wave::ReleaseValues, nullptr);
 	FollowFlag(g_initRan.Enemies, false, g_wasOn.Enemies, &Panels::Enemies::ReleaseValues, nullptr);
 	FollowFlag(g_initRan.PowerSection, false, g_wasOn.PowerSection, &Panels::Power::ReleaseValues, nullptr);
@@ -251,7 +251,7 @@ static void OnExperienceLoadComplete()
 		BetterCheats::Panels::Movement::Instance().ApplySaved();
 	if (g_initRan.Mining && BetterCheats::Features::Usable(BetterCheats::Features::Mining)) BetterCheats::Panels::Tools::ApplySavedConfig();
 	if (g_initRan.Weapons && BetterCheats::Features::Usable(BetterCheats::Features::Weapons))
-		BetterCheats::Panels::Weapons::ApplySavedConfig();
+		BetterCheats::Panels::Weapons::Instance().ApplySaved();
 	if (g_initRan.PowerSection && BetterCheats::Features::Usable(BetterCheats::Features::Power))
 		BetterCheats::Panels::Power::ApplySavedConfig();
 	if (g_initRan.Wave && BetterCheats::Features::Usable(BetterCheats::Features::Wave)) BetterCheats::Panels::Wave::ApplySavedConfig();
@@ -285,7 +285,11 @@ static void ForgetWorldSettings()
 		Panels::Movement::Instance().ApplySaved();
 	}
 	if (g_initRan.Mining) Panels::Tools::ApplySavedConfig();
-	if (g_initRan.Weapons) Panels::Weapons::ApplySavedConfig();
+	if (g_initRan.Weapons)
+	{
+		Panels::Weapons::Instance().ForgetWorld();
+		Panels::Weapons::Instance().ApplySaved();
+	}
 	if (g_initRan.Wave) Panels::Wave::ApplySavedConfig();
 	if (g_initRan.Enemies)
 	{
@@ -460,9 +464,10 @@ static void OnEngineTick(float deltaSeconds)
 			Panels::Tools::Tick(deltaSeconds);
 		else if (g_initRan.Mining)
 			Panels::Tools::RetryRelease();
-		if (FollowFlag(g_initRan.Weapons, Features::Usable(Features::Weapons), g_wasOn.Weapons, &Panels::Weapons::ReleaseValues,
-		               &Panels::Weapons::ApplySavedConfig))
-			Panels::Weapons::Tick(deltaSeconds);
+		if (FollowFlag(
+				g_initRan.Weapons, Features::Usable(Features::Weapons), g_wasOn.Weapons, [] { Panels::Weapons::Instance().OnDisabled(); },
+				[] { Panels::Weapons::Instance().ApplySaved(); }))
+			Panels::Weapons::Instance().Tick(deltaSeconds);
 		if (FollowFlag(g_initRan.Wave, Features::Usable(Features::Wave), g_wasOn.Wave, &Panels::Wave::ReleaseValues,
 		               &Panels::Wave::ApplySavedConfig))
 			Panels::Wave::Tick(deltaSeconds);
@@ -512,8 +517,8 @@ extern "C"
 		BetterCheats::Features::Declare(self, scanner);
 		BetterCheats::AOB::ResolveAll(self, scanner);
 		BetterCheats::Fields::Resolve(self, scanner);
-		BetterCheats::Fields::ResolveWeapons(self, scanner);
 		BetterCheats::Panels::Movement::Instance().ResolveRows(scanner, self);
+		BetterCheats::Panels::Weapons::Instance().ResolveRows(scanner, self);
 		BetterCheats::Features::ResolveSlotSize(self, scanner);
 		BetterCheats::Features::RecordBuilt();
 	}
@@ -585,7 +590,7 @@ extern "C"
 		LOG_INFO("Initializing Weapons panel...");
 		if (BetterCheats::Features::Built(BetterCheats::Features::Weapons))
 		{
-			BetterCheats::Panels::Weapons::Initialize();
+			BetterCheats::Panels::Weapons::Instance().Init(BetterCheats::BcHost());
 			g_initRan.Weapons = true;
 		}
 
@@ -721,7 +726,7 @@ extern "C"
 		if (g_initRan.Inventory) BetterCheats::Panels::Inventory::Shutdown();
 		if (g_initRan.StackSize) BetterCheats::Panels::Inventory::ShutdownStackSizes();
 		if (g_initRan.Movement) BetterCheats::Panels::Movement::Instance().Shutdown();
-		if (g_initRan.Weapons) BetterCheats::Panels::Weapons::Shutdown();
+		if (g_initRan.Weapons) BetterCheats::Panels::Weapons::Instance().Shutdown();
 		if (g_initRan.Wave) BetterCheats::Panels::Wave::Shutdown();
 		if (g_initRan.WindMute) BetterCheats::Panels::Wind::Shutdown();
 		if (g_initRan.Corp) BetterCheats::Panels::Corporations::Shutdown();

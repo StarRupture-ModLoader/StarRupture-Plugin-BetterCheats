@@ -34,7 +34,7 @@ namespace BetterCheats::Panels
 
 	void RenderPlayer_Weapon(IModLoaderImGui* imgui)
 	{
-		Features::Section(imgui, Features::Weapons, [&](bool greyed) { Weapons::RenderImGui(imgui, greyed); });
+		Features::Section(imgui, Features::Weapons, [&](bool greyed) { Weapons::Instance().Render(imgui, greyed); });
 	}
 
 	void RenderPlayer_Movement(IModLoaderImGui* imgui)
