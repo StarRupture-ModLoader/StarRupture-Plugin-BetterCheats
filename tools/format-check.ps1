@@ -23,8 +23,8 @@ param(
     [string]$ClangFormat
 )
 $ErrorActionPreference = 'Continue'
-# Report only until the formatting pass has landed: $enforced = $false prints the findings and exits 0.
-$enforced = $false
+# $enforced = $true exits 1 on a finding; $false prints the findings and exits 0.
+$enforced = $true
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
 
