@@ -278,10 +278,21 @@ namespace BetterCheats::Panels::Enemies
 			return g_getFragmentDataPtr(entityManager, handle, g_healthFragmentStruct);
 		}
 
+		// The controller is only an AAIController when the game gave this enemy
+		// one; anything else must not be read through AAIController's layout.
+		SDK::AAIController* AsAIController(SDK::AMassEnemyCharacterBase* actor)
+		{
+			SDK::AController* controller = actor->Controller;
+			if (!controller || !controller->IsA(SDK::AAIController::StaticClass()))
+				return nullptr;
+
+			return static_cast<SDK::AAIController*>(controller);
+		}
+
 		void EnforceDisableAI(SDK::AMassEnemyCharacterBase* actor, TrackedEnemy& enemy)
 		{
 			SDK::UMassAgentComponent* agent = enemy.agent.Get();
-			auto* aiController = static_cast<SDK::AAIController*>(actor->Controller);
+			SDK::AAIController* aiController = AsAIController(actor);
 			auto* brain = aiController ? aiController->BrainComponent : nullptr;
 
 			// The agent has no readable on/off state; the brain's tick has.
@@ -346,7 +357,7 @@ namespace BetterCheats::Panels::Enemies
 						if (SDK::UMassAgentComponent* agent = cache.agent.Get())
 							agent->Enable();
 
-						if (auto* aiController = static_cast<SDK::AAIController*>(actor->Controller))
+						if (SDK::AAIController* aiController = AsAIController(actor))
 						{
 							if (cache.brainTicked && aiController->BrainComponent)
 								aiController->BrainComponent->SetComponentTickEnabled(true);

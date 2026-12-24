@@ -5,4 +5,5 @@
 - Fixes: a world's cheat values (magazine and grenade sizes, machine power) no longer stay in effect after you load another world, save or server. Cheat settings are still kept for each save and come back after a RELOAD. Fly mode no longer leaves you passing through walls. The Self page buttons are fully visible. Windows and benches anywhere work again on newer game versions. The window and bench options pick out the right buildings on every game version.
 - Less stutter: less work every frame, most of all with the menu closed, and fewer and lighter background lookups while enemy cheats, stack sizes or weapon and tool stats are on. A value for something the game has not loaded yet is looked for again as soon as you first equip a weapon, tool or grenade; otherwise it can take up to 30 seconds to appear.
 - Fixes: features no longer stop working when the game spells an internal name with different capitals.
+- Fixes: a possible crash when the player's pawn, an enemy's controller, the game instance, the game state or a weapon data asset was not the kind of object the cheats expect. They now check first and skip the cheat instead.
 - Needs Mod Loader 1.24.0 or newer
