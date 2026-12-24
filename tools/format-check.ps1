@@ -29,8 +29,11 @@ $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
 
 $tool = $null
-if ($ClangFormat -and (Test-Path -LiteralPath $ClangFormat -PathType Leaf)) { $tool = $ClangFormat }
-elseif (-not $ClangFormat) { $tool = (Get-Command clang-format -ErrorAction SilentlyContinue).Source }
+if ($ClangFormat) {
+    if (-not (Test-Path -LiteralPath $ClangFormat -PathType Leaf)) { Write-Host ("format-check: clang-format not found at '{0}'" -f $ClangFormat); exit 1 }
+    $tool = $ClangFormat
+}
+else { $tool = (Get-Command clang-format -ErrorAction SilentlyContinue).Source }
 if (-not $tool) { Write-Host 'format-check: skipped, clang-format not found'; exit 0 }
 
 $source = '\.(c|cc|cpp|h|hpp|inl)$'
@@ -41,13 +44,25 @@ $files = @($tracked + $fresh | Where-Object { $_ -match $source -and $_ -notmatc
 
 $findings = @()
 foreach ($f in $files) {
-    $out = & $tool --dry-run --Werror --style=file $f 2>&1 | ForEach-Object { "$_" }
+    try {
+        $out = @(& $tool --dry-run --Werror --style=file $f 2>&1 | ForEach-Object { "$_" })
+    }
+    catch {
+        Write-Host ("format-check: cannot run clang-format: {0}" -f $_.Exception.Message)
+        exit 1
+    }
+    $code = $LASTEXITCODE
     $seen = @{}
     foreach ($o in $out) {
         if ($o -match '^(.+?):(\d+):\d+: (error|warning)') {
             $key = $Matches[2]
             if (-not $seen.ContainsKey($key)) { $seen[$key] = $true; $findings += ('{0}:{1}: format' -f $f, $key) }
         }
+    }
+    # A failed run that printed no finding line checked nothing: count it, never call it clean.
+    if ($code -ne 0 -and $seen.Count -eq 0) {
+        $first = ($out | Where-Object { $_ -and $_.Trim() } | Select-Object -First 1)
+        $findings += ('{0}: clang-format failed (exit {1}): {2}' -f $f, $code, $first)
     }
 }
 

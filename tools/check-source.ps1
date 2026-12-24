@@ -225,8 +225,6 @@ foreach ($fn in $found)
 
 $styleHits | ForEach-Object { Write-Host ("{0}: {1}" -f $styleLevel, $_) }
 $styleFailed = $styleLevel -eq 'error' -and $styleHits.Count -gt 0
-if ($styleFailed) {
-}
 
 if ($hits.Count -gt 0) {
     $hits | ForEach-Object { Write-Host $_ }
