@@ -62,6 +62,7 @@ namespace BetterCheats::Panels::Movement
 		// Movement's own values and saved presets: <Plugins>\BestMovement\<session>.json and
 		// <Plugins>\config\BestMovement-Presets.ini. Before Init the store holds nothing and writes nothing.
 		SessionStore         g_store{ "BestMovement" };
+		uint32_t             g_syncedGeneration = 0; // the host generation last followed; game thread only
 		PluginPresets::Store g_presets([](const char* msg) { LOG_WARN("%s", msg); });
 
 		SessionStore& Session()
@@ -78,13 +79,16 @@ namespace BetterCheats::Panels::Movement
 		// session is seen, what the host's files hold for it is copied across once.
 		void SyncSession(ModuleHost& host)
 		{
-			if (!host.SessionLoaded()) return;
+			const uint32_t generation = host.SessionGeneration();
+			if (generation == 0 || generation == g_syncedGeneration) return;
 
 			const std::string name = host.SessionName();
-			if (g_store.IsLoaded() && g_store.GetSessionName() == name) return;
-
-			g_store.Reload(name);
-			if (!name.empty()) MovementImport::ImportSession(host.Legacy().sessionDir, g_store, &LogImport);
+			if (!g_store.IsLoaded() || g_store.GetSessionName() != name)
+			{
+				g_store.Reload(name);
+				if (!name.empty()) MovementImport::ImportSession(host.Legacy().sessionDir, g_store, &LogImport);
+			}
+			g_syncedGeneration = generation;
 		}
 
 		constexpr float kDefaultFlySpeedMultiplier = 3.0f;

@@ -67,7 +67,7 @@ namespace
 		const char*       NoClipKey() override { return key.c_str(); }
 		void              SetNoClipKey(const char* combo) override { key = combo; }
 		const char*       DefaultNoClipKey() override { return "F9"; }
-		bool              SessionLoaded() override { return sessionLoaded; }
+		uint32_t          SessionGeneration() override { return sessionLoaded ? 1u : 0u; }
 		std::string       SessionName() override { return sessionName; }
 		ModuleLegacy      Legacy() override { return legacy; }
 		ModuleServerLink* ServerLink() override { return link; }

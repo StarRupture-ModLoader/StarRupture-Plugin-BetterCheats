@@ -82,10 +82,11 @@ namespace BetterCheats
 		virtual void        SetNoClipKey(const char* combo) = 0;
 		virtual const char* DefaultNoClipKey()              = 0;
 
-		// Game thread. Whether the host has loaded the values of the running session,
-		// and that session's name (empty for one that is not saved).
-		virtual bool        SessionLoaded() = 0;
-		virtual std::string SessionName()   = 0;
+		// Game thread. The host's session counter, which changes whenever the host loads or
+		// leaves a session and is 0 while none is loaded, and the loaded session's name
+		// (empty for one that is not saved). Cheap enough to read every frame; the name is not.
+		virtual uint32_t    SessionGeneration() = 0;
+		virtual std::string SessionName()       = 0;
 
 		// Where the host kept this module's values before the module kept its own.
 		virtual ModuleLegacy Legacy() = 0;

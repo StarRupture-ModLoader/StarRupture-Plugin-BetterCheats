@@ -60,7 +60,7 @@ namespace BetterCheats
 			void        SetNoClipKey(const char* combo) override { BetterCheatsConfig::Config::SetNoClipKey(combo); }
 			const char* DefaultNoClipKey() override { return BetterCheatsConfig::kDefaultNoClipKey; }
 
-			bool        SessionLoaded() override { return SessionConfig::IsLoaded(); }
+			uint32_t    SessionGeneration() override { return SessionConfig::Generation(); }
 			std::string SessionName() override { return SessionConfig::GetSessionName(); }
 
 			// The session folder is <Plugins>\BetterCheats; the presets file sits in <Plugins>\config.
