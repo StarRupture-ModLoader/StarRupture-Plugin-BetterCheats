@@ -3,6 +3,7 @@
 #include "map_field_macros.h"
 
 #include "Chimera_classes.hpp"
+#include "MassAIPrototypeEnemyRuntime_classes.hpp"
 
 // The rows the weapon feature shares with other features: the player's weapon,
 // inventory and health members, the weapon item data it and mining both read, and
