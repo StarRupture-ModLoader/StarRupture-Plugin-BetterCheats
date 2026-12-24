@@ -6,4 +6,5 @@
 - Less stutter: less work every frame, most of all with the menu closed, and fewer and lighter background lookups while enemy cheats, stack sizes or weapon and tool stats are on. A value for something the game has not loaded yet is looked for again as soon as you first equip a weapon, tool or grenade; otherwise it can take up to 30 seconds to appear.
 - Fixes: features no longer stop working when the game spells an internal name with different capitals.
 - Fixes: a possible crash when the player's pawn, an enemy's controller, the game instance, the game state or a weapon data asset was not the kind of object the cheats expect. They now check first and skip the cheat instead.
+- Saved presets: Save now asks for a name. A new name adds a preset; a name you already use shows "Save over <name>" and replaces that preset. A blank name, a name with ## in it or a built-in preset name is refused, and the red line says why. Rename follows the same rules. Presets files from earlier versions load as they are.
 - Needs Mod Loader 1.24.0 or newer
