@@ -226,6 +226,7 @@
     <ClInclude Include="..\modules\best_weapons\player_weapons.h" />
     <ClInclude Include="..\modules\best_weapons\weapons_import.h" />
     <ClInclude Include="..\modules\common\import_files.h" />
+    <ClInclude Include="..\modules\common\module_setup.h" />
     <ClInclude Include="plugin.h" />
     <ClInclude Include="plugin_config.h" />
     <ClInclude Include="plugin_helpers.h" />

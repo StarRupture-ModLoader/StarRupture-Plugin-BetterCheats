@@ -10,6 +10,7 @@
 #include "plugin_log.h"
 #include "plugin_presets.h"
 #include "module_host.h"
+#include "module_setup.h"
 #include "session_store.h"
 #include "ui_widgets.h"
 #include "attribute_compose.h"
@@ -41,16 +42,6 @@ namespace BetterCheats::Panels::Weapons
 		// reload can end it between two reads.
 		std::atomic<ModuleHost*> g_host{ nullptr };
 
-		void LogStoreLine(SessionStore::LogLevel level, const char* message)
-		{
-			switch (level)
-			{
-				case SessionStore::LogLevel::Debug: LOG_DEBUG("%s", message); break;
-				case SessionStore::LogLevel::Info: LOG_INFO("%s", message); break;
-				case SessionStore::LogLevel::Warn: LOG_WARN("%s", message); break;
-			}
-		}
-
 		// Weapons' own values and saved presets: <Plugins>\BestWeapons\<session>.json and
 		// <Plugins>\config\BestWeapons-Presets.ini. Before Init the store holds nothing and writes nothing.
 		SessionStore         g_store{ "BestWeapons" };
@@ -62,25 +53,10 @@ namespace BetterCheats::Panels::Weapons
 			return g_store;
 		}
 
-		void LogImport(const std::string& line)
-		{
-			LOG_INFO("%s", line.c_str());
-		}
-
-		// Game thread. Follows the host to the session it has loaded: the first time a named
-		// session is seen, what the host's files hold for it is copied across once.
+		// Game thread. Follows the host to the session it has loaded.
 		void SyncSession(ModuleHost& host)
 		{
-			const uint32_t generation = host.SessionGeneration();
-			if (generation == 0 || generation == g_syncedGeneration) return;
-
-			const std::string name = host.SessionName();
-			if (!g_store.IsLoaded() || g_store.GetSessionName() != name)
-			{
-				g_store.Reload(name);
-				if (!name.empty()) WeaponsImport::ImportSession(host.Legacy().sessionDir, g_store, &LogImport);
-			}
-			g_syncedGeneration = generation;
+			ModuleSetup::SyncSession(host, g_store, g_syncedGeneration, &WeaponsImport::ImportSession);
 		}
 
 		// ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingStretchProp
@@ -2626,18 +2602,9 @@ namespace BetterCheats::Panels::Weapons
 	{
 		g_host.store(&host);
 
-		g_store.SetLogger(&LogStoreLine);
-		g_store.Initialize();
-		{
-			const std::filesystem::path ownDir(g_store.GetDirectory());
-
-			WeaponsImport::GlobalPaths paths;
-			paths.markerFile    = (ownDir / "imported.marker").string();
-			paths.legacyPresets = host.Legacy().presetsFile;
-			paths.ownPresets    = (ownDir.parent_path() / "config" / "BestWeapons-Presets.ini").string();
-			WeaponsImport::ImportPresets(paths, &LogImport);
-			g_presets.LoadFile(paths.ownPresets.c_str());
-		}
+		ModuleSetup::InitStore<WeaponsImport::GlobalPaths>(host, g_store, g_presets, "BestWeapons-Presets.ini",
+		                                                   [](const WeaponsImport::GlobalPaths& paths, const WeaponsImport::LogFn& log)
+		                                                   { return WeaponsImport::ImportPresets(paths, log); });
 
 		if (IPluginSelf* self = host.Self()) self->hooks->World->RegisterOnBeforeWorldEndPlay(&OnBeforeWorldEndPlay);
 	}

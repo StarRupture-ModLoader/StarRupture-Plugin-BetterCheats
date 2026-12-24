@@ -7,6 +7,7 @@
 int RunBuildingIdsTest();
 int RunCdoRetryTest();
 int RunModuleInterfaceTest();
+int RunModuleSetupTest();
 int RunHandoverPureTest();
 int RunMovementImportTest();
 int RunWeaponsImportTest();
@@ -23,8 +24,9 @@ int main()
 	const Test tests[] = {
 		{ "building_ids_test", &RunBuildingIdsTest },       { "cdo_retry_test", &RunCdoRetryTest },
 		{ "handover_pure_test", &RunHandoverPureTest },     { "module_interface_test", &RunModuleInterfaceTest },
-		{ "movement_import_test", &RunMovementImportTest }, { "server_protocol_test", &RunServerProtocolTest },
-		{ "session_store_test", &RunSessionStoreTest },     { "weapons_import_test", &RunWeaponsImportTest },
+		{ "module_setup_test", &RunModuleSetupTest },       { "movement_import_test", &RunMovementImportTest },
+		{ "server_protocol_test", &RunServerProtocolTest }, { "session_store_test", &RunSessionStoreTest },
+		{ "weapons_import_test", &RunWeaponsImportTest },
 	};
 
 	int failedFiles = 0;

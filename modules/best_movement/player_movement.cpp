@@ -6,6 +6,7 @@
 #include "plugin_log.h"
 #include "plugin_presets.h"
 #include "module_host.h"
+#include "module_setup.h"
 #include "movement_import.h"
 #include "session_store.h"
 #include "keybind_picker.h"
@@ -49,16 +50,6 @@ namespace BetterCheats::Panels::Movement
 		// reload can end it between two reads.
 		std::atomic<ModuleHost*> g_host{ nullptr };
 
-		void LogStoreLine(SessionStore::LogLevel level, const char* message)
-		{
-			switch (level)
-			{
-				case SessionStore::LogLevel::Debug: LOG_DEBUG("%s", message); break;
-				case SessionStore::LogLevel::Info: LOG_INFO("%s", message); break;
-				case SessionStore::LogLevel::Warn: LOG_WARN("%s", message); break;
-			}
-		}
-
 		// Movement's own values and saved presets: <Plugins>\BestMovement\<session>.json and
 		// <Plugins>\config\BestMovement-Presets.ini. Before Init the store holds nothing and writes nothing.
 		SessionStore         g_store{ "BestMovement" };
@@ -70,25 +61,10 @@ namespace BetterCheats::Panels::Movement
 			return g_store;
 		}
 
-		void LogImport(const std::string& line)
-		{
-			LOG_INFO("%s", line.c_str());
-		}
-
-		// Game thread. Follows the host to the session it has loaded: the first time a named
-		// session is seen, what the host's files hold for it is copied across once.
+		// Game thread. Follows the host to the session it has loaded.
 		void SyncSession(ModuleHost& host)
 		{
-			const uint32_t generation = host.SessionGeneration();
-			if (generation == 0 || generation == g_syncedGeneration) return;
-
-			const std::string name = host.SessionName();
-			if (!g_store.IsLoaded() || g_store.GetSessionName() != name)
-			{
-				g_store.Reload(name);
-				if (!name.empty()) MovementImport::ImportSession(host.Legacy().sessionDir, g_store, &LogImport);
-			}
-			g_syncedGeneration = generation;
+			ModuleSetup::SyncSession(host, g_store, g_syncedGeneration, &MovementImport::ImportSession);
 		}
 
 		constexpr float kDefaultFlySpeedMultiplier = 3.0f;
@@ -1694,18 +1670,9 @@ namespace BetterCheats::Panels::Movement
 	{
 		g_host.store(&host);
 
-		g_store.SetLogger(&LogStoreLine);
-		g_store.Initialize();
-		{
-			const std::filesystem::path ownDir(g_store.GetDirectory());
-
-			MovementImport::GlobalPaths paths;
-			paths.markerFile    = (ownDir / "imported.marker").string();
-			paths.legacyPresets = host.Legacy().presetsFile;
-			paths.ownPresets    = (ownDir.parent_path() / "config" / "BestMovement-Presets.ini").string();
-			MovementImport::ImportPresets(paths, &LogImport);
-			g_presets.LoadFile(paths.ownPresets.c_str());
-		}
+		ModuleSetup::InitStore<MovementImport::GlobalPaths>(host, g_store, g_presets, "BestMovement-Presets.ini",
+		                                                    [](const MovementImport::GlobalPaths& paths, const MovementImport::LogFn& log)
+		                                                    { return MovementImport::ImportPresets(paths, log); });
 
 		// Seed before the panel or the tick is registered. Left to the lazy callers, Tick
 		// and RenderImGui can race the once-check and one of them reads zeroed values.
