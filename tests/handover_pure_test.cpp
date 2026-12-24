@@ -4,6 +4,7 @@
 
 #include "../modules/common/handover_pure.h"
 
+#include <cmath>
 #include <cstdio>
 #include <algorithm>
 #include <cstring>
@@ -1352,6 +1353,68 @@ namespace
 	}
 }
 
+namespace
+{
+	// The grenade damage curve: the plugin writes the captured originals times the factor and
+	// releases by writing the originals back. Undoing by the ratio is only the leftover path, so
+	// this measures how far it drifts: floats, the Damage row's range 0.10 to 100, a factor
+	// applied on top of another one.
+	struct RatioError
+	{
+		double chained = 0.0; // k1 then k2 applied in place, undone by 1 / (k1 * k2)
+		double single  = 0.0; // one factor, undone by its ratio
+		double stepped = 0.0; // k1 then k2 in place, undone by 1 / k2 then 1 / k1
+	};
+
+	RatioError MeasureRatioError()
+	{
+		const float      original[] = { 0.5f, 1.0f, 2.0f, 3.7f, 10.0f, 25.0f, 100.0f, 1234.5f };
+		constexpr size_t n          = sizeof(original) / sizeof(original[0]);
+		constexpr int    steps      = 60;
+		RatioError       worst;
+		for (int i = 0; i <= steps; ++i)
+		{
+			const float k1 = 0.10f * std::pow(1000.0f, static_cast<float>(i) / steps); // 0.10 .. 100
+			for (int j = 0; j <= steps; ++j)
+			{
+				const float k2 = 0.10f * std::pow(1000.0f, static_cast<float>(j) / steps);
+				float       chained[n], single[n], stepped[n];
+				ScalePoints(original, chained, n, k1);
+				ScalePoints(chained, chained, n, k2);
+				std::copy(chained, chained + n, stepped);
+				UndoScaleByRatio(chained, n, k1 * k2);
+				UndoScaleByRatio(stepped, n, k2);
+				UndoScaleByRatio(stepped, n, k1);
+				ScalePoints(original, single, n, k1);
+				UndoScaleByRatio(single, n, k1);
+				for (size_t p = 0; p < n; ++p)
+				{
+					worst.chained = std::max(worst.chained, std::fabs((chained[p] - original[p]) / double(original[p])));
+					worst.single  = std::max(worst.single, std::fabs((single[p] - original[p]) / double(original[p])));
+					worst.stepped = std::max(worst.stepped, std::fabs((stepped[p] - original[p]) / double(original[p])));
+				}
+			}
+		}
+		return worst;
+	}
+
+	void GrenadeRatioArithmetic()
+	{
+		const RatioError e = MeasureRatioError();
+		// A float has 24 bits: one rounding is at most 6e-8 relative. A few roundings stay far below
+		// anything a player could see (a point of damage in a million).
+		CHECK(e.single < 3e-7);
+		CHECK(e.stepped < 1e-6);
+		CHECK(e.chained < 1e-6);
+		// Writing the captured originals back is exact.
+		const float original[] = { 0.5f, 3.7f, 1234.5f };
+		float       out[3];
+		ScalePoints(original, out, 3, 0.37f);
+		std::copy(original, original + 3, out);
+		CHECK(std::memcmp(out, original, sizeof(out)) == 0);
+	}
+}
+
 int RunHandoverPureTest()
 {
 	ReadingRows();
@@ -1383,6 +1446,8 @@ int RunHandoverPureTest()
 	SavedPairRestart();
 	EntryWinsOverPair();
 	OldBaseline();
+
+	GrenadeRatioArithmetic();
 
 	if (g_failed == 0) std::printf("all checks passed\n");
 	return g_failed == 0 ? 0 : 1;
