@@ -62,15 +62,15 @@ namespace BetterCheats::DevProbe
 			if (frame.Flush(now, closed)) OnClosed(now, closed);
 		}
 
-		void OnClosed(double now, const WorstFrameSummary& s)
+		void OnClosed(double now, const WorstFrameSummary& win)
 		{
-			periodCount += s.count;
-			periodTotal += s.avg * static_cast<double>(s.count);
-			if (s.worst > periodWorst) periodWorst = s.worst;
-			if (s.worst >= kSlowMs && now - lastLine >= kLineGapSeconds)
+			periodCount += win.count;
+			periodTotal += win.avg * static_cast<double>(win.count);
+			if (win.worst > periodWorst) periodWorst = win.worst;
+			if (win.worst >= kSlowMs && now - lastLine >= kLineGapSeconds)
 			{
 				lastLine = now;
-				LOG_INFO("[dev] slow frame: %s worst=%.2f avg=%.2f runs=%u", label, s.worst, s.avg, s.count);
+				LOG_INFO("[dev] slow frame: %s worst=%.2f avg=%.2f runs=%u", label, win.worst, win.avg, win.count);
 			}
 		}
 
