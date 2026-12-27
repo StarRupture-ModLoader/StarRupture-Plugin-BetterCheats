@@ -979,6 +979,8 @@ namespace
 			const bool owned[kSections] = { true, true };
 			for (const Step& s : ShutdownPlan(owned, kSections, true))
 				CHECK(s.kind == StepKind::SaveSettings || s.kind == StepKind::Unmap);
+			const bool none[kSections] = {};
+			CHECK(ShutdownPlan(none, kSections, true).size() == 1); // a section this copy does not own is not saved: only the unmap
 			rig.Shutdown(side, kNoCrash, true);
 			CHECK(rig.StoreIs(2.0f, 3.0f) && rig.OwnedBy(side));
 			CHECK(rig.Get(side)->lists[0].Size() == 1 && rig.pair.valid); // the pair is saved

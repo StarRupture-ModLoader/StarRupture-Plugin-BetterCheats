@@ -18,9 +18,13 @@ namespace BetterCheats::Panels::Weapons
 	Handover::SectionHandover& Section();
 	void                       TickHandover();
 
+	// Tells the standalone this BetterCheats knows the handover. Runs in PluginInit before the
+	// "disabled" return, so a BetterCheats that is off or has no section here is not taken for an old one.
+	void AdvertiseHandover();
+
 #ifdef BETTERCHEATS_DEV_LOGS
 	// Dev builds only: the dev menu's stand-in for a standalone copy. The module publishes the
-	// state on its next tick. Nothing in BetterCheats reads it yet.
+	// state on its next tick, and the registry answers that the standalone is running.
 	void SetPretendStandalone(bool wants);
 	bool PretendStandalone();
 #endif

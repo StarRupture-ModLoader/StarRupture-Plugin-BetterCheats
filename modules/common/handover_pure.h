@@ -430,8 +430,9 @@ namespace BetterCheats::Handover
 		std::vector<Step> plan;
 		if (gameClosingOrOffThread)
 		{
+			// Only a section this copy owns: the file of another copy's section is not ours to write.
 			for (int i = 0; i < sections; ++i)
-				plan.push_back({ StepKind::SaveSettings, i });
+				if (owned[i]) plan.push_back({ StepKind::SaveSettings, i });
 			plan.push_back({ StepKind::Unmap, -1 });
 			return plan;
 		}

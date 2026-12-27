@@ -21,8 +21,9 @@ namespace BetterCheats::Panels
 {
 	void RenderDev_Standalone(IModLoaderImGui* imgui)
 	{
-		imgui->TextWrapped("Pretend a standalone copy of a module is loaded. This only publishes its state to the shared "
-		                   "record; BetterCheats itself reads nothing from it yet.");
+		imgui->TextWrapped("Pretend a standalone copy of a module is loaded and wants the section. It publishes its state "
+		                   "to the shared record and shows up as running (version \"dev\") in the plugin registry, so the "
+		                   "module hands its section over, and takes it back when the box is cleared.");
 		imgui->Spacing();
 
 		bool movement = Movement::PretendStandalone();

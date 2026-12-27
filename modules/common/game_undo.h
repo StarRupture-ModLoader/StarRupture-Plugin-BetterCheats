@@ -145,15 +145,20 @@ namespace BetterCheats
 		// The stock value for a row on an object: the entry's if there is one, else the live value.
 		float StockOr(SDK::UObject* obj, const std::string& row, float live) const
 		{
+			if (m_list.Entries().empty()) return live; // no object name to build when there is nothing to find
 			const Handover::UndoEntry* e = m_list.Find(IdOf(obj), row);
 			return e ? e->stock : live;
 		}
 
-		bool HasEntry(SDK::UObject* obj, const std::string& row) const { return m_list.Has(IdOf(obj), row); }
+		bool HasEntry(SDK::UObject* obj, const std::string& row) const { return !m_list.Entries().empty() && m_list.Has(IdOf(obj), row); }
 
 		// Rule 2 for one row, or for all of them (the list is empty afterwards).
-		Handover::UndoList::RowUndo UndoRow(SDK::UObject* obj, const std::string& row) { return m_list.UndoRow(m_store, IdOf(obj), row); }
-		Handover::UndoReport        UndoAll()
+		Handover::UndoList::RowUndo UndoRow(SDK::UObject* obj, const std::string& row)
+		{
+			if (m_list.Entries().empty()) return Handover::UndoList::RowUndo::NoEntry;
+			return m_list.UndoRow(m_store, IdOf(obj), row);
+		}
+		Handover::UndoReport UndoAll()
 		{
 			const Handover::UndoReport report = m_list.UndoAll(m_store);
 			m_store.bindings.clear();

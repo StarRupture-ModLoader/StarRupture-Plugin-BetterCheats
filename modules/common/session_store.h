@@ -66,12 +66,12 @@ namespace BetterCheats
 		// empty). Force-commits what the previous session left dirty first.
 		// With an empty name it runs unsaved; an unsaved session that is already
 		// running keeps what was staged in it.
-		void Reload(const std::string& sessionName);
+		void Reload(const std::string& sessionName) { Reload(sessionName, true); }
 
 		// Reads the current session's file again, so what another copy of this module wrote
-		// since the last load is what Get() returns. What is staged and not yet written goes to
-		// the file first, as in Reload(). An unnamed session keeps what it holds; nothing loaded
-		// stays unloaded.
+		// since the last load is what Get() returns. What is staged and not yet written is dropped,
+		// not written: the copy that wrote the file last is the one the file belongs to. An unnamed
+		// session keeps what it holds; nothing loaded stays unloaded.
 		void ReloadFromDisk();
 
 		// True once Reload() or StartUnsaved() has made a config available.
@@ -104,6 +104,8 @@ namespace BetterCheats
 		void Commit(bool force = false);
 
 	private:
+		void Reload(const std::string& sessionName, bool commitFirst);
+
 		using Clock = std::chrono::steady_clock;
 
 		std::string GetConfigPathLocked() const;

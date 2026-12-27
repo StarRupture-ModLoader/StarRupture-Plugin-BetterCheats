@@ -2,6 +2,7 @@
 
 #include "handover_runtime.h"
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 
@@ -51,6 +52,38 @@ namespace BetterCheats::Handover
 		RegistrySource m_source;
 		const char*    m_name;
 	};
+
+#ifdef BETTERCHEATS_DEV_LOGS
+	// Dev builds only, for the dev menu's pretend standalone: while `pretend` is set the registry
+	// answers that the standalone is running, so the section really releases and takes back.
+	class PretendRegistry final : public IModRegistry
+	{
+	public:
+		PretendRegistry(IModRegistry& real, const std::atomic<bool>& pretend) : m_real(real), m_pretend(pretend) {}
+
+		bool Missing() override { return !m_pretend.load() && m_real.Missing(); }
+
+		bool OtherRunning(int section, char* version, size_t cap) override
+		{
+			if (!m_pretend.load()) return m_real.OtherRunning(section, version, cap);
+			if (version && cap > 0)
+			{
+				const char text[] = "dev";
+				size_t     n      = sizeof(text) < cap ? sizeof(text) : cap;
+				for (size_t i = 0; i + 1 < n; ++i)
+					version[i] = text[i];
+				version[n - 1] = '\0';
+			}
+			return true;
+		}
+
+		bool OldBuiltInRunning(int section) override { return !m_pretend.load() && m_real.OldBuiltInRunning(section); }
+
+	private:
+		IModRegistry&            m_real;
+		const std::atomic<bool>& m_pretend;
+	};
+#endif
 
 	// The loader's net mode numbers (EPluginNetMode), kept here as plain values so this
 	// file needs no loader header; handover_plugin.h checks them against the enum.

@@ -158,11 +158,11 @@ namespace BetterCheats
 		StartUnsavedLocked();
 	}
 
-	void SessionStore::Reload(const std::string& sessionName)
+	void SessionStore::Reload(const std::string& sessionName, bool commitFirst)
 	{
 		// Flush whatever the outgoing session left dirty before switching;
 		// otherwise the reset below drops an edit still waiting out the debounce.
-		Commit(true);
+		if (commitFirst) Commit(true);
 
 		if (sessionName.empty())
 		{
@@ -238,7 +238,7 @@ namespace BetterCheats
 	{
 		const std::string name = GetSessionName();
 		if (!IsLoaded() || name.empty()) return;
-		Reload(name);
+		Reload(name, false);
 	}
 
 	bool SessionStore::IsLoaded() const

@@ -243,7 +243,7 @@ int RunSessionStoreTest()
 		CHECK(nlohmann::json::parse(ReadAll(base / "Edge" / "Next.json")).value("a", 0) == 3);
 	}
 
-	// ReloadFromDisk reads what another store wrote since the last load, and writes what is staged first.
+	// ReloadFromDisk reads what another store wrote since the last load, and drops what is staged (it is not written).
 	{
 		SessionStore first("Shared");
 		SessionStore second("Shared");
@@ -259,8 +259,8 @@ int RunSessionStoreTest()
 
 		second.Set("staged", 7);
 		second.ReloadFromDisk();
-		CHECK(second.Get("staged", 0) == 7);
-		CHECK(nlohmann::json::parse(ReadAll(base / "Shared" / "W.json")).value("staged", 0) == 7);
+		CHECK(second.Get("staged", 0) == 0);
+		CHECK(nlohmann::json::parse(ReadAll(base / "Shared" / "W.json")).value("staged", 0) == 0);
 
 		SessionStore none("None");
 		none.Initialize(baseDir);

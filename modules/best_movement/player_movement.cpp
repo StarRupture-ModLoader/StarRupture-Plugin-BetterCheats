@@ -511,7 +511,8 @@ namespace BetterCheats::Panels::Movement
 
 		// BetterCheats's side of the section handover (handover_runtime.h). The module acts on the game
 		// only while it owns the section; every change of ownership runs through the plan.
-		constexpr const char* kStandaloneName = "Best Movement";
+		constexpr const char* kStandaloneName   = "Best Movement"; // the name in the page texts
+		constexpr const char* kStandalonePlugin = "BestMovement";  // the name the loader's registry knows it by
 
 		class MovementOps final : public Handover::SectionOps
 		{
@@ -531,16 +532,19 @@ namespace BetterCheats::Panels::Movement
 
 		MovementOps               g_ops;
 		Handover::LoaderHandle    g_loader{ nullptr, [] { return BetterCheats::GetLocalCharacter() != nullptr; } };
-		Handover::RegistryAdapter g_registry{ Handover::LoaderRegistrySource(g_loader), kStandaloneName };
+		Handover::RegistryAdapter g_registry{ Handover::LoaderRegistrySource(g_loader), kStandalonePlugin };
 		Handover::WorldFacts      g_world{ Handover::LoaderWorldSource(g_loader) };
-		Handover::SectionHandover g_section{ { 0, kStandaloneName }, g_ops, g_registry, g_world };
-		bool                      g_failureLogged = false;
-
 #ifdef BETTERCHEATS_DEV_LOGS
 		// The dev menu's pretend standalone: set from the render thread, published to the record on the next tick.
-		std::atomic<bool> g_pretendWants{ false };
-		std::atomic<bool> g_pretendPending{ false };
+		// While it is on, the registry source also answers that the standalone is running.
+		std::atomic<bool>         g_pretendWants{ false };
+		std::atomic<bool>         g_pretendPending{ false };
+		Handover::PretendRegistry g_sectionRegistry{ g_registry, g_pretendWants };
+#else
+		Handover::RegistryAdapter& g_sectionRegistry = g_registry;
 #endif
+		Handover::SectionHandover g_section{ { 0, kStandaloneName }, g_ops, g_sectionRegistry, g_world };
+		bool                      g_failureLogged = false;
 
 		// Detects a respawn/world change and drops every composed slot before
 		// anything below tries to Apply/Release against an attribute set that may
@@ -1956,7 +1960,8 @@ namespace BetterCheats::Panels::Movement
 			// Puts back what no-clip and the attribute overrides changed, and writes the
 			// stock values back into the raw component and actor fields, without
 			// unregistering anything. Shutdown ends with it, and OnDisabled calls it.
-			void ReleaseValues();
+			// False when a step threw: the undo list then still holds what it could not put back.
+			bool ReleaseValues();
 		};
 	}
 
@@ -2039,8 +2044,10 @@ namespace BetterCheats::Panels::Movement
 		g_noClipWanted.store(false);
 	}
 
-	void MovementModule::ReleaseValues()
+	bool MovementModule::ReleaseValues()
 	{
+		bool clean = true;
+
 		// Leaving a character permanently non-colliding would outlive the plugin,
 		// so put it back, unless it is gone or another character has replaced it.
 		try
@@ -2049,10 +2056,18 @@ namespace BetterCheats::Panels::Movement
 
 			SDK::ACrCharacterPlayerBase* altered = AlteredCharacter();
 			if (g_active && altered && (!character || character == altered)) Disable(altered);
+		}
+		catch (...)
+		{
+			clean = false;
+		}
 
-			// Everything the rows changed (attributes and raw fields) goes back through the undo
-			// list. It finds each value through the object that holds it, so a pawn that was
-			// replaced since is simply dropped.
+		// Everything the rows changed (attributes and raw fields) goes back through the undo
+		// list. It finds each value through the object that holds it, so a pawn that was
+		// replaced since is simply dropped. A throw above does not skip it, and a throw here
+		// leaves the entries in place for the section to report.
+		try
+		{
 			g_undo.UndoAll();
 			for (int a = 0; a < kAttrCount; ++a)
 				g_composedAttrs[a].Forget();
@@ -2060,14 +2075,22 @@ namespace BetterCheats::Panels::Movement
 		}
 		catch (...)
 		{
+			clean = false;
 		}
 
 		ForgetAltered();
+		return clean;
 	}
 
 	Handover::SectionHandover& Section()
 	{
 		return g_section;
+	}
+
+	void AdvertiseHandover()
+	{
+		g_record.Open("Movement");
+		if (Handover::Record* record = g_record.Get()) Handover::InitBuiltIn(*record);
 	}
 
 	void TickHandover()
@@ -2092,7 +2115,8 @@ namespace BetterCheats::Panels::Movement
 	{
 		BetterCheats::RecordGameThread();
 
-		if (!g_section.Owns()) return;
+		// A failed section does nothing more this run (TickHandover logs it once).
+		if (!g_section.Owns() || g_section.Failed()) return;
 
 		ModuleHost* host = g_host.load();
 		if (!host) return;
@@ -2273,8 +2297,7 @@ namespace BetterCheats::Panels::Movement
 
 	bool MovementOps::UndoList()
 	{
-		static_cast<MovementModule&>(Instance()).ReleaseValues();
-		return true;
+		return static_cast<MovementModule&>(Instance()).ReleaseValues();
 	}
 
 	bool MovementOps::DropMemory()

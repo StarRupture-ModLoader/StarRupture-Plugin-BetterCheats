@@ -480,7 +480,11 @@ static void OnEngineTick(float deltaSeconds)
 			Panels::Inventory::TickStackSizes();
 		if (FollowFlag(
 				g_initRan.Movement, Features::Usable(Features::Movement), g_wasOn.Movement,
-				[] { Panels::Movement::Instance().OnDisabled(); }, [] { Panels::Movement::Instance().ApplySaved(); },
+				[] { Panels::Movement::Instance().OnDisabled(); },
+				[]
+				{
+					if (Panels::Movement::Section().Owns()) Panels::Movement::Instance().ApplySaved();
+				},
 				[] { Panels::Movement::Instance().OnEnabled(); }))
 			Panels::Movement::Instance().Tick(deltaSeconds);
 		if (Features::Usable(Features::Skills))
@@ -494,7 +498,10 @@ static void OnEngineTick(float deltaSeconds)
 			Panels::Tools::RetryRelease();
 		if (FollowFlag(
 				g_initRan.Weapons, Features::Usable(Features::Weapons), g_wasOn.Weapons, [] { Panels::Weapons::Instance().OnDisabled(); },
-				[] { Panels::Weapons::Instance().ApplySaved(); }))
+				[]
+				{
+					if (Panels::Weapons::Section().Owns()) Panels::Weapons::Instance().ApplySaved();
+				}))
 			Panels::Weapons::Instance().Tick(deltaSeconds);
 		if (FollowFlag(g_initRan.Wave, Features::Usable(Features::Wave), g_wasOn.Wave, &Panels::Wave::ReleaseValues,
 		               &Panels::Wave::ApplySavedConfig))
@@ -569,6 +576,10 @@ extern "C"
 
 		LOG_INFO("Initializing config...");
 		BetterCheatsConfig::Config::Initialize(self);
+
+		// Before the "disabled" return: a copy that is off still knows the handover (plan rule 8).
+		BetterCheats::Panels::Movement::AdvertiseHandover();
+		BetterCheats::Panels::Weapons::AdvertiseHandover();
 
 		// Read only after Initialize: IsEnabled() has no plugin handle before it.
 		if (!BetterCheatsConfig::Config::IsEnabled())

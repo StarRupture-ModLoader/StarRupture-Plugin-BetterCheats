@@ -730,7 +730,8 @@ namespace BetterCheats::Panels::Weapons
 
 		// BetterCheats's side of the section handover (handover_runtime.h). The module acts on the game
 		// only while it owns the section; every change of ownership runs through the plan.
-		constexpr const char* kStandaloneName = "Best Weapons";
+		constexpr const char* kStandaloneName   = "Best Weapons"; // the name in the page texts
+		constexpr const char* kStandalonePlugin = "BestWeapons";  // the name the loader's registry knows it by
 
 		class WeaponsOps final : public Handover::SectionOps
 		{
@@ -750,16 +751,20 @@ namespace BetterCheats::Panels::Weapons
 
 		WeaponsOps                g_ops;
 		Handover::LoaderHandle    g_loader{ nullptr, [] { return BetterCheats::GetLocalCharacter() != nullptr; } };
-		Handover::RegistryAdapter g_registry{ Handover::LoaderRegistrySource(g_loader), kStandaloneName };
+		Handover::RegistryAdapter g_registry{ Handover::LoaderRegistrySource(g_loader), kStandalonePlugin };
 		Handover::WorldFacts      g_world{ Handover::LoaderWorldSource(g_loader) };
-		Handover::SectionHandover g_section{ { 1, kStandaloneName }, g_ops, g_registry, g_world };
-		bool                      g_failureLogged = false;
-
 #ifdef BETTERCHEATS_DEV_LOGS
 		// The dev menu's pretend standalone: set from the render thread, published to the record on the next tick.
-		std::atomic<bool> g_pretendWants{ false };
-		std::atomic<bool> g_pretendPending{ false };
+		// While it is on, the registry source also answers that the standalone is running.
+		std::atomic<bool>         g_pretendWants{ false };
+		std::atomic<bool>         g_pretendPending{ false };
+		Handover::PretendRegistry g_sectionRegistry{ g_registry, g_pretendWants };
+#else
+		Handover::RegistryAdapter& g_sectionRegistry = g_registry;
 #endif
+
+		Handover::SectionHandover g_section{ { 1, kStandaloneName }, g_ops, g_sectionRegistry, g_world };
+		bool                      g_failureLogged = false;
 
 		// Magazine Size composes separately from the other nine rows: the clip-size
 		// getter reads LastEquippedWeaponData->BaseMagazine.Value directly (a plain
@@ -865,6 +870,9 @@ namespace BetterCheats::Panels::Weapons
 
 		FloatSlot SlotOf(IPluginObjectProperties* props, SDK::UObject* object, PluginPropertyHandle property)
 		{
+			// A loader whose property table lacks a function gives no slot: the row stays off (the
+			// caller's dev line says so once) instead of calling through a null pointer.
+			if (!props->GetFloatProperty || !props->GetPropertyRawPtr || !props->GetPropertySize) return {};
 			double raw = 0.0;
 			if (!props->GetFloatProperty(object, property, &raw)) return {};
 			void* slot = props->GetPropertyRawPtr(object, property);
@@ -971,6 +979,31 @@ namespace BetterCheats::Panels::Weapons
 		}
 #endif
 
+		/// A throw ability granted while the class default held the cheat speed copied that speed, so it
+		/// matches what we want and holds no undo entry of its own. Puts `restored` on it when it still
+		/// holds the `cheat` speed, for a slider back at default, a release and a shutdown. Game thread only.
+		void HandThrowInstanceBack(IPluginObjectProperties* props, PluginPropertyHandle property, SDK::UObject* object, double cheat,
+		                           double restored)
+		{
+			double raw = 0.0;
+			if (!props->GetFloatProperty(object, property, &raw)) return;
+			if (BetterCheats::LiveValueNeedsWrite(raw, cheat) || !BetterCheats::LiveValueNeedsWrite(raw, restored)) return;
+			const FloatSlot slot = SlotOf(props, object, property);
+			if (slot.ptr) slot.Write(static_cast<float>(restored));
+		}
+
+		/// The same for every held instance, once the class default has been undone: `stock` and `cheat`
+		/// are what its entry recorded. Call before the held instances are forgotten.
+		void HandThrowInstancesBack(double stock, double cheat)
+		{
+			IPluginHooks*            hooks = GetHooks();
+			IPluginObjectProperties* props = hooks ? hooks->ObjectProperties : nullptr;
+			const CdoFieldHandle&    h     = g_grenadeGlobalHandle[kGrenadeThrowForce];
+			if (!props || !h.ok) return;
+			for (int i = 0; i < g_throwInstanceCount; ++i)
+				if (SDK::UObject* object = g_throwInstance[i].Get()) HandThrowInstanceBack(props, h.property, object, cheat, stock);
+		}
+
 		/// Brings every live throw ability to the speed the class default holds
 		/// (`wanted`, already composed from the slider). `cdo` is the class default
 		/// object, read back for the dev line. Writes only while the slider is off
@@ -1003,6 +1036,23 @@ namespace BetterCheats::Panels::Weapons
 
 			if (active) g_throwInstanceWritten = true;
 
+			// Back at default: the class default is already undone (the caller ran its row first), so the
+			// speed it holds now is what an instance that copied the cheat speed gets back.
+			double     restored = 0.0;
+			const bool handBack = !active && g_throwInstanceWritten && props->GetFloatProperty(cdo, property, &restored);
+
+			// What the class default's entry says, for an instance that copied our speed from it.
+			// A copy: the list grows while the instances are written.
+			BetterCheats::Handover::UndoEntry classEntry;
+			bool                              hasClassEntry = false;
+			if (active)
+				if (const BetterCheats::Handover::UndoEntry* e =
+				        g_undo.List().Find(BetterCheats::GameUndo::IdOf(cdo), GlobalRowName(kGrenadeThrowForce)))
+				{
+					classEntry    = *e;
+					hasClassEntry = true;
+				}
+
 			double live[kLiveObjectMax];
 			int    liveCount = 0;
 			for (int i = 0; i < g_throwInstanceCount; ++i)
@@ -1011,13 +1061,26 @@ namespace BetterCheats::Panels::Weapons
 				double        raw    = 0.0;
 				if (!object || !props->GetFloatProperty(object, property, &raw)) continue;
 
-				if (active && BetterCheats::LiveValueNeedsWrite(raw, wanted))
+				if (active)
 				{
 					const FloatSlot slot = SlotOf(props, object, property);
-					if (slot.ptr) g_undo.Write(object, slot.ptr, kThrowSpeedRow, static_cast<float>(wanted), slot.kind);
+
+					// Granted while the class default held a cheat speed: that copy has no entry, and
+					// recording it as stock would make the cheat speed the stock. The class default's
+					// stock is the instance's too, so put it back first and let the write record it.
+					const bool copiedCheat = hasClassEntry && !g_undo.HasEntry(object, kThrowSpeedRow) &&
+					                         raw != static_cast<double>(classEntry.stock) && classEntry.IsWritten(static_cast<float>(raw));
+					if (slot.ptr && (copiedCheat || BetterCheats::LiveValueNeedsWrite(raw, wanted)))
+					{
+						if (copiedCheat) slot.Write(classEntry.stock);
+						g_undo.Write(object, slot.ptr, kThrowSpeedRow, static_cast<float>(wanted), slot.kind);
+					}
 				}
-				else if (!active && g_throwInstanceWritten)
+				else if (g_throwInstanceWritten)
+				{
 					g_undo.UndoRow(object, kThrowSpeedRow);
+					if (handBack) HandThrowInstanceBack(props, property, object, wanted, restored);
+				}
 
 				if (props->GetFloatProperty(object, property, &raw)) live[liveCount++] = raw;
 			}
@@ -1349,7 +1412,21 @@ namespace BetterCheats::Panels::Weapons
 		// Game thread only.
 		void HandBackRows()
 		{
+			// The throw abilities that copied the cheat speed from the class default hold no entry; what
+			// the class default's entry says is the only record of that speed and of its stock.
+			bool   handThrowBack = false;
+			double throwStock    = 0.0;
+			double throwCheat    = 0.0;
+			for (const BetterCheats::Handover::UndoEntry& e : g_undo.List().Entries())
+				if (e.row == GlobalRowName(kGrenadeThrowForce))
+				{
+					handThrowBack = true;
+					throwStock    = e.stock;
+					throwCheat    = e.LastWritten();
+				}
+
 			g_undo.UndoAll();
+			if (handThrowBack) HandThrowInstancesBack(throwStock, throwCheat);
 			for (int a = 0; a < kAttrCount; ++a)
 				g_composed[a].Forget();
 			for (int g = 0; g < kGrenadeSlotCount; ++g)
@@ -1366,11 +1443,11 @@ namespace BetterCheats::Panels::Weapons
 			if (!worldName || _stricmp(worldName, kChimeraMainWorldName) != 0) return;
 
 			// Off the game thread there is nothing safe to write; the undo list keeps the entries
-			// and hands the values back at the next new character.
+			// and hands the values back at the next new character. The falloff state stays too: it
+			// holds the curve's originals, which its release needs, and checks the curve before writing.
 			if (!BetterCheats::IsGameThread())
 			{
 				g_composedGrenadeBaseDamage.Forget();
-				ForgetGrenadeFalloff();
 				for (int g = 0; g < kGrenadeSlotCount; ++g)
 					g_composedGrenadeGlobal[g].Forget();
 				ForgetThrowInstances();
@@ -1766,8 +1843,8 @@ namespace BetterCheats::Panels::Weapons
 
 			// Hands every composed attribute and grenade value back to the game,
 			// keeping the callbacks. The section's undo-list step runs it; OnDisabled calls it when
-			// the Weapons section is switched off while the game runs.
-			void ReleaseValues();
+			// the Weapons section is switched off while the game runs. False when a step threw.
+			bool ReleaseValues();
 		};
 	}
 
@@ -1795,6 +1872,12 @@ namespace BetterCheats::Panels::Weapons
 		return g_section;
 	}
 
+	void AdvertiseHandover()
+	{
+		g_record.Open("Weapons");
+		if (Handover::Record* record = g_record.Get()) Handover::InitBuiltIn(*record);
+	}
+
 	void TickHandover()
 	{
 #ifdef BETTERCHEATS_DEV_LOGS
@@ -1816,7 +1899,8 @@ namespace BetterCheats::Panels::Weapons
 	{
 		BetterCheats::RecordGameThread();
 
-		if (!g_section.Owns()) return;
+		// A failed section does nothing more this run (TickHandover logs it once).
+		if (!g_section.Owns() || g_section.Failed()) return;
 
 		ModuleHost* host = g_host.load();
 		if (!host) return;
@@ -1830,7 +1914,19 @@ namespace BetterCheats::Panels::Weapons
 		// through UCrSaveSubsystem, which needs the game thread. It returns false there,
 		// so the config silently never loads and NOTHING persists. Retry from the engine
 		// tick, which is the game thread.
-		if (!g_configApplied && Session().IsLoaded()) ApplySaved();
+		if (!g_configApplied && Session().IsLoaded())
+		{
+			try
+			{
+				ApplySaved();
+			}
+			catch (...)
+			{
+				// A bad saved value would throw again on every tick: keep what is applied and stop retrying.
+				g_configApplied = true;
+				LOG_WARN("Weapons: the saved settings could not be applied; they are not retried this run.");
+			}
+		}
 
 		{
 			std::lock_guard<std::mutex> lock(g_profilesMutex);
@@ -2282,16 +2378,19 @@ namespace BetterCheats::Panels::Weapons
 		g_store.StartUnsaved();
 	}
 
-	void WeaponsModule::ReleaseValues()
+	bool WeaponsModule::ReleaseValues()
 	{
 		// Everything the rows changed goes back through the undo list. It finds each value through the
 		// object that holds it, so a set, data asset or ability that is gone since is simply dropped.
+		// A throw leaves the entries in the list, and the section reports the failed step.
 		try
 		{
 			HandBackRows();
+			return true;
 		}
 		catch (...)
 		{
+			return false;
 		}
 	}
 
@@ -2381,8 +2480,7 @@ namespace BetterCheats::Panels::Weapons
 	// row back.
 	bool WeaponsOps::UndoList()
 	{
-		static_cast<WeaponsModule&>(Instance()).ReleaseValues();
-		return true;
+		return static_cast<WeaponsModule&>(Instance()).ReleaseValues();
 	}
 
 	// What the rows changed is in the undo list, which keeps the stock of each; the rows keep no
