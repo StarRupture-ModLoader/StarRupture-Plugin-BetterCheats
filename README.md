@@ -125,7 +125,7 @@ Each row defaults to 1.00x, except Cap and Floor, which show off until you chang
 
 - Zipline Speed cascades into Base Speed (Ramp Up, how fast you get up to zipline speed, is its own row); each stays editable afterwards. Move Speed does not copy into the Walk, Sprint, Crouch and Aiming rows: the game already applies it to each, so those rows are a second multiplier on top.
 - Move Speed Cap is the highest Move Speed multiplier the game will apply (stock 10.00). Floor is the minimum Move Speed value (stock 0.00). Each is set to the number shown, not multiplied. Cap can only lower the limit; neither raises Move Speed.
-- Finer rows stay greyed until the stock values are read (load a save). The baseline is captured once and saved per save.
+- Finer rows stay greyed until the stock values are read (load a save). The stock values are read again each time you load a save.
 - **Reset all movement attributes** clears everything.
 - Presets: **My Player Enhancements** (slightly faster, higher jump, cheaper dodge, quicker stamina; recreates the pak mod of the same name that Update 2 broke), **Sonic Mode** (very fast, the one in the shot), **Moon Hop** (low gravity, no fall damage) and **Endless Momentum** (near-free dodge and double jump, fast stamina regen).
 

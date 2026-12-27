@@ -39,6 +39,9 @@ namespace BetterCheats
 #if BETTERCHEATS_DEV_BUILD
 		// DEV — the game's own cheat manager, debug builds only
 		Dev_CheatManager,
+#elif defined(BETTERCHEATS_DEV_LOGS)
+		// DEV — stand-in for a standalone copy, dev builds only
+		Dev_Standalone,
 #endif
 
 		COUNT

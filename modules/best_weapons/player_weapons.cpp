@@ -726,6 +726,12 @@ namespace BetterCheats::Panels::Weapons
 		BetterCheats::GameUndo     g_undo;
 		BetterCheats::SharedRecord g_record;
 
+#ifdef BETTERCHEATS_DEV_LOGS
+		// The dev menu's pretend standalone: set from the render thread, published to the record on the next tick.
+		std::atomic<bool> g_pretendWants{ false };
+		std::atomic<bool> g_pretendPending{ false };
+#endif
+
 		// Magazine Size composes separately from the other nine rows: the clip-size
 		// getter reads LastEquippedWeaponData->BaseMagazine.Value directly (a plain
 		// FScalableFloat.Value on the weapon TYPE's data asset CDO), not the GAS
@@ -1740,6 +1746,19 @@ namespace BetterCheats::Panels::Weapons
 		};
 	}
 
+#ifdef BETTERCHEATS_DEV_LOGS
+	void SetPretendStandalone(bool wants)
+	{
+		g_pretendWants.store(wants);
+		g_pretendPending.store(true);
+	}
+
+	bool PretendStandalone()
+	{
+		return g_pretendWants.load();
+	}
+#endif
+
 	Module& Instance()
 	{
 		static WeaponsModule module;
@@ -1749,6 +1768,13 @@ namespace BetterCheats::Panels::Weapons
 	void WeaponsModule::Tick(float deltaSeconds)
 	{
 		BetterCheats::RecordGameThread();
+
+#ifdef BETTERCHEATS_DEV_LOGS
+		if (g_pretendPending.exchange(false))
+			if (Handover::Record* record = g_record.Get())
+				Handover::PublishStandalone(*record,
+				                            g_pretendWants.load() ? Handover::StandaloneState::Wants : Handover::StandaloneState::Absent);
+#endif
 
 		ModuleHost* host = g_host.load();
 		if (!host) return;

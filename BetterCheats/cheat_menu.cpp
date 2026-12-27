@@ -49,6 +49,8 @@ namespace
 		"  Crafters", "  Power",         "  Logistic Drones", "  Rail Drones", "MISC",    "  Misc",
 #if BETTERCHEATS_DEV_BUILD
 		"DEV",        "  Cheat Manager",
+#elif defined(BETTERCHEATS_DEV_LOGS)
+		"DEV",        "  Standalone",
 #endif
 	};
 	constexpr int kSidebarLabelCount = static_cast<int>(sizeof(kSidebarLabels) / sizeof(kSidebarLabels[0]));
@@ -403,6 +405,9 @@ namespace BetterCheats
 #if BETTERCHEATS_DEV_BUILD
 		NavGroup("DEV");
 		NavItem(imgui, "  Cheat Manager", MenuCategory::Dev_CheatManager, navWidth);
+#elif defined(BETTERCHEATS_DEV_LOGS)
+		NavGroup("DEV");
+		NavItem(imgui, "  Standalone", MenuCategory::Dev_Standalone, navWidth);
 #endif
 	}
 
@@ -435,6 +440,8 @@ namespace BetterCheats
 			case MenuCategory::Misc: Panels::RenderMisc(imgui); break;
 #if BETTERCHEATS_DEV_BUILD
 			case MenuCategory::Dev_CheatManager: Panels::RenderDev_CheatManager(imgui); break;
+#elif defined(BETTERCHEATS_DEV_LOGS)
+			case MenuCategory::Dev_Standalone: Panels::RenderDev_Standalone(imgui); break;
 #endif
 			default: break;
 		}
