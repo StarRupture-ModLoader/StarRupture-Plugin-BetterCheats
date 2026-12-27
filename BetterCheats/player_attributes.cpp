@@ -510,11 +510,14 @@ namespace BetterCheats::Panels::Attributes
 
 #ifdef BETTERCHEATS_DEV_LOGS
 			++g_maxHealthRepairCount;
+			SDK::FGameplayAttributeData* currentHealth =
+				AttrOf(Fields::CrCharacterPlayerBase_HealthAttributes, Fields::CrHealthAttributeSet_CurrentHealth, character);
 			LOG_INFO("[dev] Max Health diverged: seen cur=%.1f base=%.1f, wrote cur=%.1f base=%.1f, wanted=%.1f, %.2fs since last write, "
-			         "fastRepairs=%d, repair #%d",
+			         "fastRepairs=%d, repair #%d, health=%.1f/%.1f",
 			         static_cast<double>(seenCurrent), static_cast<double>(seenBase), static_cast<double>(wroteCurrent),
 			         static_cast<double>(wroteBase), static_cast<double>(g_maxHealthWanted),
-			         static_cast<double>(g_maxHealthSecondsSinceWrite), g_maxHealthFastRepairs, g_maxHealthRepairCount);
+			         static_cast<double>(g_maxHealthSecondsSinceWrite), g_maxHealthFastRepairs, g_maxHealthRepairCount,
+			         static_cast<double>(currentHealth ? currentHealth->CurrentValue : -1.0f), static_cast<double>(seenCurrent));
 #endif
 			if (!g_maxHealthRepairLogged)
 			{
