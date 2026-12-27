@@ -121,4 +121,47 @@ namespace BetterCheats
 	{
 		return SessionApplySkipReason(isMainWorld, name) == SessionSkip::None;
 	}
+
+	// Peak horizontal speed over the second after a gait change (dev speed log).
+	// Observe() opens a window when the gait differs from the last one seen, which
+	// drops any window still running; Due() is true once, kSpeedSettleMs after the
+	// window opened; Close() ends it so one change logs once.
+	constexpr unsigned long long kSpeedSettleMs = 1000;
+
+	class SpeedSettleWindow
+	{
+	public:
+		/// Opens a window when `gait` differs from the last one seen; any window still running is dropped.
+		void Observe(int gait, unsigned long long nowMs)
+		{
+			if (gait == m_gait) return;
+			m_gait    = gait;
+			m_startMs = nowMs;
+			m_peak    = 0.0f;
+			m_open    = true;
+		}
+
+		/// Folds one velocity sample into the peak while a window is open.
+		void AddSample(float vx, float vy)
+		{
+			if (!m_open) return;
+			const float speed = std::sqrt(vx * vx + vy * vy);
+			if (speed > m_peak) m_peak = speed;
+		}
+
+		/// True once the window has run kSpeedSettleMs.
+		bool Due(unsigned long long nowMs) const { return m_open && nowMs >= m_startMs && nowMs - m_startMs >= kSpeedSettleMs; }
+
+		/// Ends the window, so one gait change logs once.
+		void Close() { m_open = false; }
+
+		/// The peak horizontal speed seen in the window.
+		float Peak() const { return m_peak; }
+
+	private:
+		int                m_gait    = -1;
+		unsigned long long m_startMs = 0;
+		float              m_peak    = 0.0f;
+		bool               m_open    = false;
+	};
 }
