@@ -161,8 +161,7 @@ namespace BetterCheats::Handover
 
 	// ---- What the panel reads -----------------------------------------------------------
 
-	constexpr size_t kVersionCap = 32;
-	constexpr size_t kTextCap    = 256;
+	constexpr size_t kTextCap = 256;
 
 	// One section's state for the panel. All zeros is a valid, idle state.
 	struct UiState
@@ -358,12 +357,12 @@ namespace BetterCheats::Handover
 		// releases the section; nothing on the ticks in between.
 		void DevLogTick(const Facts& f, const char* version)
 		{
-			const std::string registry = RegistryText(f.registryMissing, f.otherRunning, version);
-			if (registry != m_devRegistry)
+			if (RegistryNews(m_devAnswer, m_devAnswerSeen, f.registryMissing, f.otherRunning, version))
 			{
-				m_devRegistry = registry;
-				LOG_INFO("%s", RegistryLine(m_config.standaloneName, registry).c_str());
+				m_devRegistry = RegistryText(f.registryMissing, f.otherRunning, version);
+				LOG_INFO("%s", RegistryLine(m_config.standaloneName, m_devRegistry).c_str());
 			}
+			const std::string& registry = m_devRegistry;
 			if (m_failed) return;
 			if (m_decision.act == Act::Take) LOG_INFO("%s", TakeLine(m_config.standaloneName, registry).c_str());
 			if (m_decision.act == Act::Release) LOG_INFO("%s", ReleaseLine(m_config.standaloneName, m_decision.release, registry).c_str());
@@ -458,7 +457,9 @@ namespace BetterCheats::Handover
 		bool       m_failed     = false;
 		StepKind   m_failedStep = StepKind::SetOwner;
 #ifdef BETTERCHEATS_DEV_LOGS
-		std::string m_devRegistry; // the last registry text printed
+		RegistryAnswer m_devAnswer; // the last registry answer seen
+		bool           m_devAnswerSeen = false;
+		std::string    m_devRegistry; // its text, built when it changed (empty before the first tick)
 #endif
 	};
 }

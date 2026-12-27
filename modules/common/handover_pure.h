@@ -12,6 +12,9 @@
 // the game. Nothing in the plugin calls it yet.
 namespace BetterCheats::Handover
 {
+	// The longest standalone version text the registry hands back (with the end).
+	constexpr size_t kVersionCap = 32;
+
 	// ---- The shared record --------------------------------------------------------------
 
 	enum class Side : uint8_t

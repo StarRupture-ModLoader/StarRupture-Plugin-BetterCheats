@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstring>
 #include <functional>
+#include <limits>
 #include <string>
 #include <thread>
 #include <utility>
@@ -834,12 +835,36 @@ namespace
 		CHECK(ReleaseLine("Best Weapons", ReleaseReason::DevSwitch, running).find("reason=dev-switch") != std::string::npos);
 		CHECK(ReleaseLine("Best Weapons", ReleaseReason::SectionOff, running).find("reason=section-off") != std::string::npos);
 		CHECK(ReleaseLine("Best Weapons", ReleaseReason::Shutdown, running).find("reason=shutdown") != std::string::npos);
+		// A section that never ticked has no registry text: the line ends at the reason, no stray space.
+		CHECK(ReleaseLine("Best Weapons", ReleaseReason::Shutdown, std::string()) ==
+		      "[dev] handover release: section=Best Weapons reason=shutdown");
+
+		// The registry text is built only for a changed answer: same answer twice is news once.
+		{
+			RegistryAnswer last;
+			bool           seen = false;
+			CHECK(RegistryNews(last, seen, false, true, "1.2.3"));
+			CHECK(!RegistryNews(last, seen, false, true, "1.2.3"));
+			CHECK(RegistryNews(last, seen, false, true, "1.2.4"));
+			CHECK(RegistryNews(last, seen, false, false, "1.2.4"));
+			CHECK(!RegistryNews(last, seen, false, false, "9.9.9")); // the version counts only while running
+			CHECK(RegistryNews(last, seen, true, false, ""));
+			CHECK(!RegistryNews(last, seen, true, true, "1.0.0")); // missing wins over running
+			CHECK(RegistryNews(last, seen, false, true, ""));
+			CHECK(!RegistryNews(last, seen, false, true, nullptr));
+		}
+
 		CHECK(RegistryLine("Best Weapons", "registry=missing") == "[dev] handover registry: section=Best Weapons registry=missing");
 
 		CHECK(UndoLine(UndoLogKind::Commit, "MoveSpeed", 1.0f, 1.5f) == "[dev] undo commit: row=MoveSpeed before=1.0000 after=1.5000");
 		CHECK(UndoLine(UndoLogKind::Restore, "MaxEnergy", 460.0f, 230.0f) ==
 		      "[dev] undo restore: row=MaxEnergy before=460.0000 after=230.0000");
 		CHECK(UndoLine(UndoLogKind::Left, "MoveSpeed", 2.0f, 2.0f) == "[dev] undo left: row=MoveSpeed before=2.0000 after=2.0000");
+
+		// The worst case: two values at the float limit print in full, nothing cut.
+		CHECK(
+			UndoLine(UndoLogKind::Commit, "Row", std::numeric_limits<float>::max(), -std::numeric_limits<float>::max()) ==
+			"[dev] undo commit: row=Row before=340282346638528859811704183484516925440.0000 after=-340282346638528859811704183484516925440.0000");
 
 		// A commit is news unless the same value is written again over an entry that has it.
 		CHECK(CommitIsNews(Prepared::Created, false));
