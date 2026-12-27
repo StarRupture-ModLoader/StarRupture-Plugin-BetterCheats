@@ -157,7 +157,7 @@ static void ReleaseForShutGate()
 	Panels::Building::ForgetSettings();
 	FollowFlag(g_initRan.Inventory, false, g_wasOn.Inventory, &Panels::Inventory::ReleaseValues, nullptr);
 	FollowFlag(g_initRan.StackSize, false, g_wasOn.StackSize, &Panels::Inventory::ReleaseStackSizes, nullptr);
-	FollowFlag(g_initRan.Movement, false, g_wasOn.Movement, [] { Panels::Movement::ReleaseValues(true); }, nullptr);
+	FollowFlag(g_initRan.Movement, false, g_wasOn.Movement, [] { Panels::Movement::ReleaseValues(); }, nullptr);
 	// A denied section keeps the no-clip choice; a shut gate does not.
 	Panels::Movement::ForgetNoClipWish();
 	FollowFlag(g_initRan.Mining, false, g_wasOn.Mining, nullptr, nullptr);
@@ -444,7 +444,7 @@ static void OnEngineTick(float deltaSeconds)
 		               &Panels::Inventory::ApplySavedStackConfig))
 			Panels::Inventory::TickStackSizes();
 		if (FollowFlag(
-				g_initRan.Movement, Features::Usable(Features::Movement), g_wasOn.Movement, [] { Panels::Movement::ReleaseValues(true); },
+				g_initRan.Movement, Features::Usable(Features::Movement), g_wasOn.Movement, [] { Panels::Movement::ReleaseValues(); },
 				&Panels::Movement::ApplySavedConfig))
 			Panels::Movement::Tick(deltaSeconds);
 		if (Features::Usable(Features::Skills))

@@ -1615,7 +1615,7 @@ namespace BetterCheats::Panels::Movement
 			return;
 		}
 
-		ReleaseValues(false);
+		ReleaseValues();
 		ForgetNoClipWish();
 	}
 
@@ -1628,7 +1628,7 @@ namespace BetterCheats::Panels::Movement
 		g_noClipWanted.store(false);
 	}
 
-	void ReleaseValues(bool restoreRaw)
+	void ReleaseValues()
 	{
 		// Leaving a character permanently non-colliding would outlive the plugin,
 		// so put it back, unless it is gone or another character has replaced it.
@@ -1684,10 +1684,10 @@ namespace BetterCheats::Panels::Movement
 			}
 
 			// The raw component and actor fields are written straight into the game's
-			// objects, so a section switched off at runtime has to put them back itself.
-			// Shutdown does not (restoreRaw false): at process exit the pointers may be stale.
+			// objects, so a section switched off at runtime and a RELOAD have to put
+			// them back themselves; the saved values are applied again on init.
 			// MaxEnergy was handed back with the composed overrides above.
-			if (restoreRaw && character)
+			if (character)
 				for (int r = 0; r < kRawCount; ++r)
 				{
 					// A row just reset to 1x may still owe its restore.
