@@ -14,6 +14,7 @@
 #include "player_inventory.h"
 #include "player_items.h"
 #include "../modules/best_movement/player_movement.h"
+#include "handover_runtime.h"
 #include "module_host_bc.h"
 #include "player_skills.h"
 #include "player_tools.h"
@@ -31,6 +32,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 #include "Engine_classes.hpp"
 #include "plugin_map.h"
 #include "map_fields.h"
@@ -271,8 +273,7 @@ static void OnExperienceLoadComplete()
 		BetterCheats::Panels::Inventory::ApplySavedConfig();
 	if (g_initRan.StackSize && BetterCheats::Features::Usable(BetterCheats::Features::StackSize))
 		BetterCheats::Panels::Inventory::ApplySavedStackConfig();
-	if (g_initRan.Movement && BetterCheats::Features::Usable(BetterCheats::Features::Movement))
-		BetterCheats::Panels::Movement::Instance().ApplySaved();
+	if (g_initRan.Movement) BetterCheats::Panels::Movement::Section().OnNewSave();
 	if (g_initRan.Mining && BetterCheats::Features::Usable(BetterCheats::Features::Mining)) BetterCheats::Panels::Tools::ApplySavedConfig();
 	if (g_initRan.Weapons && BetterCheats::Features::Usable(BetterCheats::Features::Weapons))
 		BetterCheats::Panels::Weapons::Instance().ApplySaved();
@@ -388,6 +389,9 @@ static void OnEngineTick(float deltaSeconds)
 
 	// Every feature below shares one character lookup.
 	BetterCheats::LocalCharacterScope localCharacter;
+
+	// Who owns each section is settled before any gate (rule 9).
+	if (g_initRan.Movement) BetterCheats::Panels::Movement::TickHandover();
 
 	// Applies a pending Escape/Q close request. Must run here, on the game
 	// tick, never from inside the panel's own render callback -- see
@@ -738,6 +742,16 @@ extern "C"
 			g_self->hooks->World->UnregisterOnExperienceLoadComplete(&OnExperienceLoadComplete);
 			g_self->hooks->World->UnregisterOnAfterWorldEndPlay(&OnAfterWorldEndPlay);
 			g_self->hooks->World->UnregisterOnWorldBeginPlay(&OnWorldBeginPlay);
+		}
+
+		// Every section's shutdown plan, in one call, before anything else is torn down. Add each
+		// section's handover to this list.
+		if (g_initRan.Movement)
+		{
+			BetterCheats::Handover::SectionHandover* sections[] = { &BetterCheats::Panels::Movement::Section() };
+			if (!BetterCheats::Handover::SectionHandover::ShutdownAll(sections, static_cast<int>(std::size(sections)),
+			                                                          !BetterCheats::IsGameThread()))
+				LOG_WARN("BetterCheats: a section could not undo its changes at shutdown.");
 		}
 
 		// Read before GameContext::Shutdown forgets it.

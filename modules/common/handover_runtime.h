@@ -327,6 +327,9 @@ namespace BetterCheats::Handover
 		// Any thread. False only while a write overlaps every try; `out` is then unchanged.
 		bool Snapshot(UiState& out) const { return m_snapshot.Load(out); }
 
+		// Whether BetterCheats owns the section now: the module acts on the game only then. Game thread.
+		bool Owns() const { return (m_record ? m_record : &m_local)->owner == Owner::BuiltIn; }
+
 		bool     Failed() const { return m_failed; }
 		StepKind FailedStep() const { return m_failedStep; }
 

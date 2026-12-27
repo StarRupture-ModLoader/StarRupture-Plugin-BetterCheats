@@ -322,6 +322,22 @@ namespace
 		CHECK(rig.log.entries.empty());
 	}
 
+	void OwnsFollowsTheRecord()
+	{
+		Rig rig;
+		CHECK(!rig.movement.Owns() && !rig.weapons.Owns()); // before the first tick nobody owns anything
+		rig.movement.Tick();
+		CHECK(rig.movement.Owns() && !rig.weapons.Owns());
+
+		rig.reg.running[0]         = true;
+		rig.rec[0].standaloneState = StandaloneState::Wants;
+		rig.movement.Tick(); // the standalone wants it: released
+		CHECK(!rig.movement.Owns());
+
+		rig.rec[0].owner = Owner::Standalone;
+		CHECK(!rig.movement.Owns());
+	}
+
 	void ShutdownOrder()
 	{
 		Rig rig;
@@ -806,6 +822,7 @@ int RunHandoverRuntimeTest()
 	TakeOrder();
 	ReleaseOrder();
 	NewSaveAndCharacter();
+	OwnsFollowsTheRecord();
 	ShutdownOrder();
 	ShutdownNotOwned();
 	ShutdownClosing();

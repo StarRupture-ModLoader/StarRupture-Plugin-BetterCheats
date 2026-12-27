@@ -3,6 +3,8 @@
 #include "movement_fields.h"
 #include "game_undo.h"
 #include "shared_record.h"
+#include "handover_plugin.h"
+#include "handover_runtime.h"
 #include "stock_pair.h"
 #include "map_field_macros.h"
 #include "player_fields.h"
@@ -506,6 +508,33 @@ namespace BetterCheats::Panels::Movement
 		// state every copy of this module in the game can read.
 		BetterCheats::GameUndo     g_undo;
 		BetterCheats::SharedRecord g_record;
+
+		// BetterCheats's side of the section handover (handover_runtime.h). The module acts on the game
+		// only while it owns the section; every change of ownership runs through the plan.
+		constexpr const char* kStandaloneName = "Best Movement";
+
+		class MovementOps final : public Handover::SectionOps
+		{
+		public:
+			bool Enabled() override;
+			bool Supported() override;
+			bool LoadSettings() override;
+			bool RestoreFromPairs() override;
+			bool RecordStock() override { return true; }
+			bool SavePairs() override { return true; }
+			bool ApplyValues() override { return true; }
+			bool UndoList() override;
+			bool DropMemory() override;
+			bool SaveSettings() override;
+			bool Unmap() override;
+		};
+
+		MovementOps               g_ops;
+		Handover::LoaderHandle    g_loader{ nullptr, [] { return BetterCheats::GetLocalCharacter() != nullptr; } };
+		Handover::RegistryAdapter g_registry{ Handover::LoaderRegistrySource(g_loader), kStandaloneName };
+		Handover::WorldFacts      g_world{ Handover::LoaderWorldSource(g_loader) };
+		Handover::SectionHandover g_section{ { 0, kStandaloneName }, g_ops, g_registry, g_world };
+		bool                      g_failureLogged = false;
 
 #ifdef BETTERCHEATS_DEV_LOGS
 		// The dev menu's pretend standalone: set from the render thread, published to the record on the next tick.
@@ -1062,7 +1091,8 @@ namespace BetterCheats::Panels::Movement
 		// A respawn or world change replaces the pawn. Everything the old one was given goes back
 		// (its objects fail the identity check and drop), before anything below tries to apply or
 		// release against an attribute set that no longer belongs to the current pawn. Then the
-		// new pawn's old saved values are cleaned up and its four saved values are checked. False:
+		// new pawn's old saved values are cleaned up and its four saved values are checked (the
+		// new-character plan: undo list, then the pairs; RestoreFromPairs does the clean-up). False:
 		// the session is not there yet, so its pairs cannot be read; try again next tick and
 		// leave the pawn alone until then.
 		bool BeginCharacter(SDK::ACrCharacterPlayerBase* character)
@@ -1076,17 +1106,8 @@ namespace BetterCheats::Panels::Movement
 				LogNewCharacterRawValues(character);
 			}
 #endif
-			g_undo.UndoAll();
-			for (int a = 0; a < kAttrCount; ++a)
-				g_composedAttrs[a].Forget();
-			g_composedMaxEnergy.Forget();
 			g_composedCharacter = character;
-			if (character)
-			{
-				ImportOldRecords();
-				ImportOldBaselines(character);
-				CheckPairs(character);
-			}
+			g_section.OnNewCharacter();
 			return true;
 		}
 
@@ -1928,6 +1949,10 @@ namespace BetterCheats::Panels::Movement
 			void Shutdown() override;
 
 		private:
+			friend class MovementOps;
+
+			void RenderControls(IModLoaderImGui* imgui, bool greyed);
+
 			// Puts back what no-clip and the attribute overrides changed, and writes the
 			// stock values back into the raw component and actor fields, without
 			// unregistering anything. Shutdown ends with it, and OnDisabled calls it.
@@ -1958,11 +1983,11 @@ namespace BetterCheats::Panels::Movement
 	{
 		g_host.store(&host);
 
-		if (g_record.Open("Movement"))
-		{
-			Handover::InitBuiltIn(*g_record.Get());
-			g_record.Get()->owner = Handover::Owner::BuiltIn;
-		}
+		g_loader.self   = host.Self();
+		g_failureLogged = false;
+		g_record.Open("Movement");
+		g_section.SetRecord(g_record.Get());
+		g_section.Init();
 
 		ModuleSetup::InitStore<MovementImport::GlobalPaths>(host, g_store, g_presets, "BestMovement-Presets.ini",
 		                                                    [](const MovementImport::GlobalPaths& paths, const MovementImport::LogFn& log)
@@ -1999,47 +2024,18 @@ namespace BetterCheats::Panels::Movement
 			if (combo[0]) self->hooks->Input->UnregisterKeybindByName(combo, EModKeyEvent::Pressed, &OnNoClipKeyPressed);
 		}
 
-		// The loader's own RELOAD button runs PluginShutdown from its D3D Present
-		// hook, not the game thread Tick() recorded -- GetLocalCharacter() and
-		// every UObject touch below intermittently crash there (see player_lookup.h).
-		// Forget instead of Release: the four saved pairs are already in the session file, so
-		// the next start can put a leftover value back, off-thread or not.
-		if (!BetterCheats::IsGameThread())
-		{
-			g_undo.Drop();
-			for (int a = 0; a < kAttrCount; ++a)
-				g_composedAttrs[a].Forget();
-			g_composedMaxEnergy.Forget();
-			ForgetAltered();
-			g_noClipWanted.store(false);
-			g_store.Shutdown();
-			g_record.Close();
-			return;
-		}
-
-		if (Handover::Record* record = g_record.Get()) record->ownerShutdownBegan = true;
-		ReleaseValues();
-		if (Handover::Record* record = g_record.Get())
-		{
-			record->owner                = Handover::Owner::None;
-			record->ownerShutdownBegan   = false;
-			record->builtInKnowsHandover = false;
-		}
+		// PluginShutdown has already run the section's shutdown plan (ShutdownAll): the undo list, the
+		// record and, off the game thread, only the saves. What is left is this module's own.
 		ForgetWish();
 		g_store.Shutdown();
-		g_record.Close();
 	}
 
 	void MovementModule::ForgetWorld()
 	{
 		g_store.StartUnsaved();
-		g_undo.Drop();
-		for (int a = 0; a < kAttrCount; ++a)
-			g_composedAttrs[a].Forget();
-		g_composedMaxEnergy.Forget();
+		g_ops.DropMemory();
 		g_characterRead.store(false);
 		g_composedCharacter = nullptr; // the next pawn gets its saved pairs checked, even at the same address
-		ForgetAltered();
 		g_noClipWanted.store(false);
 	}
 
@@ -2069,16 +2065,34 @@ namespace BetterCheats::Panels::Movement
 		ForgetAltered();
 	}
 
-	void MovementModule::Tick(float /*deltaSeconds*/)
+	Handover::SectionHandover& Section()
 	{
-		BetterCheats::RecordGameThread();
+		return g_section;
+	}
 
+	void TickHandover()
+	{
 #ifdef BETTERCHEATS_DEV_LOGS
 		if (g_pretendPending.exchange(false))
 			if (Handover::Record* record = g_record.Get())
 				Handover::PublishStandalone(*record,
 				                            g_pretendWants.load() ? Handover::StandaloneState::Wants : Handover::StandaloneState::Absent);
 #endif
+
+		g_section.Tick();
+		if (g_section.Failed() && !g_failureLogged)
+		{
+			g_failureLogged = true;
+			LOG_WARN("Movement: handover step %d failed; the section does nothing more this run.",
+			         static_cast<int>(g_section.FailedStep()));
+		}
+	}
+
+	void MovementModule::Tick(float /*deltaSeconds*/)
+	{
+		BetterCheats::RecordGameThread();
+
+		if (!g_section.Owns()) return;
 
 		ModuleHost* host = g_host.load();
 		if (!host) return;
@@ -2217,7 +2231,83 @@ namespace BetterCheats::Panels::Movement
 		LOG_INFO("Movement: applied saved config for session '%s'.", Session().GetSessionName().c_str());
 	}
 
+	bool MovementOps::Enabled()
+	{
+		ModuleHost* host = g_host.load();
+		return host && host->FeatureUsable(Features::Movement);
+	}
+
+	bool MovementOps::Supported()
+	{
+		return Features::Movement.On();
+	}
+
+	bool MovementOps::LoadSettings()
+	{
+		Instance().ApplySaved();
+		return true;
+	}
+
+	// The stock value and the pair of each pair row go to the game and the file inside the write
+	// (ApplyUndoRow: stock into the undo list, PairBefore: pair to the file first), so RecordStock,
+	// SavePairs and ApplyValues have nothing to do here: the tick applies right after the handover tick.
+	bool MovementOps::RestoreFromPairs()
+	{
+		try
+		{
+			SDK::ACrCharacterPlayerBase* character = GetLocalCharacter();
+			if (!character || Session().Generation() == 0) return true;
+			ImportOldRecords();
+			ImportOldBaselines(character);
+			CheckPairs(character);
+			return true;
+		}
+		catch (...)
+		{
+			LOG_WARN("Movement: could not check the saved pairs against the character.");
+			return false;
+		}
+	}
+
+	bool MovementOps::UndoList()
+	{
+		static_cast<MovementModule&>(Instance()).ReleaseValues();
+		return true;
+	}
+
+	bool MovementOps::DropMemory()
+	{
+		g_undo.Drop();
+		for (int a = 0; a < kAttrCount; ++a)
+			g_composedAttrs[a].Forget();
+		g_composedMaxEnergy.Forget();
+		ForgetAltered();
+		return true;
+	}
+
+	bool MovementOps::SaveSettings()
+	{
+		g_store.Commit(true);
+		return true;
+	}
+
+	bool MovementOps::Unmap()
+	{
+		g_record.Close();
+		return true;
+	}
+
 	void MovementModule::Render(IModLoaderImGui* imgui, bool greyed)
+	{
+		Handover::UiState ui;
+		g_section.Snapshot(ui);
+		if (ui.text[0]) imgui->TextWrapped(ui.text);
+		if (ui.greyed) imgui->BeginDisabled(true);
+		RenderControls(imgui, greyed);
+		if (ui.greyed) imgui->EndDisabled();
+	}
+
+	void MovementModule::RenderControls(IModLoaderImGui* imgui, bool greyed)
 	{
 		ModuleHost*       host = g_host.load();
 		ModuleServerLink* link = host ? host->ServerLink() : nullptr;

@@ -191,6 +191,7 @@
     <ClInclude Include="..\modules\common\handover_pure.h" />
     <ClInclude Include="..\modules\common\handover_runtime.h" />
     <ClInclude Include="..\modules\common\handover_adapters.h" />
+    <ClInclude Include="..\modules\common\handover_plugin.h" />
     <ClInclude Include="..\modules\common\game_undo.h" />
     <ClInclude Include="..\modules\common\shared_record.h" />
     <ClInclude Include="..\modules\common\stock_pair.h" />
