@@ -41,6 +41,14 @@ namespace BetterCheats
 		return !DiffersFromDefault(*raw, attr);
 	}
 
+	// Whether a saved gait row is a copy of Move Speed an older build wrote and
+	// must be dropped. Only values saved under a schema before the one that stopped
+	// the copy qualify; a newer file's row is the player's own.
+	inline bool OwesCascadedCopyDrop(std::optional<float> raw, float attr, float savedSchema, float fixedIn)
+	{
+		return savedSchema < fixedIn && IsCascadedCopy(raw, attr);
+	}
+
 	// Seconds a held value must stay unchanged by the game before the repair
 	// counter starts again from zero.
 	constexpr float kHoldCalmSeconds    = 30.0f;

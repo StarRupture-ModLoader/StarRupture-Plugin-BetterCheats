@@ -53,6 +53,15 @@ int RunCheatMathTest()
 	CHECK(!IsCascadedCopy(nan, nan));
 	CHECK(!IsCascadedCopy(inf, inf));
 
+	// A copy is dropped only from a file older than the build that stopped writing it.
+	CHECK(OwesCascadedCopyDrop(1.1f, 1.1f, 0.0f, 1.0f));
+	CHECK(OwesCascadedCopyDrop(1.1f, 1.1f, 0.0f, 2.0f));
+	CHECK(OwesCascadedCopyDrop(1.1f, 1.1f, 1.0f, 2.0f));
+	CHECK(!OwesCascadedCopyDrop(1.1f, 1.1f, 1.0f, 1.0f));
+	CHECK(!OwesCascadedCopyDrop(1.1f, 1.1f, 2.0f, 2.0f));
+	CHECK(!OwesCascadedCopyDrop(1.3f, 1.1f, 1.0f, 2.0f));
+	CHECK(!OwesCascadedCopyDrop(std::nullopt, 1.1f, 0.0f, 2.0f));
+
 	// A held value the game changed is written again; one it left alone is not.
 	CHECK(!ShouldReapplyHeld(9999.0f, 9999.0f, 5.0f, 0));
 	CHECK(ShouldReapplyHeld(160.0f, 9999.0f, 0.0f, 0));
