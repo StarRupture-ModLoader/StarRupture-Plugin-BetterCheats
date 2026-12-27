@@ -189,6 +189,7 @@
     <ClInclude Include="..\modules\common\cheat_math.h" />
     <ClInclude Include="..\modules\common\live_scan.h" />
     <ClInclude Include="..\modules\common\worst_frame.h" />
+    <ClInclude Include="..\modules\common\dev_probe.h" />
     <ClInclude Include="..\modules\common\active_profile.h" />
     <ClInclude Include="..\modules\common\game_thread.h" />
     <ClInclude Include="..\modules\common\handover_pure.h" />

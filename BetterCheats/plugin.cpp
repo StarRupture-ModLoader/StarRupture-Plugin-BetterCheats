@@ -1,6 +1,7 @@
 #include "plugin.h"
 #include "plugin_helpers.h"
 #include "game_thread.h"
+#include "dev_probe.h"
 #include "plugin_config.h"
 #include "aob_resolver.h"
 #include "session_config.h"
@@ -383,6 +384,7 @@ PLUGIN_EXPORT_HOST_INFO()
 static void OnEngineTick(float deltaSeconds)
 {
 	// Shutdown asks for the game thread even when no feature tick has run.
+	BC_DEV_TICK("tick");
 	BetterCheats::RecordGameThread();
 	++BetterCheats::g_cdoLookupGate.frame;
 
@@ -413,7 +415,7 @@ static void OnEngineTick(float deltaSeconds)
 	// gives the sound back itself when the world goes away.
 	if (FollowFlag(g_initRan.WindMute, BetterCheats::Features::Usable(BetterCheats::Features::WindMute), g_wasOn.WindMute,
 	               &BetterCheats::Panels::Wind::ReleaseValues, nullptr))
-		BetterCheats::Panels::Wind::Tick(deltaSeconds);
+		BC_DEV_TIMED("tick: Wind", BetterCheats::Panels::Wind::Tick(deltaSeconds));
 
 	if (!BetterCheats::GameContext::IsInChimeraMain())
 	{
@@ -454,7 +456,7 @@ static void OnEngineTick(float deltaSeconds)
 		using namespace BetterCheats;
 		if (FollowFlag(g_initRan.Stats, Features::Usable(Features::Stats), g_wasOn.Stats, &Panels::Attributes::ReleaseValues,
 		               &Panels::Attributes::ApplySavedConfig))
-			Panels::Attributes::Tick(deltaSeconds);
+			BC_DEV_TIMED("tick: Attributes", Panels::Attributes::Tick(deltaSeconds));
 		else if (g_initRan.Stats)
 			Panels::Attributes::RetryRelease();
 
@@ -474,7 +476,7 @@ static void OnEngineTick(float deltaSeconds)
 
 		if (FollowFlag(g_initRan.Inventory, Features::Usable(Features::Inventory), g_wasOn.Inventory, &Panels::Inventory::ReleaseValues,
 		               &Panels::Inventory::ApplySavedConfig))
-			Panels::Inventory::Tick(deltaSeconds);
+			BC_DEV_TIMED("tick: Inventory", Panels::Inventory::Tick(deltaSeconds));
 		if (FollowFlag(g_initRan.StackSize, Features::Usable(Features::StackSize), g_wasOn.StackSize, &Panels::Inventory::ReleaseStackSizes,
 		               &Panels::Inventory::ApplySavedStackConfig))
 			Panels::Inventory::TickStackSizes();
@@ -486,14 +488,14 @@ static void OnEngineTick(float deltaSeconds)
 					if (Panels::Movement::Section().Owns()) Panels::Movement::Instance().ApplySaved();
 				},
 				[] { Panels::Movement::Instance().OnEnabled(); }))
-			Panels::Movement::Instance().Tick(deltaSeconds);
+			BC_DEV_TIMED("tick: Movement", Panels::Movement::Instance().Tick(deltaSeconds));
 		if (Features::Usable(Features::Skills))
-			Panels::Skills::Tick(deltaSeconds);
+			BC_DEV_TIMED("tick: Skills", Panels::Skills::Tick(deltaSeconds));
 		else
 			Panels::Skills::DropPendingEdits();
 		if (FollowFlag(g_initRan.Mining, Features::Usable(Features::Mining), g_wasOn.Mining, &Panels::Tools::ReleaseValues,
 		               &Panels::Tools::ApplySavedConfig))
-			Panels::Tools::Tick(deltaSeconds);
+			BC_DEV_TIMED("tick: Tools", Panels::Tools::Tick(deltaSeconds));
 		else if (g_initRan.Mining)
 			Panels::Tools::RetryRelease();
 		if (FollowFlag(
@@ -502,17 +504,17 @@ static void OnEngineTick(float deltaSeconds)
 				{
 					if (Panels::Weapons::Section().Owns()) Panels::Weapons::Instance().ApplySaved();
 				}))
-			Panels::Weapons::Instance().Tick(deltaSeconds);
+			BC_DEV_TIMED("tick: Weapons", Panels::Weapons::Instance().Tick(deltaSeconds));
 		if (FollowFlag(g_initRan.Wave, Features::Usable(Features::Wave), g_wasOn.Wave, &Panels::Wave::ReleaseValues,
 		               &Panels::Wave::ApplySavedConfig))
-			Panels::Wave::Tick(deltaSeconds);
+			BC_DEV_TIMED("tick: Wave", Panels::Wave::Tick(deltaSeconds));
 		if (g_initRan.Corp && Features::Usable(Features::Corporations))
-			Panels::Corporations::Tick(deltaSeconds);
+			BC_DEV_TIMED("tick: Corporations", Panels::Corporations::Tick(deltaSeconds));
 		else
 			Panels::Corporations::DropPendingEdit();
 		if (FollowFlag(g_initRan.Enemies, Features::Usable(Features::Enemies), g_wasOn.Enemies, &Panels::Enemies::ReleaseValues,
 		               &Panels::Enemies::ApplySavedConfig))
-			Panels::Enemies::Tick(deltaSeconds);
+			BC_DEV_TIMED("tick: Enemies", Panels::Enemies::Tick(deltaSeconds));
 		if (!FollowFlag(g_initRan.PowerSection, Features::Usable(Features::Power), g_wasOn.PowerSection, &Panels::Power::ReleaseValues,
 		                &Panels::Power::ApplySavedConfig) &&
 		    g_initRan.PowerSection)

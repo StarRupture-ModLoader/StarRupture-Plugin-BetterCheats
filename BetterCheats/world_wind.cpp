@@ -4,6 +4,7 @@
 #include "game_context.h"
 #include "map_fields.h"
 #include "object_ref.h"
+#include "dev_probe.h"
 
 #include "Chimera_classes.hpp"
 #include "Engine_classes.hpp"
@@ -245,7 +246,7 @@ namespace BetterCheats::Panels::Wind
 				g_rescanTimer = kRescanSeconds;
 				try
 				{
-					RescanWind();
+					BC_DEV_TIMED("scan: wind RescanWind", RescanWind());
 				}
 				catch (...)
 				{

@@ -25,6 +25,7 @@
 #include "handover_runtime.h"
 #include "old_values.h"
 #include "live_scan.h"
+#include "dev_probe.h"
 
 #include <algorithm>
 #include <array>
@@ -994,6 +995,7 @@ namespace BetterCheats::Panels::Weapons
 
 			if (g_throwScan.ShouldScan(writing || kLogLive, events, g_throwInstanceCount, valid))
 			{
+				BC_DEV_PROBE("scan: weapons ScanLiveInstances");
 				const int found = ScanLiveInstances(kThrowAbilityClass, g_throwInstance);
 				if (found >= 0)
 					g_throwInstanceCount = found;
@@ -1348,6 +1350,7 @@ namespace BetterCheats::Panels::Weapons
 						LOG_INFO("Weapons: undid a leftover x%.2f on curve '%s'.", static_cast<double>(ratio), curve->GetName().c_str());
 					}
 				}
+				BC_DEV_PROBE("scan: weapons FindOtherFalloffCurveUser");
 				const std::string other = FindOtherFalloffCurveUser(curve, grenade);
 				if (!other.empty())
 				{

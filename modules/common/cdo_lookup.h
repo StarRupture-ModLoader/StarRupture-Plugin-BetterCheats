@@ -3,6 +3,7 @@
 #include "plugin_log.h"
 #include "object_ref.h"
 #include "cdo_retry.h"
+#include "dev_probe.h"
 
 #include <cstdio>
 
@@ -21,6 +22,7 @@ namespace BetterCheats
 		IPluginHooks*        hooks  = GetHooks();
 		IPluginObjectWalker* walker = hooks ? hooks->ObjectWalker : nullptr;
 		if (!walker || !walker->IsReady()) return nullptr;
+		BC_DEV_PROBE("scan: FindFirstObjectByName");
 		return walker->FindFirstObjectByName(objectName);
 	}
 

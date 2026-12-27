@@ -1,6 +1,7 @@
 #include "enemies.h"
 #include "object_ref.h"
 #include "game_thread.h"
+#include "dev_probe.h"
 #include "plugin_helpers.h"
 #include "aob_resolver.h"
 #include "session_config.h"
@@ -559,7 +560,7 @@ namespace BetterCheats::Panels::Enemies
 			{
 				try
 				{
-					RescanMassSubsystems();
+					BC_DEV_TIMED("scan: enemies RescanMassSubsystems", RescanMassSubsystems());
 				}
 				catch (...)
 				{
@@ -569,7 +570,7 @@ namespace BetterCheats::Panels::Enemies
 
 			try
 			{
-				RescanEnemies();
+				BC_DEV_TIMED("scan: enemies RescanEnemies", RescanEnemies());
 			}
 			catch (...)
 			{

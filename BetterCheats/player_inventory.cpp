@@ -8,6 +8,7 @@
 #include "cheat_math.h"
 #include "ui_widgets.h"
 #include "game_thread.h"
+#include "dev_probe.h"
 #include "object_ref.h"
 #include "aob_resolver.h"
 #include "map_fields.h"
@@ -2203,7 +2204,7 @@ namespace BetterCheats::Panels::Inventory
 				g_gatherRescanTimer = 0.0f;
 				try
 				{
-					ScanGatherables();
+					BC_DEV_TIMED("scan: inventory ScanGatherables", ScanGatherables());
 				}
 				catch (...)
 				{

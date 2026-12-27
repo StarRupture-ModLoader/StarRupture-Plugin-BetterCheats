@@ -20,6 +20,7 @@
 #include "map_fields.h"
 #include "server_link.h"
 #include "game_context.h"
+#include "dev_probe.h"
 
 namespace BetterCheats::Panels::Attributes
 {
@@ -270,6 +271,7 @@ namespace BetterCheats::Panels::Attributes
 				SDK::TArray<SDK::UUserWidget*> widgets;
 				// HealthHud is nested inside a parent HUD widget, not a top-level viewport
 				// widget — TopLevelOnly=true would miss it entirely.
+				BC_DEV_PROBE("scan: GetAllWidgetsOfClass HealthHud");
 				SDK::UWidgetBlueprintLibrary::GetAllWidgetsOfClass(world, &widgets, SDK::UCrUW_HealthHud::StaticClass(), false);
 
 				LOG_DEBUG("RefreshHealthHud: found %d HealthHud widget(s).", widgets.Num());

@@ -6,6 +6,7 @@
 #include "map_fields.h"
 #include "object_ref.h"
 #include "game_thread.h"
+#include "dev_probe.h"
 
 #include "Chimera_classes.hpp"
 
@@ -524,7 +525,7 @@ namespace BetterCheats::Panels::Wave
 			if (g_scanRetryTimer <= 0.0f)
 			{
 				g_scanRetryTimer = kScanRetrySeconds;
-				RunObjectScan();
+				BC_DEV_TIMED("scan: wave RunObjectScan", RunObjectScan());
 			}
 		}
 
