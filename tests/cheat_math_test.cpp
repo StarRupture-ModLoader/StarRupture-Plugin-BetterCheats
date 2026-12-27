@@ -173,22 +173,6 @@ int RunCheatMathTest()
 	CHECK(LiveValueNeedsWrite(0.0, 0.5));
 	CHECK(!LiveValueNeedsWrite(0.0, 0.0));
 
-	// The live-object scan is due at once, then once a second, and again at once
-	// when the world changes or after a Reset.
-	{
-		LiveScanTimer t;
-		CHECK(t.Due(0.016f, 1, 1.0f));
-		CHECK(!t.Due(0.5f, 1, 1.0f));
-		CHECK(!t.Due(0.4f, 1, 1.0f));
-		CHECK(t.Due(0.2f, 1, 1.0f));
-		CHECK(!t.Due(0.5f, 1, 1.0f));
-		CHECK(t.Due(0.016f, 2, 1.0f)); // new world
-		CHECK(!t.Due(0.5f, 2, 1.0f));
-		t.Reset();
-		CHECK(t.Due(0.016f, 2, 1.0f));
-		CHECK(!t.Due(0.016f, 2, 1.0f));
-	}
-
 	// The grenade log line is printed only when a value in it changed.
 	{
 		const double a[] = { 2500.0, 2500.0 };

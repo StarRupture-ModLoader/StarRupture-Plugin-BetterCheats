@@ -7,6 +7,7 @@
 int RunBuildingIdsTest();
 int RunCdoRetryTest();
 int RunCheatMathTest();
+int RunLiveScanTest();
 int RunModuleInterfaceTest();
 int RunModuleSetupTest();
 int RunHandoverPureTest();
@@ -33,6 +34,7 @@ int main()
 		{ "handover_pure_test", &RunHandoverPureTest },
 		{ "handover_runtime_test", &RunHandoverRuntimeTest },
 		{ "handover_adapters_test", &RunHandoverAdaptersTest },
+		{ "live_scan_test", &RunLiveScanTest },
 		{ "module_interface_test", &RunModuleInterfaceTest },
 		{ "module_setup_test", &RunModuleSetupTest },
 		{ "movement_import_test", &RunMovementImportTest },
