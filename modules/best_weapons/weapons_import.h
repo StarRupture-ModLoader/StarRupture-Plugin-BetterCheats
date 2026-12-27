@@ -33,6 +33,11 @@ namespace BetterCheats::WeaponsImport
 	// with the imported values. A file with a newer format number is read like any other.
 	Result ImportSession(const std::string& legacyDir, SessionStore& own, const LogFn& log);
 
+	// Removes the records of the two grenade charge rows the host once wrote
+	// ("playerWeapons.compose.grenadeMax" and ".grenadeMin"), whatever state they are in, so a
+	// record the restore had nothing to do with does not stay in the file.
+	void DropGrenadeChargeRecords(SessionStore& store);
+
 	// The three files the presets import works with.
 	struct GlobalPaths
 	{

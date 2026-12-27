@@ -1104,12 +1104,13 @@ namespace BetterCheats::Panels::Weapons
 			{
 				if (!Session().Get(std::string(key) + ".stored", false)) return;
 				BetterCheats::RestoreIfStale(key, value, &Session());
-				BetterCheats::ClearComposeState(key, &Session());
 			};
 			restore("playerWeapons.compose.grenadeMax",
 			        BetterCheats::Fields::Ref(BetterCheats::Fields::CrGrenadeChargeAttributeSet_MaxGrenadeCharge.In(attrs)).CurrentValue);
 			restore("playerWeapons.compose.grenadeMin",
 			        BetterCheats::Fields::Ref(BetterCheats::Fields::CrGrenadeChargeAttributeSet_MinGrenadeCharge.In(attrs)).CurrentValue);
+			// A record that was not stored returned above and would stay in the file for good.
+			BetterCheats::WeaponsImport::DropGrenadeChargeRecords(Session());
 		}
 
 		// Unlike `weapons` (one shared instance regardless of what's equipped),

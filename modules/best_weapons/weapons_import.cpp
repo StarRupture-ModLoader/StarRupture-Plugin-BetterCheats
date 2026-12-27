@@ -132,6 +132,12 @@ namespace BetterCheats::WeaponsImport
 		return Result::Imported;
 	}
 
+	void DropGrenadeChargeRecords(SessionStore& store)
+	{
+		store.Remove("playerWeapons.compose.grenadeMax");
+		store.Remove("playerWeapons.compose.grenadeMin");
+	}
+
 	Result ImportPresets(const GlobalPaths& paths, const LogFn& log, std::vector<std::string>* skipped)
 	{
 		if (paths.legacyPresets.empty() || paths.ownPresets.empty() || paths.markerFile.empty()) return Result::NothingToImport;

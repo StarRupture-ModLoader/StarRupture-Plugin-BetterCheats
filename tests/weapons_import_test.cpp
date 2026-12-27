@@ -284,6 +284,22 @@ namespace
 			CHECK(ImportSession(legacyDir.string(), own.store, sink) == Result::Imported);
 			CHECK(Number(own.store, "playerWeapons.grenadeRadius.value") == 6.0);
 		}
+
+		// The two grenade charge records go whatever their state; the other compose records stay.
+		{
+			Own own(root / "s_charge", "BestWeapons", "Save1");
+			own.store.Set("playerWeapons.compose.grenadeMax.stored", false);
+			own.store.Set("playerWeapons.compose.grenadeMax.game", 3.0);
+			own.store.Set("playerWeapons.compose.grenadeMin.stored", true);
+			own.store.Set("playerWeapons.compose.grenadeMin.written", 2.0);
+			own.store.Set("playerWeapons.compose.damage.stored", true);
+			DropGrenadeChargeRecords(own.store);
+			CHECK(own.store.Get("playerWeapons.compose.grenadeMax", nullptr).is_null());
+			CHECK(own.store.Get("playerWeapons.compose.grenadeMin", nullptr).is_null());
+			CHECK(own.store.Get("playerWeapons.compose.damage.stored", false).get<bool>() == true);
+			DropGrenadeChargeRecords(own.store); // nothing left to drop
+			CHECK(own.store.Get("playerWeapons.compose.damage.stored", false).get<bool>() == true);
+		}
 	}
 
 	const char* kLegacyPresets = "[Self:Tank]\r\nmaxHealth=500.000000\r\n"
