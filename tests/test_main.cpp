@@ -16,7 +16,7 @@ int RunMovementImportTest();
 int RunWeaponsImportTest();
 int RunServerProtocolTest();
 int RunSessionStoreTest();
-int RunStockPairTest();
+int RunOldValuesTest();
 
 int main()
 {
@@ -37,7 +37,7 @@ int main()
 		{ "movement_import_test", &RunMovementImportTest },
 		{ "server_protocol_test", &RunServerProtocolTest },
 		{ "session_store_test", &RunSessionStoreTest },
-		{ "stock_pair_test", &RunStockPairTest },
+		{ "old_values_test", &RunOldValuesTest },
 		{ "weapons_import_test", &RunWeaponsImportTest },
 	};
 

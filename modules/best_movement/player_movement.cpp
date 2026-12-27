@@ -5,7 +5,8 @@
 #include "shared_record.h"
 #include "handover_plugin.h"
 #include "handover_runtime.h"
-#include "stock_pair.h"
+#include "old_values.h"
+#include "old_records.h"
 #include "map_field_macros.h"
 #include "player_fields.h"
 #include "plugin_log.h"
@@ -404,7 +405,7 @@ namespace BetterCheats::Panels::Movement
 
 		// Apply() mode per row, aligned with AttrIndex. Multiply composes onto
 		// whatever the ability system aggregated (LEM bonuses included); Absolute
-		// replaces it outright, which only fits the cap/floor pair below -- those
+		// replaces it outright, which only fits the cap and floor below -- those
 		// attributes are the literal clamp bounds Move Speed is held between, not a
 		// modifier layered on top of one.
 		constexpr BetterCheats::ComposedAttribute::Mode kAttrModes[kAttrCount] = {
@@ -520,9 +521,8 @@ namespace BetterCheats::Panels::Movement
 			bool Enabled() override;
 			bool Supported() override;
 			bool LoadSettings() override;
-			bool RestoreFromPairs() override;
+			bool ImportOldFiles() override;
 			bool RecordStock() override { return true; }
-			bool SavePairs() override { return true; }
 			bool ApplyValues() override { return true; }
 			bool UndoList() override;
 			bool DropMemory() override;
@@ -645,103 +645,6 @@ namespace BetterCheats::Panels::Movement
 			return names[a];
 		}
 
-		// The four values the game writes into its own save file: Move Speed, its minimum and
-		// maximum, and Max Energy. Each keeps a stock-plus-list pair in the session file next to
-		// its undo entry (see stock_pair.h), written before the game value is.
-		constexpr const char* kMaxEnergyPairName = "maxEnergy";
-
-		bool IsPairAttr(int a)
-		{
-			return a == kAttrMoveSpeed || a == kAttrMoveSpeedMin || a == kAttrMoveSpeedMax;
-		}
-
-		std::string PairKey(const char* name)
-		{
-			return std::string("playerMovement.pair.") + name;
-		}
-
-		BetterCheats::Handover::StockPair LoadPair(const char* name)
-		{
-			return BetterCheats::Handover::PairFromJson(Session().Get(PairKey(name), nlohmann::json()));
-		}
-
-		void SavePair(const char* name, const BetterCheats::Handover::StockPair& pair)
-		{
-			Session().Set(PairKey(name), BetterCheats::Handover::PairToJson(pair));
-			Session().Commit(true);
-		}
-
-		// Run ahead of each game write of a row (GameUndo::Write). A pair row stores its pair
-		// first, and only when this value is new to it, so a slider drag does not write the file
-		// for a value it has already written. Any other row (name null) has nothing to store.
-		struct PairBefore
-		{
-			const char* name;
-
-			void operator()(float stock, float value) const
-			{
-				if (!name) return;
-				BetterCheats::Handover::StockPair pair = LoadPair(name);
-				if (pair.valid && pair.stock == stock && pair.Has(value)) return;
-				BetterCheats::Handover::NoteWrite(pair, stock, value);
-				SavePair(name, pair);
-			}
-		};
-
-		// Earlier versions kept a record per row under playerMovement.compose. The four pair rows
-		// become a pair with one written value; every other row has no use for its record, since
-		// its stock value now lives only in the undo list. Cheap when there is nothing to import.
-		void ImportOldRecords()
-		{
-			auto importPair = [](const char* name)
-			{
-				if (LoadPair(name).valid) return;
-				const std::string                       prefix = std::string("playerMovement.compose.") + name;
-				const BetterCheats::Handover::StockPair old    = BetterCheats::Handover::PairFromOldRecord(
-					Session().Get(prefix + ".stored", false), Session().Get(prefix + ".game", 0.0f),
-					Session().Get(prefix + ".written", 0.0f));
-				if (old.valid) SavePair(name, old);
-			};
-			for (int a = 0; a < kAttrCount; ++a)
-				if (IsPairAttr(a)) importPair(kAttrs[a].key);
-			importPair(kMaxEnergyPairName);
-			Session().Remove("playerMovement.compose");
-		}
-
-		// A game save made while a value was changed holds the changed value as if it were the
-		// game's own. When the live value is one this mod wrote in an earlier run, the stock value
-		// goes back; any other value is the game's, and the first write records it as stock.
-		void CheckPairRow(SDK::UObject* obj, SDK::FGameplayAttributeData* attr, const std::string& row, const char* name)
-		{
-			if (!attr) return;
-			BetterCheats::Handover::StockPair        pair = LoadPair(name);
-			const BetterCheats::Handover::PairResult result =
-				BetterCheats::Handover::CheckPair(g_undo.HasEntry(obj, row), pair, attr->CurrentValue);
-			if (result.outcome != BetterCheats::Handover::PairOutcome::Restored) return;
-
-			LOG_INFO("Movement: %s held a value left from an earlier run; put it back to %.4f.", row.c_str(),
-			         static_cast<double>(result.restoreTo));
-			attr->CurrentValue = result.restoreTo;
-			BetterCheats::Handover::ClearPair(pair);
-			SavePair(name, pair);
-		}
-
-		void CheckPairs(SDK::ACrCharacterPlayerBase* character)
-		{
-			SDK::UCrMovementSpeedMultiplierAttributeSet* speed =
-				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_MovementSpeedMultiplierAttributes, character);
-			CheckPairRow(speed, BetterCheats::Fields::CrMovementSpeedMultiplierAttributeSet_CurrentMovementSpeedMultiplier.In(speed),
-			             AttrRowName(kAttrMoveSpeed), kAttrs[kAttrMoveSpeed].key);
-			CheckPairRow(speed, BetterCheats::Fields::CrMovementSpeedMultiplierAttributeSet_MinMovementSpeedMultiplier.In(speed),
-			             AttrRowName(kAttrMoveSpeedMin), kAttrs[kAttrMoveSpeedMin].key);
-			CheckPairRow(speed, BetterCheats::Fields::CrMovementSpeedMultiplierAttributeSet_MaxMovementSpeedMultiplier.In(speed),
-			             AttrRowName(kAttrMoveSpeedMax), kAttrs[kAttrMoveSpeedMax].key);
-
-			SDK::UCrEnergyAttributeSet* energy =
-				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_EnergyAttributes, character);
-			CheckPairRow(energy, BetterCheats::Fields::CrEnergyAttributeSet_MaxEnergy.In(energy), kMaxEnergyRow, kMaxEnergyPairName);
-		}
-
 		// Applies one row and records its expected/game live readout. Captures game
 		// (fresh CurrentValue) and, when the row was already active, the previous
 		// write BEFORE calling Apply -- comparing pre-write is what makes a lasting
@@ -752,8 +655,7 @@ namespace BetterCheats::Panels::Movement
 			const bool                      active = IsAttrActive(attrIndex);
 			const BetterCheats::ComposeStep step   = BetterCheats::ApplyUndoRow(
 				g_undo, g_composedAttrs[attrIndex], set, set, attr.CurrentValue, AttrRowName(attrIndex), active, SafeAttrValue(attrIndex),
-				kAttrModes[attrIndex], kAttrs[attrIndex].minValue, kAttrs[attrIndex].maxValue, &attr.BaseValue,
-				PairBefore{ IsPairAttr(attrIndex) ? kAttrs[attrIndex].key : nullptr });
+				kAttrModes[attrIndex], kAttrs[attrIndex].minValue, kAttrs[attrIndex].maxValue, &attr.BaseValue);
 			const float gameBefore = step.game;
 			const float expected   = step.expected;
 			// "Buffed" (base + LEMs/buffs, ours excluded): GetGame() reflects what
@@ -1095,10 +997,9 @@ namespace BetterCheats::Panels::Movement
 		// A respawn or world change replaces the pawn. Everything the old one was given goes back
 		// (its objects fail the identity check and drop), before anything below tries to apply or
 		// release against an attribute set that no longer belongs to the current pawn. Then the
-		// new pawn's old saved values are cleaned up and its four saved values are checked (the
-		// new-character plan: undo list, then the pairs; RestoreFromPairs does the clean-up). False:
-		// the session is not there yet, so its pairs cannot be read; try again next tick and
-		// leave the pawn alone until then.
+		// new pawn's old saved values are cleaned up (the new-character plan: undo list, then
+		// ImportOldFiles). False: the session is not there yet, so the old files cannot be read;
+		// try again next tick and leave the pawn alone until then.
 		bool BeginCharacter(SDK::ACrCharacterPlayerBase* character)
 		{
 			if (character == g_composedCharacter) return true;
@@ -1202,7 +1103,7 @@ namespace BetterCheats::Panels::Movement
 				const BetterCheats::ComposeStep step =
 					BetterCheats::ApplyUndoRow(g_undo, g_composedMaxEnergy, energy, energy, maxEnergy->CurrentValue, kMaxEnergyRow, active,
 					                           SafeMultiplier(kRawMaxEnergy), BetterCheats::ComposedAttribute::Mode::Multiply,
-					                           kMaxEnergyFloor, kMaxEnergyCeiling, &maxEnergy->BaseValue, PairBefore{ kMaxEnergyPairName });
+					                           kMaxEnergyFloor, kMaxEnergyCeiling, &maxEnergy->BaseValue);
 				const float gameBefore = step.game;
 				const float expected   = step.expected;
 				const float buffed     = active ? g_composedMaxEnergy.GetGame() : gameBefore;
@@ -2040,7 +1941,7 @@ namespace BetterCheats::Panels::Movement
 		g_store.StartUnsaved();
 		g_ops.DropMemory();
 		g_characterRead.store(false);
-		g_composedCharacter = nullptr; // the next pawn gets its saved pairs checked, even at the same address
+		g_composedCharacter = nullptr; // the next pawn gets its old files cleaned up, even at the same address
 		g_noClipWanted.store(false);
 	}
 
@@ -2274,23 +2175,21 @@ namespace BetterCheats::Panels::Movement
 		return true;
 	}
 
-	// The stock value and the pair of each pair row go to the game and the file inside the write
-	// (ApplyUndoRow: stock into the undo list, PairBefore: pair to the file first), so RecordStock,
-	// SavePairs and ApplyValues have nothing to do here: the tick applies right after the handover tick.
-	bool MovementOps::RestoreFromPairs()
+	// The stock value of each row goes into the undo list inside the write (ApplyUndoRow), so
+	// RecordStock and ApplyValues have nothing to do here: the tick applies right after the handover tick.
+	bool MovementOps::ImportOldFiles()
 	{
 		try
 		{
 			SDK::ACrCharacterPlayerBase* character = GetLocalCharacter();
 			if (!character || Session().Generation() == 0) return true;
-			ImportOldRecords();
+			BetterCheats::MovementOld::DropOldRecords(Session());
 			ImportOldBaselines(character);
-			CheckPairs(character);
 			return true;
 		}
 		catch (...)
 		{
-			LOG_WARN("Movement: could not check the saved pairs against the character.");
+			LOG_WARN("Movement: could not clean up the files an earlier build wrote.");
 			return false;
 		}
 	}

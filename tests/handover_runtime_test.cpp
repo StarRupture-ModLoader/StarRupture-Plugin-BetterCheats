@@ -56,9 +56,8 @@ namespace
 		bool Enabled() override { return enabled; }
 		bool Supported() override { return supported; }
 		bool LoadSettings() override { return Do(StepKind::LoadSettings); }
-		bool RestoreFromPairs() override { return Do(StepKind::RestoreFromPairs); }
+		bool ImportOldFiles() override { return Do(StepKind::ImportOldFiles); }
 		bool RecordStock() override { return Do(StepKind::RecordStock); }
-		bool SavePairs() override { return Do(StepKind::SavePairs); }
 		bool ApplyValues() override { return Do(StepKind::ApplyValues); }
 		bool UndoList() override { return Do(StepKind::UndoList); }
 		bool DropMemory() override { return Do(StepKind::DropMemory); }
@@ -255,7 +254,7 @@ namespace
 		Rig rig;
 		rig.movement.Tick();
 		CHECK(Seen(rig.log) == Expected(TakePlan(0), 1));
-		CHECK(rig.log.entries.size() == 5);
+		CHECK(rig.log.entries.size() == 4);
 		for (const Entry& e : rig.log.entries)
 			CHECK(e.owner[0] == Owner::BuiltIn); // the owner is set before the first game step (rule 3)
 		CHECK(rig.rec[0].owner == Owner::BuiltIn && rig.rec[1].owner == Owner::None);
@@ -310,10 +309,10 @@ namespace
 		rig.movement.Tick();
 		rig.ClearLog();
 		rig.movement.OnNewSave();
-		CHECK(Seen(rig.log) == Expected(NewSavePlan(0), 1) && rig.log.entries.size() == 6);
+		CHECK(Seen(rig.log) == Expected(NewSavePlan(0), 1) && rig.log.entries.size() == 5);
 		rig.ClearLog();
 		rig.movement.OnNewCharacter();
-		CHECK(Seen(rig.log) == Expected(NewCharacterPlan(0), 1) && rig.log.entries.size() == 5);
+		CHECK(Seen(rig.log) == Expected(NewCharacterPlan(0), 1) && rig.log.entries.size() == 4);
 
 		// Not the owner: nothing runs.
 		rig.ClearLog();
@@ -479,10 +478,10 @@ namespace
 
 			// The other section is fine.
 			rig.weapons.Tick();
-			CHECK(rig.log.entries.size() == 5 && !rig.Section(1).Failed() && !rig.Ui(1).failed);
+			CHECK(rig.log.entries.size() == 4 && !rig.Section(1).Failed() && !rig.Ui(1).failed);
 			rig.ClearLog();
 			rig.weapons.OnNewSave();
-			CHECK(rig.log.entries.size() == 6);
+			CHECK(rig.log.entries.size() == 5);
 
 			// Its shutdown still undoes the section, and the record ends as the pure rules say.
 			rig.ClearLog();
@@ -609,7 +608,7 @@ namespace
 			SectionHandover alone({ 0, "Best Movement" }, ops, reg, world);
 			alone.Init();
 			alone.Tick();
-			CHECK(log.entries.size() == 5);
+			CHECK(log.entries.size() == 4);
 		}
 	}
 
@@ -679,7 +678,7 @@ namespace
 		Rig rig;
 		for (int i = 0; i < 3; ++i)
 			rig.TickAll();
-		CHECK(rig.rec[0].owner == Owner::BuiltIn && rig.rec[1].owner == Owner::BuiltIn && rig.log.entries.size() == 10);
+		CHECK(rig.rec[0].owner == Owner::BuiltIn && rig.rec[1].owner == Owner::BuiltIn && rig.log.entries.size() == 8);
 
 		rig.ClearLog();
 		rig.reg.running[0] = true;
@@ -748,7 +747,7 @@ namespace
 		rig.ClearLog();
 		rig.movement.OnNewSave();
 		rig.weapons.OnNewSave();
-		CHECK(rig.log.entries.size() == 6);
+		CHECK(rig.log.entries.size() == 5);
 		for (const Entry& e : rig.log.entries)
 			CHECK(e.section == 1);
 	}

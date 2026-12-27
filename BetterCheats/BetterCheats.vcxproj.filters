@@ -103,6 +103,9 @@
     <ClInclude Include="..\modules\best_movement\movement_import.h">
       <Filter>Plugin Core\Helpers</Filter>
     </ClInclude>
+    <ClInclude Include="..\modules\best_movement\old_records.h">
+      <Filter>Plugin Core\Helpers</Filter>
+    </ClInclude>
     <ClInclude Include="..\modules\common\module.h">
       <Filter>Plugin Core\Helpers</Filter>
     </ClInclude>
@@ -160,7 +163,7 @@
     <ClInclude Include="..\modules\common\shared_record.h">
       <Filter>Plugin Core\Helpers</Filter>
     </ClInclude>
-    <ClInclude Include="..\modules\common\stock_pair.h">
+    <ClInclude Include="..\modules\common\old_values.h">
       <Filter>Plugin Core\Helpers</Filter>
     </ClInclude>
     <ClInclude Include="..\modules\common\cheat_math.h">

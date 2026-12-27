@@ -22,7 +22,7 @@
 #include "shared_record.h"
 #include "handover_plugin.h"
 #include "handover_runtime.h"
-#include "stock_pair.h"
+#include "old_values.h"
 
 #include <algorithm>
 #include <array>
@@ -739,9 +739,8 @@ namespace BetterCheats::Panels::Weapons
 			bool Enabled() override;
 			bool Supported() override;
 			bool LoadSettings() override;
-			bool RestoreFromPairs() override { return true; }
+			bool ImportOldFiles() override { return true; }
 			bool RecordStock() override { return true; }
-			bool SavePairs() override { return true; }
 			bool ApplyValues() override { return true; }
 			bool UndoList() override;
 			bool DropMemory() override;
@@ -1208,7 +1207,7 @@ namespace BetterCheats::Panels::Weapons
 		// fails its identity check and is dropped) and forgets every slot before anything below tries
 		// to Apply against what may already be gone. Magazine size, charge cost, grenade damage and the
 		// grenade fields live on data assets and class defaults that outlive the set; the list hands
-		// them back too. The rows keep no saved pairs, so the plan's other steps have nothing to do.
+		// them back too. The rows keep nothing in files, so the plan's other steps have nothing to do.
 		void ForgetComposedIfOwnerChanged(SDK::UCrWeaponAttributeSet* current)
 		{
 			if (current == g_composedOwner) return;
@@ -2483,8 +2482,8 @@ namespace BetterCheats::Panels::Weapons
 		return static_cast<WeaponsModule&>(Instance()).ReleaseValues();
 	}
 
-	// What the rows changed is in the undo list, which keeps the stock of each; the rows keep no
-	// saved pairs, so there is nothing to restore from or save to a file.
+	// What the rows changed is in the undo list, which keeps the stock of each; the rows keep
+	// nothing in files, so there is nothing to restore from or save to a file.
 	bool WeaponsOps::DropMemory()
 	{
 		g_undo.Drop();

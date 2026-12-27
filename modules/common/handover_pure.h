@@ -342,13 +342,12 @@ namespace BetterCheats::Handover
 		ClearAdvert, // BetterCheats: builtInKnowsHandover; the standalone: standaloneState
 		// Steps the game side runs.
 		LoadSettings,
-		RestoreFromPairs, // the four saved pairs (stock_pair.h), once for each new character
-		RecordStock,      // writes the undo entries (rule 1: before the game value)
-		SavePairs,        // the saved pairs get the value about to be written, and reach the file first
+		ImportOldFiles, // the clean-up of files an earlier build wrote, once for each new character
+		RecordStock,    // writes the undo entries (rule 1: before the game value)
 		ApplyValues,
 		UndoList,
 		DropMemory,
-		SaveSettings, // the settings and the four saved pairs
+		SaveSettings,
 		Unmap,
 	};
 
@@ -384,8 +383,11 @@ namespace BetterCheats::Handover
 	// not an unowned change.
 	inline std::vector<Step> TakePlan(int section)
 	{
-		return { { StepKind::SetOwner, section },    { StepKind::LoadSettings, section }, { StepKind::RestoreFromPairs, section },
-		         { StepKind::RecordStock, section }, { StepKind::SavePairs, section },    { StepKind::ApplyValues, section } };
+		return { { StepKind::SetOwner, section },
+		         { StepKind::LoadSettings, section },
+		         { StepKind::ImportOldFiles, section },
+		         { StepKind::RecordStock, section },
+		         { StepKind::ApplyValues, section } };
 	}
 
 	// Rule 2.
@@ -400,17 +402,19 @@ namespace BetterCheats::Handover
 	// A save was loaded: undo, then everything again from the loading on.
 	inline std::vector<Step> NewSavePlan(int section)
 	{
-		return { { StepKind::UndoList, section },    { StepKind::LoadSettings, section }, { StepKind::RestoreFromPairs, section },
-		         { StepKind::RecordStock, section }, { StepKind::SavePairs, section },    { StepKind::ApplyValues, section } };
+		return { { StepKind::UndoList, section },
+		         { StepKind::LoadSettings, section },
+		         { StepKind::ImportOldFiles, section },
+		         { StepKind::RecordStock, section },
+		         { StepKind::ApplyValues, section } };
 	}
 
-	// A respawn: undo, then from the pairs on.
+	// A respawn: undo, then from the old files on.
 	inline std::vector<Step> NewCharacterPlan(int section)
 	{
 		return { { StepKind::UndoList, section },
-		         { StepKind::RestoreFromPairs, section },
+		         { StepKind::ImportOldFiles, section },
 		         { StepKind::RecordStock, section },
-		         { StepKind::SavePairs, section },
 		         { StepKind::ApplyValues, section } };
 	}
 
@@ -480,7 +484,7 @@ namespace BetterCheats::Handover
 	};
 
 	// One changed value: one row on one object. The last two values written are kept, so a
-	// crash between the entry and the game write still finds the live value in the pair.
+	// crash between the entry and the game write still finds the live value in the entry.
 	struct UndoEntry
 	{
 		std::string row;

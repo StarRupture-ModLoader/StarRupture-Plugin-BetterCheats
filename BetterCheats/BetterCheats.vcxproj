@@ -194,7 +194,7 @@
     <ClInclude Include="..\modules\common\handover_plugin.h" />
     <ClInclude Include="..\modules\common\game_undo.h" />
     <ClInclude Include="..\modules\common\shared_record.h" />
-    <ClInclude Include="..\modules\common\stock_pair.h" />
+    <ClInclude Include="..\modules\common\old_values.h" />
     <ClInclude Include="..\modules\common\keybind_picker.h" />
     <ClInclude Include="..\modules\common\game_world.h" />
     <ClInclude Include="..\modules\common\module.h" />
@@ -206,6 +206,7 @@
     <ClInclude Include="..\modules\best_weapons\weapons_fields.h" />
     <ClInclude Include="..\modules\common\weapon_shared_fields.h" />
     <ClInclude Include="..\modules\best_movement\movement_import.h" />
+    <ClInclude Include="..\modules\best_movement\old_records.h" />
     <ClInclude Include="panel_enemies.h" />
     <ClInclude Include="enemies.h" />
     <ClInclude Include="panel_machines.h" />

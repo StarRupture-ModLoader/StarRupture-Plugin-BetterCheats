@@ -34,14 +34,13 @@ namespace BetterCheats::Handover
 		// This copy's rows resolved on this game build.
 		virtual bool Supported() = 0;
 
-		virtual bool LoadSettings()     = 0;
-		virtual bool RestoreFromPairs() = 0;
-		virtual bool RecordStock()      = 0;
-		virtual bool SavePairs()        = 0;
-		virtual bool ApplyValues()      = 0;
-		virtual bool UndoList()         = 0;
-		virtual bool DropMemory()       = 0;
-		virtual bool SaveSettings()     = 0;
+		virtual bool LoadSettings()   = 0;
+		virtual bool ImportOldFiles() = 0;
+		virtual bool RecordStock()    = 0;
+		virtual bool ApplyValues()    = 0;
+		virtual bool UndoList()       = 0;
+		virtual bool DropMemory()     = 0;
+		virtual bool SaveSettings()   = 0;
 		// Unmaps this section's shared record; the record is not used again afterwards.
 		virtual bool Unmap() = 0;
 	};
@@ -344,9 +343,8 @@ namespace BetterCheats::Handover
 				switch (step.kind)
 				{
 					case StepKind::LoadSettings: return m_ops.LoadSettings();
-					case StepKind::RestoreFromPairs: return m_ops.RestoreFromPairs();
+					case StepKind::ImportOldFiles: return m_ops.ImportOldFiles();
 					case StepKind::RecordStock: return m_ops.RecordStock();
-					case StepKind::SavePairs: return m_ops.SavePairs();
 					case StepKind::ApplyValues: return m_ops.ApplyValues();
 					case StepKind::UndoList: return m_ops.UndoList();
 					case StepKind::DropMemory: return m_ops.DropMemory();
