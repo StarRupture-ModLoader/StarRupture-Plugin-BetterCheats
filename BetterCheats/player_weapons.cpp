@@ -301,7 +301,7 @@ namespace BetterCheats::Panels::Weapons
 
 		const GrenadeGlobalDef kGrenadeGlobals[kGrenadeSlotCount] = {
 			{ "Fuse Time", "grenadeFuse", "BP_GrenadeProjectile_C", "TimeToExplode", 1.0f, 0.05f, 5.00f, 0.05f, "%.2fx",
-			  "Multiplies time-to-explode. Lower pops sooner. One shared projectile\nclass, so this affects every grenade type." },
+			  "Multiplies time-to-explode. Lower pops sooner. One shared projectile\nclass, so this affects every grenade type. In tight spaces, where the\ngrenade bounces, a longer fuse makes little difference." },
 			{ "Blast Radius", "grenadeRadius", "BP_GrenadeProjectile_C", "DamageRadius", 1.0f, 0.10f, 5.00f, 0.05f, "%.2fx",
 			  "Multiplies the explosion's damage radius. One shared projectile class,\nso this affects every grenade type." },
 			{ "Throw Force", "grenadeThrow", "GA_ThrowGrenade_C", "ProjectileSpeed", 1.0f, 0.10f, 5.00f, 0.05f, "%.2fx",
