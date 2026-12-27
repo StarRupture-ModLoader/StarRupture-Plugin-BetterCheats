@@ -1231,7 +1231,7 @@ namespace BetterCheats::Panels::Movement
 		std::optional<float> StoredPresetValue(const char* key)
 		{
 			PluginPresets::Field probe{ key, std::nanf("") };
-			BetterCheats::g_presets.Get(kMovementPresetGroup, s_movementPresetRow.selected, &probe, 1);
+			g_presets.Get(kMovementPresetGroup, s_movementPresetRow.selected, &probe, 1);
 			if (std::isnan(probe.value)) return std::nullopt;
 			return probe.value;
 		}
@@ -1928,17 +1928,17 @@ namespace BetterCheats::Panels::Movement
 		// Values saved before the schema marker hold the Walk copy of Move Speed that
 		// the game applies a second time. Drop it from the file, once, then mark the
 		// session as current.
-		if (SessionConfig::Get(kSchemaConfigKey, 0.0f).get<float>() < kMovementSchema)
+		if (Session().Get(kSchemaConfigKey, 0.0f).get<float>() < kMovementSchema)
 		{
 			const std::string    walkKey = RawConfigKey(kRaws[kRawNormalSpeed].key);
-			const nlohmann::json stored  = SessionConfig::Get(walkKey, nullptr);
+			const nlohmann::json stored  = Session().Get(walkKey, nullptr);
 			if (BetterCheats::IsCascadedCopy(stored.is_number() ? std::optional<float>(stored.get<float>()) : std::nullopt,
 			                                 g_attrValues[kAttrMoveSpeed].load()))
 			{
-				SessionConfig::Remove(walkKey);
+				Session().Remove(walkKey);
 				LOG_INFO("Movement: dropped the saved Walk copy of Move Speed.");
 			}
-			SessionConfig::Set(kSchemaConfigKey, kMovementSchema);
+			Session().Set(kSchemaConfigKey, kMovementSchema);
 		}
 
 		// Raw multipliers, plus the stock baseline they multiply. Restoring a persisted
