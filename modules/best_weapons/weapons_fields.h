@@ -45,25 +45,6 @@ namespace BetterCheats::Fields
 		BC_FIELD(UCrGrenadeWeaponItemDataBase, GrenadeThrowCostOfGrenadeCharge);
 	inline auto CrWeaponModDataAsset_BaseDamageFalloffCurveOverride = BC_FIELD(UCrWeaponModDataAsset, BaseDamageFalloffCurveOverride);
 
-	// FGameplayEffectSpec: the two SetByCaller maps, which Dumper-7 folds into Pad_1D8
-	// (name-keyed, then tag-keyed; an FGameplayTag is a single FName, so both share one
-	// layout). The grenade throw probe reads them from the engine's struct.
-	using SetByCallerMap = UC::TMap<SDK::FName, float>;
-	static_assert(sizeof(SetByCallerMap) == 0x50, "TMap layout");
-
-	inline auto GameplayEffectSpec_SetByCallerNameMagnitudes = BC_NATIVE(SetByCallerMap, FGameplayEffectSpec, SetByCallerNameMagnitudes);
-	inline const PluginFieldCandidate kGameplayEffectSpec_SetByCallerNameMagnitudesRows[] = {
-		BC_ROW(SetByCallerMap, 127004, 0x1D8),
-		BC_ROW(SetByCallerMap, 128786, 0x1D8),
-		BC_ROW(SetByCallerMap, 130045, 0x1D8),
-	};
-	inline auto GameplayEffectSpec_SetByCallerTagMagnitudes = BC_NATIVE(SetByCallerMap, FGameplayEffectSpec, SetByCallerTagMagnitudes);
-	inline const PluginFieldCandidate kGameplayEffectSpec_SetByCallerTagMagnitudesRows[] = {
-		BC_ROW(SetByCallerMap, 127004, 0x228),
-		BC_ROW(SetByCallerMap, 128786, 0x228),
-		BC_ROW(SetByCallerMap, 130045, 0x228),
-	};
-
 	// Asks the loader for every weapons row above. False when any did not resolve;
 	// the loader has then recorded the failure and refuses the plugin.
 	inline bool ResolveWeapons(IPluginSelf* self, IPluginHookScanner* scanner)
@@ -78,11 +59,6 @@ namespace BetterCheats::Fields
 			AuWeaponItemDataBase_ReloadTime, AuWeaponItemDataBase_Spread, AuWeaponItemDataBase_AimCameraSpeed,
 			AuWeaponItemDataBase_RequiredItem, AuWeaponItemDataBase_bIsUsingDamageFalloff, CrWeaponItemDataBase_PossibleEnemiesHitPerTrace,
 			CrGrenadeWeaponItemDataBase_GrenadeThrowCostOfGrenadeCharge, CrWeaponModDataAsset_BaseDamageFalloffCurveOverride);
-		all =
-			ResolveNative(scanner, self, GameplayEffectSpec_SetByCallerNameMagnitudes, kGameplayEffectSpec_SetByCallerNameMagnitudesRows) &&
-			all;
-		all = ResolveNative(scanner, self, GameplayEffectSpec_SetByCallerTagMagnitudes, kGameplayEffectSpec_SetByCallerTagMagnitudesRows) &&
-		      all;
 		// A miss turns off Features::AmmoItem only, so not counted in `all`.
 #ifdef BETTERCHEATS_DEV_LOGS
 		PluginMap::ResolveField(scanner, self, CrWeaponItemDataBase_AmmoItem, kCrWeaponItemDataBase_AmmoItemRows,
@@ -145,10 +121,4 @@ namespace BetterCheats::Features
 	inline PluginMap::Feature AmmoItem{ "weapon-ammo-item",
 	                                    "Ammo type named by the weapon",
 	                                    { Fields::CrWeaponItemDataBase_AmmoItem.key } };
-
-	// Only the log-only grenade damage probe reads these, so a miss turns off that probe and nothing else.
-	inline PluginMap::Feature GrenadeProbe{ "grenade-probe",
-	                                        "Grenade damage probe (log only)",
-	                                        { Fields::GameplayEffectSpec_SetByCallerNameMagnitudes.key,
-		                                      Fields::GameplayEffectSpec_SetByCallerTagMagnitudes.key } };
 }

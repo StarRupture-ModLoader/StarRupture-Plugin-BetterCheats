@@ -101,12 +101,6 @@ namespace BetterCheats
 
 			ModuleServerLink* ServerLink() override { return &m_link; }
 
-			void PrepareEnemyHealthReads(float deltaSeconds) override { Panels::Enemies::PrepareHealthReads(deltaSeconds); }
-			bool TryReadEnemyMassHealth(SDK::AActor* actor, float& health) override
-			{
-				return Panels::Enemies::TryReadMassHealth(actor, health);
-			}
-
 			uintptr_t AddNewItem() override { return AOB::Resolved().AddNewItem; }
 
 		private:

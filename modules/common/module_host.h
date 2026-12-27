@@ -120,13 +120,6 @@ namespace BetterCheats
 		// Null when the host has no server link.
 		virtual ModuleServerLink* ServerLink() = 0;
 
-		// Game thread, every tick the weapon probe runs: refreshes what the enemy health
-		// reads need. Runs whether or not the host's enemy section is on.
-		virtual void PrepareEnemyHealthReads(float /*deltaSeconds*/) {}
-
-		// Game thread. The Mass health of an enemy actor, false when it has none.
-		virtual bool TryReadEnemyMassHealth(SDK::AActor* /*actor*/, float& /*health*/) { return false; }
-
 		// Address of the game's AddNewItem function, 0 when it is not resolved.
 		virtual uintptr_t AddNewItem() { return 0; }
 	};
