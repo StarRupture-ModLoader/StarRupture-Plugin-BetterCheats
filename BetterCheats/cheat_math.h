@@ -158,4 +158,52 @@ namespace BetterCheats
 		float              m_peak    = 0.0f;
 		bool               m_open    = false;
 	};
+
+	/// Whether a live object's value has to be written to reach the wanted one.
+	/// Writes only when the two differ by more than rounding, so a value that is
+	/// already right is never touched.
+	inline bool LiveValueNeedsWrite(double current, double wanted)
+	{
+		return std::fabs(current - wanted) > 1e-6 * (std::max)(1.0, std::fabs(wanted));
+	}
+
+	/// Paces a scan of the object table for live objects. Due at once the first
+	/// time and whenever the world token changes, then at most every
+	/// intervalSeconds. Reset() makes the next call due at once, for a scan that
+	/// was switched off for a while.
+	class LiveScanTimer
+	{
+	public:
+		bool Due(float deltaSeconds, unsigned int world, float intervalSeconds)
+		{
+			if (!m_started || world != m_world)
+			{
+				m_started   = true;
+				m_world     = world;
+				m_remaining = intervalSeconds;
+				return true;
+			}
+			m_remaining -= deltaSeconds;
+			if (m_remaining > 0.0f) return false;
+			m_remaining = intervalSeconds;
+			return true;
+		}
+
+		void Reset() { m_started = false; }
+
+	private:
+		bool         m_started   = false;
+		unsigned int m_world     = 0;
+		float        m_remaining = 0.0f;
+	};
+
+	/// Whether two lists of values are the same, for a log line that is printed
+	/// only when something in it changed.
+	inline bool SameValues(const double* a, int countA, const double* b, int countB)
+	{
+		if (countA != countB) return false;
+		for (int i = 0; i < countA; ++i)
+			if (a[i] != b[i]) return false;
+		return true;
+	}
 }

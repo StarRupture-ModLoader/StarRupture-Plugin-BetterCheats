@@ -151,6 +151,41 @@ int RunCheatMathTest()
 		CHECK(still.Peak() == 0.0f);
 	}
 
+	// A live object is written only when its value is off the wanted one by more
+	// than rounding; a value already right is left alone.
+	CHECK(!LiveValueNeedsWrite(2500.0, 2500.0));
+	CHECK(!LiveValueNeedsWrite(2500.0000001, 2500.0));
+	CHECK(LiveValueNeedsWrite(2500.0, 12500.0));
+	CHECK(LiveValueNeedsWrite(12500.0, 2500.0));
+	CHECK(LiveValueNeedsWrite(0.0, 0.5));
+	CHECK(!LiveValueNeedsWrite(0.0, 0.0));
+
+	// The live-object scan is due at once, then once a second, and again at once
+	// when the world changes or after a Reset.
+	{
+		LiveScanTimer t;
+		CHECK(t.Due(0.016f, 1, 1.0f));
+		CHECK(!t.Due(0.5f, 1, 1.0f));
+		CHECK(!t.Due(0.4f, 1, 1.0f));
+		CHECK(t.Due(0.2f, 1, 1.0f));
+		CHECK(!t.Due(0.5f, 1, 1.0f));
+		CHECK(t.Due(0.016f, 2, 1.0f)); // new world
+		CHECK(!t.Due(0.5f, 2, 1.0f));
+		t.Reset();
+		CHECK(t.Due(0.016f, 2, 1.0f));
+		CHECK(!t.Due(0.016f, 2, 1.0f));
+	}
+
+	// The grenade log line is printed only when a value in it changed.
+	{
+		const double a[] = { 2500.0, 2500.0 };
+		const double b[] = { 2500.0, 12500.0 };
+		CHECK(SameValues(a, 2, a, 2));
+		CHECK(!SameValues(a, 2, b, 2));
+		CHECK(!SameValues(a, 2, a, 1));
+		CHECK(SameValues(a, 0, b, 0));
+	}
+
 	if (g_failed)
 	{
 		std::printf("%d check(s) failed\n", g_failed);
