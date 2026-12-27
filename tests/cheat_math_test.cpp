@@ -1,7 +1,7 @@
-// Checks BetterCheats/cheat_math.h without the game.
+// Checks cheat_math.h without the game.
 //   Built and run by tools\Build.ps1 as part of BetterCheatsTests.vcxproj.
 
-#include "../BetterCheats/cheat_math.h"
+#include "cheat_math.h"
 
 #include <cstdio>
 #include <initializer_list>
