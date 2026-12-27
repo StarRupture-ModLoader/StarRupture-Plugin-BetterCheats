@@ -31,6 +31,18 @@ int RunCheatMathTest()
 	for (const float v : { 0.0f, 0.5f, 0.9999f, 1.0f, 1.00005f, 1.0002f, 2.0f })
 		CHECK(OwesStockRestore(v) != DiffersFromDefault(v, 1.0f));
 
+	// Rule: a user edit snaps to the nearest 0.01. An untouched row (1.0) stays 1.0,
+	// and anything within half a hundredth of 1.0 reads as untouched ("off").
+	CHECK(SnapToHundredth(1.0f) == 1.0f);
+	CHECK(SnapToHundredth(1.003f) == 1.0f);
+	CHECK(!DiffersFromDefault(SnapToHundredth(1.003f), 1.0f));
+	CHECK(std::fabs(SnapToHundredth(1.006f) - 1.01f) < 0.00001f);
+	CHECK(DiffersFromDefault(SnapToHundredth(1.006f), 1.0f));
+	CHECK(std::fabs(SnapToHundredth(2.499f) - 2.5f) < 0.00001f);
+	CHECK(SnapToHundredth(0.0f) == 0.0f);
+	CHECK(std::fabs(SnapToHundredth(-0.004f)) < 0.00001f);
+	CHECK(std::fabs(SnapToHundredth(-1.006f) + 1.01f) < 0.00001f);
+
 	// A Walk value saved by an older build that equals Move Speed is the copy the
 	// cascade wrote; one the player set apart from it is kept.
 	CHECK(IsCascadedCopy(1.15f, 1.15f));

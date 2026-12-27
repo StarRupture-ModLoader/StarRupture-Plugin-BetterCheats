@@ -124,7 +124,7 @@ Fly mode (**No Clip**) puts the character in flight. **Space** rises and **Left*
 Each row defaults to 1.00x, except Cap and Floor, which show off until you change them (the game's own values are 10.00 and 0.00), and an arrow opens finer rows behind it (Move Speed is open in the shot). Speed covers Move Speed, Acceleration, Cap, Floor and Sprint Speed. Jump & Dodge covers Jump Height, Double Jump Cost and Dodge Cost. Stamina & Survival covers Stamina Regen, Slide Stamina Regen, Zipline Speed and Fall Damage (0 removes it).
 
 - Zipline Speed cascades into Base Speed (Ramp Up, how fast you get up to zipline speed, is its own row); each stays editable afterwards. Move Speed does not copy into the Walk, Sprint, Crouch and Aiming rows: the game already applies it to each, so those rows are a second multiplier on top.
-- Move Speed Cap and Floor set the game's own limit to the number shown, not a multiplier. Cap can only lower it; neither raises Move Speed.
+- Move Speed Cap is the highest Move Speed multiplier the game will apply (stock 10.00). Floor is the minimum Move Speed value (stock 0.00). Each is set to the number shown, not multiplied. Cap can only lower the limit; neither raises Move Speed.
 - Finer rows stay greyed until the stock values are read (load a save). The baseline is captured once and saved per save.
 - **Reset all movement attributes** clears everything.
 - Presets: **My Player Enhancements** (slightly faster, higher jump, cheaper dodge, quicker stamina; recreates the pak mod of the same name that Update 2 broke), **Sonic Mode** (very fast, the one in the shot), **Moon Hop** (low gravity, no fall damage) and **Endless Momentum** (near-free dodge and double jump, fast stamina regen).

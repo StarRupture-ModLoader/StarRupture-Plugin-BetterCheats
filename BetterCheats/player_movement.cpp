@@ -338,10 +338,10 @@ namespace BetterCheats::Panels::Movement
 			  "CurrentMovementSpeedMultiplier -- this is what walking/running actually reads.\n"
 			  "Multiplies the base value. A movement LEM bonus still adds on top." },
 			{ "Move Speed Cap", "moveSpeedMax", 1.0f, 0.10f, 10.0f, 0.05f, "%.2f",
-			  "The highest Move Speed the game allows. Stock is 10.00. The row shows off until\n"
-			  "you change it (1.00 is the same as off); any other value sets the cap to exactly\n"
-			  "that number, not a multiplier. The slider tops out at 10.00, so this row can only\n"
-			  "lower the cap." },
+			  "The highest Move Speed multiplier the game will apply. Stock is 10.00. The row\n"
+			  "shows off until you change it (1.00 is the same as off); any other value sets the\n"
+			  "cap to exactly that number, not a multiplier. The slider tops out at 10.00, so\n"
+			  "this row can only lower the cap." },
 			{ "Move Speed Floor", "moveSpeedMin", 1.0f, 0.00f, 5.0f, 0.05f, "%.2f",
 			  "The game's minimum Move Speed value. Stock is 0.00. The row shows off until you\n"
 			  "change it (1.00 is the same as off); any other value sets it to exactly that\n"
@@ -1442,6 +1442,8 @@ namespace BetterCheats::Panels::Movement
 
 			if (BetterCheats::UI::BuildRow(imgui, spec).changed)
 			{
+				// The "off" format has no '%', so the slider does not round: snap the edit.
+				if (kAttrModes[attr] == BetterCheats::ComposedAttribute::Mode::Absolute) value = BetterCheats::SnapToHundredth(value);
 				g_attrValues[attr].store(value);
 				SessionConfig::Set(AttrConfigKey(def.key), value);
 				CascadeAttr(attr, value);
