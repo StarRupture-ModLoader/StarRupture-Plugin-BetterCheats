@@ -11,4 +11,5 @@
 - Fixes: Keep ammo stocked now adds the right ammo for guns that name their own ammo.
 - Fixes: Max Health you set now stays after you save. Before, the game worked it out again on a save and it fell back to its own value.
 - Fixes: Move Speed now gives the speed it says, so the same setting feels slower than before; saved Move Speed values are converted.
+- Fixes: Magazine Size no longer shows the added amount twice when the gun is away.
 - Needs Mod Loader 1.24.0 or newer
