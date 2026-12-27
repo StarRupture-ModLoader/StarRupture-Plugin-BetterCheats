@@ -923,6 +923,13 @@ namespace BetterCheats::Panels::Attributes
 
 			static float maxHealthValue = 0.0f;
 			static bool  maxHealthInit  = false;
+			// A new session shows its own value, not what the last world's box held.
+			static uint32_t maxHealthGeneration = 0;
+			if (const uint32_t generation = SessionConfig::Generation(); generation != maxHealthGeneration)
+			{
+				maxHealthGeneration = generation;
+				maxHealthInit       = false;
+			}
 			if (!maxHealthInit && !greyed)
 			{
 				maxHealthValue = snapshot.maxHealth;
