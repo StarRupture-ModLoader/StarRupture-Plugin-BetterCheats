@@ -61,6 +61,14 @@ int RunCheatMathTest()
 	CHECK(!OwesCascadedCopyDrop(1.1f, 1.1f, 2.0f, 2.0f));
 	CHECK(!OwesCascadedCopyDrop(1.3f, 1.1f, 1.0f, 2.0f));
 	CHECK(!OwesCascadedCopyDrop(std::nullopt, 1.1f, 0.0f, 2.0f));
+	// A row set apart from Move Speed on that row alone is kept, also when Move Speed is
+	// at 1.00x (or absent from a preset, which reads as 1.00x) and from a file with no marker.
+	CHECK(!OwesCascadedCopyDrop(1.5f, 1.0f, 0.0f, 2.0f));
+	CHECK(!OwesCascadedCopyDrop(0.5f, 1.0f, 1.0f, 2.0f));
+	CHECK(!OwesCascadedCopyDrop(1.0f, 1.5f, 0.0f, 2.0f));
+	// A copy is dropped once: the file is then marked current and a second pass keeps nothing owed.
+	CHECK(OwesCascadedCopyDrop(1.5f, 1.5f, 1.0f, 2.0f));
+	CHECK(!OwesCascadedCopyDrop(std::nullopt, 1.5f, 2.0f, 2.0f));
 
 	// A held value the game changed is written again; one it left alone is not.
 	CHECK(!ShouldReapplyHeld(9999.0f, 9999.0f, 5.0f, 0));
