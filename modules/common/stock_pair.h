@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cheat_math.h"
 #include "json.hpp"
 
 #include <cstdint>
@@ -132,6 +133,29 @@ namespace BetterCheats::Handover
 	{
 		pair.valid = false;
 		pair.count = 0;
+	}
+
+	// What an earlier version left in a raw field. It kept the field's stock value in the session
+	// file (`baseline`) and wrote baseline * multiplier into the game; a game closed with the row
+	// on holds that product. When the live value is still that product (a whole number for a
+	// count) and the multiplier is not 1.0, the baseline goes back, once. Anything else is the
+	// game's own value and is left alone.
+	struct OldBaselineRepair
+	{
+		bool  restore   = false;
+		float restoreTo = 0.0f;
+	};
+
+	inline OldBaselineRepair RepairFromOldBaseline(bool captured, float baseline, float multiplier, float live, bool wholeNumber)
+	{
+		OldBaselineRepair r;
+		if (!captured || !DiffersFromDefault(multiplier, 1.0f)) return r;
+		float written = baseline * multiplier;
+		if (wholeNumber) written = static_cast<float>(static_cast<int>(written + 0.5f));
+		if (live != written) return r;
+		r.restore   = true;
+		r.restoreTo = baseline;
+		return r;
 	}
 
 	// Releasing or resetting a row does not clear the pair: the game's save may still hold the

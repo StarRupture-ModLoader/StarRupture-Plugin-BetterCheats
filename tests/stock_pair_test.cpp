@@ -161,6 +161,27 @@ namespace
 		CHECK(!PairFromOldRecord(false, 1.0f, 2.5f).valid);
 	}
 
+	void OldBaseline()
+	{
+		// The row was on (baseline 4.0 x 1.5) and the field still holds the product: it goes back.
+		OldBaselineRepair fix = RepairFromOldBaseline(true, 4.0f, 1.5f, 6.0f, false);
+		CHECK(fix.restore && fix.restoreTo == 4.0f);
+		// The field holds some other value (the game changed it, or it was put back already).
+		CHECK(!RepairFromOldBaseline(true, 4.0f, 1.5f, 5.0f, false).restore);
+		CHECK(!RepairFromOldBaseline(true, 4.0f, 1.5f, 4.0f, false).restore);
+		// A multiplier at 1.0 wrote nothing; no baseline was captured: nothing to repair.
+		CHECK(!RepairFromOldBaseline(true, 4.0f, 1.0f, 4.0f, false).restore);
+		CHECK(!RepairFromOldBaseline(true, 4.0f, 1.00005f, 4.0f, false).restore);
+		CHECK(!RepairFromOldBaseline(false, 4.0f, 1.5f, 6.0f, false).restore);
+		// A count was written as the nearest whole number: 3 x 1.5 = 4.5 became 5.
+		fix = RepairFromOldBaseline(true, 3.0f, 1.5f, 5.0f, true);
+		CHECK(fix.restore && fix.restoreTo == 3.0f);
+		CHECK(!RepairFromOldBaseline(true, 3.0f, 1.5f, 4.0f, true).restore);
+		// A row at zero (cooldown off) is a product like any other.
+		fix = RepairFromOldBaseline(true, 2.0f, 0.0f, 0.0f, false);
+		CHECK(fix.restore && fix.restoreTo == 2.0f);
+	}
+
 	void SharedBlock()
 	{
 		// Each copy opens, writes, closes in turn; the block lives until the process ends.
@@ -190,6 +211,7 @@ int RunStockPairTest()
 	RowUndo();
 	PairFile();
 	OldRecord();
+	OldBaseline();
 	SharedBlock();
 
 	if (g_failed)

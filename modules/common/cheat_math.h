@@ -29,15 +29,6 @@ namespace BetterCheats
 		return std::round(value * 100.0f) / 100.0f;
 	}
 
-	// A row that writes straight into a game field stops writing once its
-	// multiplier is back at 1.0, which would leave the last written value in
-	// the field. True when the multiplier is at 1.0, i.e. the row owes the game
-	// its stock value back. Every path that stores such a multiplier asks this.
-	inline bool OwesStockRestore(float multiplier)
-	{
-		return !DiffersFromDefault(multiplier, 1.0f);
-	}
-
 	// Older builds copied Move Speed into the Walk row as well, and the game
 	// already applies Move Speed to walking. A Walk value saved without a schema
 	// marker that equals the saved Move Speed is that copy; one that differs is the

@@ -28,6 +28,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <type_traits>
 
 // No-clip is the classic UE ghost cheat, done entirely through the generated
 // SDK — no AOB patterns, no detours:
@@ -702,31 +703,6 @@ namespace BetterCheats::Panels::Movement
 			CheckPairRow(energy, BetterCheats::Fields::CrEnergyAttributeSet_MaxEnergy.In(energy), kMaxEnergyRow, kMaxEnergyPairName);
 		}
 
-		// A respawn or world change replaces the pawn. Everything the old one was given goes back
-		// (its objects fail the identity check and drop), before anything below tries to apply or
-		// release against an attribute set that no longer belongs to the current pawn. Then the
-		// new pawn's four saved values are checked. False: the session is not there yet, so its
-		// pairs cannot be read; try again next tick and leave the pawn alone until then.
-		bool BeginCharacter(SDK::ACrCharacterPlayerBase* character)
-		{
-			if (character == g_composedCharacter) return true;
-			if (character && Session().Generation() == 0) return false;
-#ifdef BETTERCHEATS_DEV_LOGS
-			if (character) LogNewCharacterValues(character);
-#endif
-			g_undo.UndoAll();
-			for (int a = 0; a < kAttrCount; ++a)
-				g_composedAttrs[a].Forget();
-			g_composedMaxEnergy.Forget();
-			g_composedCharacter = character;
-			if (character)
-			{
-				ImportOldRecords();
-				CheckPairs(character);
-			}
-			return true;
-		}
-
 		// Applies one row and records its expected/game live readout. Captures game
 		// (fresh CurrentValue) and, when the row was already active, the previous
 		// write BEFORE calling Apply -- comparing pre-write is what makes a lasting
@@ -781,9 +757,8 @@ namespace BetterCheats::Panels::Movement
 		// Raw movement fields: plain engine/config floats on the player's own movement
 		// component and character actor (per-player instances, never a CDO or shared
 		// singleton), as opposed to the gameplay-attribute multipliers above. Shipped
-		// values aren't known from the headers, so each is captured once as a baseline
-		// and the UI edits a multiplier of it; the baseline is persisted per save so a
-		// hot-reload can't re-read an already-cheated value and call it stock.
+		// values aren't known from the headers, so the UI edits a multiplier of the
+		// field's stock value, which the undo list keeps while the row is on.
 		enum RawIndex : int
 		{
 			kRawNormalSpeed = 0,
@@ -877,21 +852,23 @@ namespace BetterCheats::Panels::Movement
 			{ "Double Jump Energy", "dblJumpEnergy", 0.00f, 3.0f, "Energy a double jump costs. 0 makes it free." },
 		};
 
-		// Reset is queued rather than written from the UI: the panel renders on the
-		// render thread and every SDK write in this module happens from Tick.
-		std::atomic<bool> g_rawRestoreWanted[kRawCount] = {};
-
 		// Written from RenderImGui (sliders, presets, reset), read every tick from
-		// Tick (ApplyRawOverrides) on the game thread.
-		std::atomic<float> g_rawValues[kRawCount];   // the multiplier the player edits
-		std::atomic<float> g_rawBaseline[kRawCount]; // the game's shipped value, captured once
+		// Tick (ApplyRawOverrides) on the game thread. A row at 1.0x is off, and Tick puts
+		// its stock value back; the panel renders on the render thread and every SDK write in
+		// this module happens from Tick.
+		std::atomic<float> g_rawValues[kRawCount]; // the multiplier the player edits
 		std::atomic<bool>  g_rawValuesInit{ false };
-		std::atomic<bool>  g_rawBaselineReady{ false };
+
+		// For the panel and the dev log, filled each tick: the field's stock value (the undo
+		// entry's while this mod changes it, else the live value). The flag says a character
+		// was read this session, so the rows have stock values to show.
+		std::atomic<float> g_rawStock[kRawCount];
+		std::atomic<bool>  g_characterRead{ false };
 
 		// Expected/game live readout for the raw rows, same contract as
 		// g_dbgAttrGame/g_dbgAttrExpected above (see that comment). kRawMaxEnergy's
-		// slot is filled from g_composedMaxEnergy instead of baseline*multiplier,
-		// since that row composes rather than writing a captured baseline.
+		// slot is filled from g_composedMaxEnergy instead of stock*multiplier,
+		// since that row composes rather than writing a stock multiple.
 		// g_dbgRawBase/g_dbgRawBuffed are meaningful only for kRawMaxEnergy -- the
 		// one raw row backed by a real GAS attribute with its own BaseValue; every
 		// other raw row is a plain engine field with no base/buff split, so those
@@ -907,13 +884,13 @@ namespace BetterCheats::Panels::Movement
 			for (int r = 0; r < kRawCount; ++r)
 			{
 				g_rawValues[r].store(1.0f);
-				g_rawBaseline[r].store(0.0f);
+				g_rawStock[r].store(0.0f);
 			}
 		}
 
 		bool IsRawActive(int raw)
 		{
-			return g_rawBaselineReady.load() && g_rawValuesInit.load() && BetterCheats::DiffersFromDefault(g_rawValues[raw].load(), 1.0f);
+			return g_characterRead.load() && g_rawValuesInit.load() && BetterCheats::DiffersFromDefault(g_rawValues[raw].load(), 1.0f);
 		}
 
 		std::string RawConfigKey(const char* leaf)
@@ -924,6 +901,13 @@ namespace BetterCheats::Panels::Movement
 		std::string RawBaselineKey(const char* leaf)
 		{
 			return std::string("playerMovement.baseline.") + leaf;
+		}
+
+		const std::string& RawRowName(int raw)
+		{
+			static std::string names[kRawCount];
+			if (names[raw].empty()) names[raw] = std::string("raw.") + kRaws[raw].key;
+			return names[raw];
 		}
 
 		// Binding tables. Two owners, both per-player instances. A game-declared
@@ -988,41 +972,116 @@ namespace BetterCheats::Panels::Movement
 		};
 		constexpr int kCharBindCount = static_cast<int>(sizeof(kCharBinds) / sizeof(kCharBinds[0]));
 
-		// Captures every field's shipped value exactly once, then persists it so a
-		// hot-reload restores the baseline instead of re-reading an already-cheated
-		// component. See the header comment -- this is the one thing that must not go
-		// wrong, because a bad baseline makes reset permanently wrong.
-		void CaptureRawBaseline(SDK::ACrCharacterPlayerBase* character)
+#ifdef BETTERCHEATS_DEV_LOGS
+		// Dev builds only: the raw fields as the game holds them on a character this plugin has
+		// not touched yet, next to what the undo list kept for that row from the character before
+		// (the stock value and the last value written), if it has an entry. Reads only. Called
+		// before the list is undone, so those entries are still there.
+		void LogNewCharacterRawValues(SDK::ACrCharacterPlayerBase* character)
 		{
-			if (g_rawBaselineReady.load()) return;
+			auto log = [](int raw, const float* found)
+			{
+				char foundText[32] = "n/a", stockText[32] = "none", writtenText[32] = "none";
+				if (found) std::snprintf(foundText, sizeof(foundText), "%.4f", static_cast<double>(*found));
+				for (const BetterCheats::Handover::UndoEntry& entry : g_undo.List().Entries())
+					if (entry.row == RawRowName(raw))
+					{
+						std::snprintf(stockText, sizeof(stockText), "%.4f", static_cast<double>(entry.stock));
+						std::snprintf(writtenText, sizeof(writtenText), "%.4f", static_cast<double>(entry.LastWritten()));
+						break;
+					}
+				LOG_INFO("[dev] new character: raw %s found=%s entryStock=%s lastWritten=%s", kRaws[raw].key, foundText, stockText,
+				         writtenText);
+			};
 
 			SDK::UCrCharacterMovementComponent* move =
 				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_CrCharacterMovementComponent, character);
-			if (!move) return;
+			for (const CompBind& bind : kCompBinds)
+				log(bind.raw, move ? CompSlot(move, bind) : nullptr);
+			for (const CharBind& bind : kCharBinds)
+				log(bind.raw, bind.field->In(character));
 
-			for (int i = 0; i < kCompBindCount; ++i)
-				if (float* slot = CompSlot(move, kCompBinds[i])) g_rawBaseline[kCompBinds[i].raw].store(*slot);
+			const int*  airDashes      = BetterCheats::Fields::CrCharacterMovementComponent_MaxAirDashesToExecute.In(move);
+			const float airDashesFound = airDashes ? static_cast<float>(*airDashes) : 0.0f;
+			log(kRawAirDashes, airDashes ? &airDashesFound : nullptr);
 
-			for (int i = 0; i < kCharBindCount; ++i)
-				if (float* slot = kCharBinds[i].field->In(character)) g_rawBaseline[kCharBinds[i].raw].store(*slot);
+			log(kRawRegenDelay, BetterCheats::Fields::CrEnergyLogicComponent_DelayBeforeEnergyRegeneration.In(BetterCheats::Fields::ValueOr(
+									BetterCheats::Fields::CrCharacterPlayerBase_EnergyLogicComponent, character)));
+		}
+#endif
 
-			g_rawBaseline[kRawAirDashes].store(static_cast<float>(
-				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterMovementComponent_MaxAirDashesToExecute, move)));
+		// Earlier versions kept the stock value of every raw field in the session file
+		// (playerMovement.baseline.<key>) and wrote baseline * multiplier into the game. When the
+		// game was closed with a row on, the field still holds that product: it goes back to the
+		// baseline, once. The saved multipliers stay as they are.
+		template <class T>
+		void RepairOldBaseline(int raw, bool captured, T* slot)
+		{
+			if (!slot) return;
+			const float                                     baseline = Session().Get(RawBaselineKey(kRaws[raw].key), 0.0f);
+			const float                                     saved    = Session().Get(RawConfigKey(kRaws[raw].key), 1.0f);
+			const BetterCheats::Handover::OldBaselineRepair fix      = BetterCheats::Handover::RepairFromOldBaseline(
+				captured, baseline, BetterCheats::SafeValue(saved, 1.0f, kRaws[raw].minValue, kRaws[raw].maxValue),
+				static_cast<float>(*slot), std::is_integral_v<T>);
+			if (!fix.restore) return;
+			*slot = static_cast<T>(std::is_integral_v<T> ? fix.restoreTo + 0.5f : fix.restoreTo);
+			LOG_INFO("Movement: %s held a value left from an earlier run; put it back to %.4f.", kRaws[raw].label,
+			         static_cast<double>(fix.restoreTo));
+		}
 
-			// Max Energy has no baseline of its own to capture -- it composes onto
-			// the game's live value instead (see g_composedMaxEnergy).
+		void ImportOldBaselines(SDK::ACrCharacterPlayerBase* character)
+		{
+			const bool captured = Session().Get("playerMovement.baselineCaptured", false);
+			if (captured)
+			{
+				if (SDK::UCrCharacterMovementComponent* move =
+				        BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_CrCharacterMovementComponent, character))
+				{
+					for (const CompBind& bind : kCompBinds)
+						RepairOldBaseline(bind.raw, captured, CompSlot(move, bind));
+					RepairOldBaseline(kRawAirDashes, captured,
+					                  BetterCheats::Fields::CrCharacterMovementComponent_MaxAirDashesToExecute.In(move));
+				}
+				for (const CharBind& bind : kCharBinds)
+					RepairOldBaseline(bind.raw, captured, bind.field->In(character));
+				RepairOldBaseline(
+					kRawRegenDelay, captured,
+					BetterCheats::Fields::CrEnergyLogicComponent_DelayBeforeEnergyRegeneration.In(
+						BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_EnergyLogicComponent, character)));
+			}
+			Session().Remove("playerMovement.baseline");
+			Session().Remove("playerMovement.baselineCaptured");
+		}
 
-			if (const float* delay = BetterCheats::Fields::CrEnergyLogicComponent_DelayBeforeEnergyRegeneration.In(
-					BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_EnergyLogicComponent, character)))
-				g_rawBaseline[kRawRegenDelay].store(*delay);
-
-			g_rawBaselineReady.store(true);
-
-			for (int r = 0; r < kRawCount; ++r)
-				Session().Set(RawBaselineKey(kRaws[r].key), g_rawBaseline[r].load());
-			Session().Set("playerMovement.baselineCaptured", true);
-
-			LOG_INFO("Movement: captured stock baseline for %d raw fields.", kRawCount);
+		// A respawn or world change replaces the pawn. Everything the old one was given goes back
+		// (its objects fail the identity check and drop), before anything below tries to apply or
+		// release against an attribute set that no longer belongs to the current pawn. Then the
+		// new pawn's old saved values are cleaned up and its four saved values are checked. False:
+		// the session is not there yet, so its pairs cannot be read; try again next tick and
+		// leave the pawn alone until then.
+		bool BeginCharacter(SDK::ACrCharacterPlayerBase* character)
+		{
+			if (character == g_composedCharacter) return true;
+			if (character && Session().Generation() == 0) return false;
+#ifdef BETTERCHEATS_DEV_LOGS
+			if (character)
+			{
+				LogNewCharacterValues(character);
+				LogNewCharacterRawValues(character);
+			}
+#endif
+			g_undo.UndoAll();
+			for (int a = 0; a < kAttrCount; ++a)
+				g_composedAttrs[a].Forget();
+			g_composedMaxEnergy.Forget();
+			g_composedCharacter = character;
+			if (character)
+			{
+				ImportOldRecords();
+				ImportOldBaselines(character);
+				CheckPairs(character);
+			}
+			return true;
 		}
 
 		// Nothing reaches a game field without passing through here.
@@ -1037,12 +1096,45 @@ namespace BetterCheats::Panels::Movement
 			return BetterCheats::SafeValue(g_rawValues[raw].load(), 1.0f, kRaws[raw].minValue, kRaws[raw].maxValue);
 		}
 
+		// One raw field of `obj`: while its row is on, stock * multiplier goes in through the undo
+		// list (which keeps the stock value); a row at 1.0x puts the stock value back. A count
+		// is written as the nearest whole number, which is also the number the list compares with.
+		// The write is compared first: once a row settles, re-deriving the same target every tick
+		// is a write the game never asked for. Also records the expected/game live readout --
+		// `want` while on, the field's own pre-write value while off.
+		template <class T>
+		void ApplyRawField(SDK::UObject* obj, T* slot, int raw)
+		{
+			constexpr bool     whole      = std::is_integral_v<T>;
+			const float        gameBefore = static_cast<float>(*slot);
+			const std::string& row        = RawRowName(raw);
+			float              stock      = gameBefore;
+			float              expected   = gameBefore;
+			if (IsRawActive(raw))
+			{
+				stock      = g_undo.StockOr(obj, row, gameBefore);
+				float want = stock * SafeMultiplier(raw);
+				if (whole) want = static_cast<float>(static_cast<int>(want + 0.5f));
+				if (gameBefore != want)
+					g_undo.Write(obj, slot, row, want, whole ? BetterCheats::SlotKind::Int32 : BetterCheats::SlotKind::Float);
+				expected = want;
+			}
+			else
+			{
+				g_undo.UndoRow(obj, row);
+				stock = static_cast<float>(*slot);
+			}
+			g_rawStock[raw].store(stock);
+			g_dbgRawGame[raw].store(gameBefore);
+			g_dbgRawExpected[raw].store(expected);
+		}
+
 		void ApplyRawOverrides(SDK::ACrCharacterPlayerBase* character)
 		{
-			// g_rawValuesInit matters as much as the baseline: a zero-initialised
-			// multiplier table reads as "every row active" and multiplies the player's
-			// speed by 0.0, which looks exactly like the game freezing.
-			if (!g_rawBaselineReady.load() || !g_rawValuesInit.load()) return;
+			// g_rawValuesInit matters: a zero-initialised multiplier table reads as
+			// "every row active" and multiplies the player's speed by 0.0, which
+			// looks exactly like the game freezing.
+			if (!g_rawValuesInit.load()) return;
 
 			SDK::UCrCharacterMovementComponent* move =
 				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_CrCharacterMovementComponent, character);
@@ -1057,53 +1149,17 @@ namespace BetterCheats::Panels::Movement
 				g_dbgHorizSpeed.store(static_cast<float>(std::sqrt(vel.X * vel.X + vel.Y * vel.Y)));
 			}
 
-			// Compared before every write below: once a row settles, re-deriving the
-			// same target value every tick is a write the game never asked for. Each
-			// row also records expected/game for the live-values readout --
-			// `want` while active (what we intend), the field's own pre-write value
-			// while inactive (we intend nothing, so the game's own value IS expected).
 			for (int i = 0; i < kCompBindCount; ++i)
-			{
-				const int r    = kCompBinds[i].raw;
-				float*    slot = CompSlot(move, kCompBinds[i]);
-				if (!slot) continue;
-				float&      field      = *slot;
-				const float gameBefore = field;
-				const bool  active     = IsRawActive(r);
-				const float want       = g_rawBaseline[r].load() * SafeMultiplier(r);
-				if (active && field != want) field = want;
-				g_dbgRawGame[r].store(gameBefore);
-				g_dbgRawExpected[r].store(active ? want : gameBefore);
-			}
+				if (float* slot = CompSlot(move, kCompBinds[i])) ApplyRawField(move, slot, kCompBinds[i].raw);
 
 			for (int i = 0; i < kCharBindCount; ++i)
-			{
-				const int r    = kCharBinds[i].raw;
-				float*    slot = kCharBinds[i].field->In(character);
-				if (!slot) continue;
-				float&      field      = *slot;
-				const float gameBefore = field;
-				const bool  active     = IsRawActive(r);
-				const float want       = g_rawBaseline[r].load() * SafeMultiplier(r);
-				if (active && field != want) field = want;
-				g_dbgRawGame[r].store(gameBefore);
-				g_dbgRawExpected[r].store(active ? want : gameBefore);
-			}
+				if (float* slot = kCharBinds[i].field->In(character)) ApplyRawField(character, slot, kCharBinds[i].raw);
 
-			{
-				const bool  active     = IsRawActive(kRawAirDashes);
-				const float gameBefore = static_cast<float>(
-					BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterMovementComponent_MaxAirDashesToExecute, move));
-				const float want      = g_rawBaseline[kRawAirDashes].load() * SafeMultiplier(kRawAirDashes);
-				const int   wantInt   = static_cast<int>(want + 0.5f);
-				int*        airDashes = BetterCheats::Fields::CrCharacterMovementComponent_MaxAirDashesToExecute.In(move);
-				if (active && airDashes && *airDashes != wantInt) *airDashes = wantInt;
-				g_dbgRawGame[kRawAirDashes].store(gameBefore);
-				g_dbgRawExpected[kRawAirDashes].store(active ? want : gameBefore);
-			}
+			if (int* airDashes = BetterCheats::Fields::CrCharacterMovementComponent_MaxAirDashesToExecute.In(move))
+				ApplyRawField(move, airDashes, kRawAirDashes);
 
-			// Max Energy composes onto the live game value instead of a captured
-			// baseline (see g_composedMaxEnergy) -- ComposedAttribute::Apply/Release
+			// Max Energy composes onto the live game value instead of a stock
+			// multiple (see g_composedMaxEnergy) -- ComposedAttribute::Apply/Release
 			// already compare before writing.
 			SDK::UCrEnergyAttributeSet* energy =
 				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_EnergyAttributes, character);
@@ -1133,65 +1189,8 @@ namespace BetterCheats::Panels::Movement
 			if (SDK::UCrEnergyLogicComponent* logic =
 			        BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_EnergyLogicComponent, character))
 			{
-				float*      delay      = BetterCheats::Fields::CrEnergyLogicComponent_DelayBeforeEnergyRegeneration.In(logic);
-				const float gameBefore = delay ? *delay : 0.0f;
-				const bool  active     = IsRawActive(kRawRegenDelay);
-				const float want       = g_rawBaseline[kRawRegenDelay].load() * SafeMultiplier(kRawRegenDelay);
-				if (active && delay && *delay != want) *delay = want;
-				g_dbgRawGame[kRawRegenDelay].store(gameBefore);
-				g_dbgRawExpected[kRawRegenDelay].store(active ? want : gameBefore);
-			}
-		}
-
-		// Reset writes the captured baseline back once, because leaving the multiplier
-		// at 1.0 only stops us overwriting the field -- it does not undo the last value
-		// we wrote into it.
-		void RestoreRawField(SDK::ACrCharacterPlayerBase* character, int raw)
-		{
-			if (!character || !g_rawBaselineReady.load()) return;
-
-			SDK::UCrCharacterMovementComponent* move =
-				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_CrCharacterMovementComponent, character);
-			if (!move) return;
-
-			const float baseline = g_rawBaseline[raw].load();
-
-			for (int i = 0; i < kCompBindCount; ++i)
-				if (kCompBinds[i].raw == raw)
-				{
-					if (float* slot = CompSlot(move, kCompBinds[i])) *slot = baseline;
-					return;
-				}
-
-			for (int i = 0; i < kCharBindCount; ++i)
-				if (kCharBinds[i].raw == raw)
-				{
-					if (float* slot = kCharBinds[i].field->In(character)) *slot = baseline;
-					return;
-				}
-
-			if (raw == kRawAirDashes)
-			{
-				if (int* airDashes = BetterCheats::Fields::CrCharacterMovementComponent_MaxAirDashesToExecute.In(move))
-					*airDashes = static_cast<int>(baseline + 0.5f);
-			}
-			else if (raw == kRawMaxEnergy)
-			{
-				// No baseline to write back -- the undo entry holds the stock value.
-				SDK::UCrEnergyAttributeSet* energy =
-					BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_EnergyAttributes, character);
-				g_undo.UndoRow(energy, kMaxEnergyRow);
-				float unused = 0.0f;
-				g_composedMaxEnergy.Release(energy, unused);
-			}
-			else if (raw == kRawRegenDelay)
-			{
-				if (SDK::UCrEnergyLogicComponent* logic =
-				        BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_EnergyLogicComponent, character))
-				{
-					if (float* delay = BetterCheats::Fields::CrEnergyLogicComponent_DelayBeforeEnergyRegeneration.In(logic))
-						*delay = baseline;
-				}
+				if (float* delay = BetterCheats::Fields::CrEnergyLogicComponent_DelayBeforeEnergyRegeneration.In(logic))
+					ApplyRawField(logic, delay, kRawRegenDelay);
 			}
 		}
 
@@ -1271,14 +1270,12 @@ namespace BetterCheats::Panels::Movement
 		};
 		constexpr int kPresetCount = static_cast<int>(sizeof(kPresets) / sizeof(kPresets[0]));
 
-		// The one place a raw multiplier is stored. Back at 1.0 the row stops writing,
-		// which would leave our last value in the game's field, so the stock value is
-		// queued back -- for a slider drag, a preset, a cascade and a reset alike.
+		// The one place a raw multiplier is stored. Back at 1.0 the row is off and the next tick
+		// puts its stock value back -- for a slider drag, a preset, a cascade and a reset alike.
 		void StoreRaw(int r, float value)
 		{
 			g_rawValues[r].store(value);
 			Session().Set(RawConfigKey(kRaws[r].key), value);
-			if (BetterCheats::OwesStockRestore(value)) g_rawRestoreWanted[r].store(true);
 		}
 
 		void ResetAllAttrs()
@@ -1353,9 +1350,9 @@ namespace BetterCheats::Panels::Movement
 						out.raw     = *slot;
 						out.haveRaw = true;
 					}
-			if (g_rawBaselineReady.load())
+			if (g_characterRead.load())
 			{
-				out.stock     = g_rawBaseline[row.raw].load();
+				out.stock     = g_rawStock[row.raw].load();
 				out.haveStock = true;
 			}
 			return out;
@@ -1664,14 +1661,14 @@ namespace BetterCheats::Panels::Movement
 			const RawDef& def = kRaws[raw];
 			// ImGui writes through a plain float*, so the atomic is read into a local
 			// and only stored back when the widget actually reports a change.
-			float      value         = greyed ? 1.0f : g_rawValues[raw].load();
-			const bool active        = !greyed && IsRawActive(raw);
-			const bool baselineReady = greyed || g_rawBaselineReady.load();
+			float      value     = greyed ? 1.0f : g_rawValues[raw].load();
+			const bool active    = !greyed && IsRawActive(raw);
+			const bool stockRead = greyed || g_characterRead.load();
 
 			imgui->PushIDInt(1000 + raw);
 			imgui->TableNextRow(0, 0.0f);
 
-			// Every raw row is a Multiply of the captured baseline except Max Energy,
+			// Every raw row is a Multiply of the stock value except Max Energy,
 			// whose own tag/tooltip is GAS-composed the same way as the kAttrs rows.
 			char changeDesc[24];
 			BetterCheats::UI::FormatChangeDesc(changeDesc, sizeof(changeDesc), BetterCheats::ComposedAttribute::Mode::Multiply, value);
@@ -1686,7 +1683,7 @@ namespace BetterCheats::Panels::Movement
 			spec.format        = "%.2fx";
 			spec.resetValue    = 1.0f;
 			spec.active        = active;
-			spec.disableSlider = !baselineReady;
+			spec.disableSlider = !stockRead;
 			spec.depth         = depth;
 			spec.openFlag      = openFlag;
 			spec.padForArrow   = true;
@@ -1695,11 +1692,11 @@ namespace BetterCheats::Panels::Movement
 			spec.game          = g_dbgRawGame[raw].load();
 			spec.composing     = active;
 			// Max Energy is the one raw row backed by a real GAS attribute --
-			// baseline-driven rows have no BaseValue, so `unmodified` is the
-			// captured stock baseline and no Base line/tag ever applies to them.
+			// stock-driven rows have no BaseValue, so `unmodified` is the
+			// stock value and no Base line/tag ever applies to them.
 			spec.hasBase    = (raw == kRawMaxEnergy);
 			spec.base       = g_dbgRawBase[raw].load();
-			spec.unmodified = (raw == kRawMaxEnergy) ? g_dbgRawBuffed[raw].load() : g_rawBaseline[raw].load();
+			spec.unmodified = (raw == kRawMaxEnergy) ? g_dbgRawBuffed[raw].load() : g_rawStock[raw].load();
 			// Max Energy is the one raw row that's actually GAS-composed
 			// (Multiply, real BaseValue) -- see the Tick-side comment above.
 			spec.hasOurs      = spec.hasBase;
@@ -1842,7 +1839,7 @@ namespace BetterCheats::Panels::Movement
 
 		void RenderTuneGroups(IModLoaderImGui* imgui, bool greyed)
 		{
-			if (!greyed && !g_rawBaselineReady.load())
+			if (!greyed && !g_characterRead.load())
 				imgui->TextDisabled("Advanced rows stay greyed until the game's stock values are read - load a save.");
 
 			// Widest label across both row kinds decides where the live-values
@@ -2021,6 +2018,7 @@ namespace BetterCheats::Panels::Movement
 		for (int a = 0; a < kAttrCount; ++a)
 			g_composedAttrs[a].Forget();
 		g_composedMaxEnergy.Forget();
+		g_characterRead.store(false);
 		g_composedCharacter = nullptr; // the next pawn gets its saved pairs checked, even at the same address
 		ForgetAltered();
 		g_noClipWanted.store(false);
@@ -2037,25 +2035,13 @@ namespace BetterCheats::Panels::Movement
 			SDK::ACrCharacterPlayerBase* altered = AlteredCharacter();
 			if (g_active && altered && (!character || character == altered)) Disable(altered);
 
-			// Everything the attribute rows changed goes back through the undo list. It finds
-			// each value through the object that holds it, so a pawn that was replaced since is
-			// simply dropped.
+			// Everything the rows changed (attributes and raw fields) goes back through the undo
+			// list. It finds each value through the object that holds it, so a pawn that was
+			// replaced since is simply dropped.
 			g_undo.UndoAll();
 			for (int a = 0; a < kAttrCount; ++a)
 				g_composedAttrs[a].Forget();
 			g_composedMaxEnergy.Forget();
-
-			// The raw component and actor fields are written straight into the game's
-			// objects, so a section switched off at runtime and a RELOAD have to put
-			// them back themselves; the saved values are applied again on init.
-			// MaxEnergy was handed back with the undo list above.
-			if (character)
-				for (int r = 0; r < kRawCount; ++r)
-				{
-					// A row just reset to 1x may still owe its restore.
-					const bool pending = g_rawRestoreWanted[r].exchange(false);
-					if (r != kRawMaxEnergy && (IsRawActive(r) || pending)) RestoreRawField(character, r);
-				}
 		}
 		catch (...)
 		{
@@ -2132,17 +2118,9 @@ namespace BetterCheats::Panels::Movement
 			// attributes, so an active override has to be re-asserted every tick.
 			ApplyAttributeOverrides(character);
 
-			// Raw component/actor fields. Baseline first, and only ever once: it is
-			// what reset restores, so capturing it while an override was live would
-			// bake a cheated value in as stock.
-			CaptureRawBaseline(character);
-
-			for (int r = 0; r < kRawCount; ++r)
-				if (g_rawRestoreWanted[r].load())
-				{
-					RestoreRawField(character, r);
-					g_rawRestoreWanted[r].store(false);
-				}
+			// Raw component/actor fields: each row's stock value is in the undo list while the row
+			// is on, so the panel can show stock values once a character has been read.
+			g_characterRead.store(true);
 
 			ApplyRawOverrides(character);
 #ifdef BETTERCHEATS_DEV_LOGS
@@ -2200,24 +2178,17 @@ namespace BetterCheats::Panels::Movement
 			Session().Set(kSchemaConfigKey, kMovementSchema);
 		}
 
-		// Raw multipliers, plus the stock baseline they multiply. Restoring a persisted
-		// baseline is what stops a plugin hot-reload re-reading an already-cheated
-		// component and calling those values "stock".
+		// Raw multipliers.
 		EnsureRawDefaults();
-		const bool haveBaseline = Session().Get("playerMovement.baselineCaptured", false);
 		for (int r = 0; r < kRawCount; ++r)
 		{
 			float value = Session().Get(RawConfigKey(kRaws[r].key), 1.0f);
 			if (value < kRaws[r].minValue) value = kRaws[r].minValue;
 			if (value > kRaws[r].maxValue) value = kRaws[r].maxValue;
 			g_rawValues[r].store(value);
-
-			g_rawBaseline[r].store(Session().Get(RawBaselineKey(kRaws[r].key), 0.0f));
 		}
-		g_rawBaselineReady.store(haveBaseline);
 
-		LOG_INFO("Movement: applied saved config for session '%s' (baseline %s).", Session().GetSessionName().c_str(),
-		         haveBaseline ? "restored" : "not yet captured");
+		LOG_INFO("Movement: applied saved config for session '%s'.", Session().GetSessionName().c_str());
 	}
 
 	void MovementModule::Render(IModLoaderImGui* imgui, bool greyed)
