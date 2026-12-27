@@ -7,6 +7,7 @@
 int RunBuildingIdsTest();
 int RunCdoRetryTest();
 int RunCheatMathTest();
+int RunLiveScanTest();
 int RunModuleInterfaceTest();
 int RunModuleSetupTest();
 int RunHandoverPureTest();
@@ -27,6 +28,7 @@ int main()
 		{ "cdo_retry_test", &RunCdoRetryTest },
 		{ "cheat_math_test", &RunCheatMathTest },
 		{ "handover_pure_test", &RunHandoverPureTest },
+		{ "live_scan_test", &RunLiveScanTest },
 		{ "module_interface_test", &RunModuleInterfaceTest },
 		{ "module_setup_test", &RunModuleSetupTest },
 		{ "movement_import_test", &RunMovementImportTest },

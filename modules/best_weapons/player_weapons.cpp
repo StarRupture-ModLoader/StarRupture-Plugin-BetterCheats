@@ -18,6 +18,7 @@
 #include "game_thread.h"
 #include "object_ref.h"
 #include "cdo_lookup.h"
+#include "live_scan.h"
 
 #include <algorithm>
 #include <array>
@@ -770,18 +771,19 @@ namespace BetterCheats::Panels::Weapons
 		// GA_ThrowGrenade_C, and the player already holds an instance of it that
 		// copied the class defaults when it was granted, so a class default written
 		// later never reaches it. The live instances are found by class name (a scan
-		// of the object table: at most once a second, and again on a new world) and
-		// held as ObjectRefs. Each tick a held instance is checked and written only
-		// when its value is not the wanted one.
+		// of the object table, on an event only: see live_scan.h) and held as
+		// ObjectRefs. Each tick a held instance is checked and written only when its
+		// value is not the wanted one. Nothing reaches the ability list of the
+		// player's ability system without a compiled game layout, so no scan is
+		// avoided by asking it.
 		constexpr int         kLiveObjectMax     = 8;
-		constexpr float       kLiveScanSeconds   = 1.0f;
 		constexpr const char* kThrowAbilityClass = "GA_ThrowGrenade_C";
-		constexpr const char* kGrenadeProjectile = "BP_GrenadeProjectile_C";
 
-		ObjectRef<SDK::UObject>     g_throwInstance[kLiveObjectMax];
-		int                         g_throwInstanceCount   = 0;
-		bool                        g_throwInstanceWritten = false; // instances may hold a value other than stock
-		BetterCheats::LiveScanTimer g_throwScan;
+		ObjectRef<SDK::UObject>                g_throwInstance[kLiveObjectMax];
+		int                                    g_throwInstanceCount   = 0;
+		bool                                   g_throwInstanceWritten = false; // instances may hold a value other than stock
+		BetterCheats::LiveScanGate             g_throwScan;
+		ObjectRef<SDK::ACrCharacterPlayerBase> g_throwCharacter;
 
 		/// Fills out with weak refs to the live instances of className (never a
 		/// class default). Returns how many were stored, or -1 while the object
@@ -814,80 +816,49 @@ namespace BetterCheats::Panels::Weapons
 				instance.Reset();
 			g_throwInstanceCount   = 0;
 			g_throwInstanceWritten = false;
+			g_throwCharacter.Reset();
 			g_throwScan.Reset();
 		}
-
-#ifdef BETTERCHEATS_DEV_LOGS
-		/// One line the first time each grenade projectile is seen: what it copied
-		/// from the class defaults. Seen ones are held as ObjectRefs, a dead one
-		/// frees its place.
-		void LogNewGrenadeProjectiles(IPluginObjectProperties* props)
-		{
-			static ObjectRef<SDK::UObject> s_seen[kLiveObjectMax];
-			static int                     s_next = 0;
-
-			ObjectRef<SDK::UObject> now[kLiveObjectMax];
-			const int               count = ScanLiveInstances(kGrenadeProjectile, now);
-			if (count < 0) return;
-
-			for (ObjectRef<SDK::UObject>& seen : s_seen)
-				if (!seen.Get()) seen.Reset();
-
-			for (int i = 0; i < count; ++i)
-			{
-				SDK::UObject* object = now[i].Get();
-				if (!object) continue;
-
-				bool known = false;
-				for (const ObjectRef<SDK::UObject>& seen : s_seen)
-					if (seen.Get() == object) known = true;
-				if (known) continue;
-
-				s_seen[s_next].Set(object);
-				s_next = (s_next + 1) % kLiveObjectMax;
-
-				char   fuse[24]     = "n/a";
-				char   stopRise[24] = "n/a";
-				double value        = 0.0;
-				if (g_grenadeGlobalHandle[kGrenadeFuse].ok &&
-				    props->GetFloatProperty(object, g_grenadeGlobalHandle[kGrenadeFuse].property, &value))
-					snprintf(fuse, sizeof(fuse), "%.3f", value);
-				if (g_grenadeGlobalHandle[kGrenadeFuseRise].ok &&
-				    props->GetFloatProperty(object, g_grenadeGlobalHandle[kGrenadeFuseRise].property, &value))
-					snprintf(stopRise, sizeof(stopRise), "%.3f", value);
-				LOG_INFO("[dev] grenade projectile: fuse=%s stopRise=%s", fuse, stopRise);
-			}
-		}
-#endif
 
 		/// Brings every live throw ability to the speed the class default holds
 		/// (`wanted`, already composed from the slider). `cdo` is the class default
 		/// object, read back for the dev line. Writes only while the slider is off
 		/// its default, and once more after it returns to default to hand the
-		/// stock speed back. Game thread only.
+		/// stock speed back. The instances are looked up on an event: the local
+		/// character, the world, the equipped grenade and the last equipped weapon
+		/// are what tell one has happened. Game thread only.
 		void SyncThrowInstances(IPluginObjectProperties* props, PluginPropertyHandle property, SDK::UObject* cdo, double wanted,
-		                        bool active, float deltaSeconds)
+		                        bool active, SDK::ACrCharacterPlayerBase* character, std::int32_t grenadeSlot, std::int32_t weapon)
 		{
 #ifdef BETTERCHEATS_DEV_LOGS
 			constexpr bool kLogLive = true;
 #else
 			constexpr bool kLogLive = false;
 #endif
-			const bool writing = active || g_throwInstanceWritten;
-			if (!writing && !kLogLive)
-			{
-				g_throwScan.Reset();
-				g_throwInstanceCount = 0;
-				return;
-			}
+			BetterCheats::LiveScanEvents events;
+			events.newCharacter = g_throwCharacter.Get() != character;
+			events.world        = BetterCheats::g_cdoLookupGate.world;
+			events.grenadeSlot  = grenadeSlot;
+			events.weapon       = weapon;
+			if (events.newCharacter) g_throwCharacter.Set(character);
 
-			if (g_throwScan.Due(deltaSeconds, BetterCheats::g_cdoLookupGate.restart, kLiveScanSeconds))
+			const bool writing = active || g_throwInstanceWritten;
+			int        valid   = 0;
+			for (int i = 0; i < g_throwInstanceCount; ++i)
+				if (g_throwInstance[i].Get()) ++valid;
+
+			if (g_throwScan.ShouldScan(writing || kLogLive, events, g_throwInstanceCount, valid))
 			{
 				const int found = ScanLiveInstances(kThrowAbilityClass, g_throwInstance);
-				if (found >= 0) g_throwInstanceCount = found;
-#ifdef BETTERCHEATS_DEV_LOGS
-				LogNewGrenadeProjectiles(props);
-#endif
+				if (found >= 0)
+					g_throwInstanceCount = found;
+				else
+					g_throwScan.ScanFailed();
+			}
+			else if (!writing && !kLogLive)
+			{
+				g_throwInstanceCount = 0;
+				return;
 			}
 
 			if (active) g_throwInstanceWritten = true;
@@ -1795,6 +1766,8 @@ namespace BetterCheats::Panels::Weapons
 		// active-profile selection below -- see GetEquippedGrenadeItemData.
 		SDK::UCrGrenadeWeaponItemDataBase* slotGrenade =
 			GetEquippedGrenadeItemData(BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponSystem, character));
+		const std::int32_t grenadeSlotIndex = slotGrenade ? slotGrenade->Index : -1;
+		std::int32_t       weaponIndex      = -1;
 		if (slotGrenade)
 		{
 			BetterCheats::g_cdoLookupGate.Equipped(slotGrenade->Index);
@@ -1807,6 +1780,7 @@ namespace BetterCheats::Panels::Weapons
 				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponSystem, character)))
 		{
 			// Holding a tool leaves no active weapon profile, so nothing is applied.
+			weaponIndex = data->Index;
 			BetterCheats::g_cdoLookupGate.Equipped(data->Index);
 			std::lock_guard<std::mutex> lock(g_profilesMutex);
 			g_activeProfile.store(ProfileIndexFor(g_equippedLookup, data, true));
@@ -2111,7 +2085,7 @@ namespace BetterCheats::Panels::Weapons
 
 				if (props && throwObject)
 					SyncThrowInstances(props, g_grenadeGlobalHandle[kGrenadeThrowForce].property, throwObject, throwWanted, throwActive,
-					                   deltaSeconds);
+					                   character, grenadeSlotIndex, weaponIndex);
 			}
 
 			// Ammo (the reserve pool) is Net/RepNotify and reverts on the next replication
