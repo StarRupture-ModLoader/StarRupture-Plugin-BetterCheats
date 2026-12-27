@@ -342,8 +342,9 @@ namespace BetterCheats::Handover
 		ClearAdvert, // BetterCheats: builtInKnowsHandover; the standalone: standaloneState
 		// Steps the game side runs.
 		LoadSettings,
-		CheckPairs,
-		RecordStock, // writes the undo entries (rule 1: before the game value)
+		RestoreFromPairs, // the four saved pairs (stock_pair.h), once for each new character
+		RecordStock,      // writes the undo entries (rule 1: before the game value)
+		SavePairs,        // the saved pairs get the value about to be written, and reach the file first
 		ApplyValues,
 		UndoList,
 		DropMemory,
@@ -383,11 +384,8 @@ namespace BetterCheats::Handover
 	// not an unowned change.
 	inline std::vector<Step> TakePlan(int section)
 	{
-		return { { StepKind::SetOwner, section },
-		         { StepKind::LoadSettings, section },
-		         { StepKind::CheckPairs, section },
-		         { StepKind::RecordStock, section },
-		         { StepKind::ApplyValues, section } };
+		return { { StepKind::SetOwner, section },    { StepKind::LoadSettings, section }, { StepKind::RestoreFromPairs, section },
+		         { StepKind::RecordStock, section }, { StepKind::SavePairs, section },    { StepKind::ApplyValues, section } };
 	}
 
 	// Rule 2.
@@ -402,19 +400,17 @@ namespace BetterCheats::Handover
 	// A save was loaded: undo, then everything again from the loading on.
 	inline std::vector<Step> NewSavePlan(int section)
 	{
-		return { { StepKind::UndoList, section },
-		         { StepKind::LoadSettings, section },
-		         { StepKind::CheckPairs, section },
-		         { StepKind::RecordStock, section },
-		         { StepKind::ApplyValues, section } };
+		return { { StepKind::UndoList, section },    { StepKind::LoadSettings, section }, { StepKind::RestoreFromPairs, section },
+		         { StepKind::RecordStock, section }, { StepKind::SavePairs, section },    { StepKind::ApplyValues, section } };
 	}
 
 	// A respawn: undo, then from the pairs on.
 	inline std::vector<Step> NewCharacterPlan(int section)
 	{
 		return { { StepKind::UndoList, section },
-		         { StepKind::CheckPairs, section },
+		         { StepKind::RestoreFromPairs, section },
 		         { StepKind::RecordStock, section },
+		         { StepKind::SavePairs, section },
 		         { StepKind::ApplyValues, section } };
 	}
 
@@ -658,52 +654,6 @@ namespace BetterCheats::Handover
 
 		std::vector<UndoEntry> m_entries;
 	};
-
-	// ---- The saved pairs (Move Speed, its minimum and maximum, Max Energy) -------------
-
-	struct SavedPair
-	{
-		bool  valid       = false;
-		float before      = 0.0f;
-		float lastWritten = 0.0f;
-	};
-
-	// Rule 1 of the pair: written whenever the entry changes, by a copy that may write the file.
-	inline bool SavePair(const UndoEntry& entry, bool fileWritable, SavedPair& file)
-	{
-		if (!fileWritable) return false;
-		file = { true, entry.stock, entry.LastWritten() };
-		return true;
-	}
-
-	enum class PairCheck : uint8_t
-	{
-		EntryWins, // the value has an undo entry: the pair is not looked at
-		NoPair,
-		NotLastWritten, // the live value is not the last one written: it is stock
-		Restored,       // live was the last written: the value before is back
-	};
-
-	// Once for each new character, and only when the value has no undo entry. The caller
-	// records stock afterwards, from the live value.
-	template <class Store>
-	PairCheck CheckPair(Store& store, const UndoList& list, const ObjectId& object, const std::string& row, const SavedPair& pair)
-	{
-		if (list.Has(object, row)) return PairCheck::EntryWins;
-		if (!pair.valid) return PairCheck::NoPair;
-		float live = 0.0f;
-		if (!store.Read(object, row, live)) return PairCheck::NoPair;
-		if (live != pair.lastWritten) return PairCheck::NotLastWritten;
-		store.Write(object, row, pair.before);
-		return PairCheck::Restored;
-	}
-
-	// Releasing or resetting a row does not clear the pair: the game's save may still hold the
-	// changed value. Only the next applied change replaces it.
-	constexpr bool ClearsPair()
-	{
-		return false;
-	}
 
 	// ---- Scaling a curve and undoing it by its ratio ------------------------------------
 

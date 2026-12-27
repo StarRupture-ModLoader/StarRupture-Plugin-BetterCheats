@@ -1,8 +1,9 @@
 // Checks modules/common/handover_pure.h without the game: the handover decisions, the ownership
-// steps, the undo list and the saved pairs.
+// steps, the undo list and the saved pairs (stock_pair.h).
 //   Built and run by tools\Build.ps1 as part of BetterCheatsTests.vcxproj.
 
 #include "../modules/common/handover_pure.h"
+#include "../modules/common/stock_pair.h"
 
 #include <cmath>
 #include <cstdio>
@@ -344,6 +345,7 @@ namespace
 		size_t Run(const std::vector<Step>& plan, size_t crashAfter);
 		void   Exec(const Step& s);
 		size_t Shutdown(size_t crashAfter, bool closing);
+		size_t Reapply(int sec, float value, size_t crashAfter);
 		bool   Owns(int sec) const;
 	};
 
@@ -352,8 +354,7 @@ namespace
 		Record               rec[kSections];
 		Store                store;
 		float                file[2] = { 2.0f, 3.0f };
-		SavedPair            pair;
-		float                saved        = kStock; // the value the game save holds for section 0
+		StockPair            pair; // the file's saved pair for section 0
 		float                trueStock[2] = { kStock, kStock };
 		int                  violations   = 0;
 		Mod*                 writer       = nullptr;
@@ -436,7 +437,7 @@ namespace
 				const float v = store.v[sec];
 				if (v != trueStock[sec])
 				{
-					bool covered = (sec == 0 && pair.valid && pair.lastWritten == v) || OwnerDown(sec);
+					bool covered = (sec == 0 && pair.valid && pair.Has(v)) || OwnerDown(sec);
 					for (Mod* m : { bc.get(), sa.get() })
 						for (const UndoEntry& e : m ? m->lists[sec].Entries() : std::vector<UndoEntry>())
 							covered = covered || e.IsWritten(v);
@@ -479,19 +480,26 @@ namespace
 			switch (s.kind)
 			{
 				case StepKind::LoadSettings: target[sec] = rig.file[sec]; return true;
-				case StepKind::CheckPairs:
+				case StepKind::RestoreFromPairs:
 					if (sec == 0)
 					{
-						restoringPair = true;
-						CheckPair(rig.store, lists[0], rig.store.id, kRows[0], rig.pair);
-						restoringPair = false;
+						float live = 0.0f;
+						rig.store.Read(rig.store.id, kRows[0], live);
+						const PairResult r = CheckPair(lists[0].Has(rig.store.id, kRows[0]), rig.pair, live);
+						if (r.outcome == PairOutcome::Restored)
+						{
+							restoringPair = true;
+							rig.store.Write(rig.store.id, kRows[0], r.restoreTo);
+							restoringPair = false;
+							if (r.clear) ClearPair(rig.pair);
+						}
 					}
 					return true;
-				case StepKind::RecordStock:
+				case StepKind::RecordStock: lists[sec].Prepare(rig.store, rig.store.id, kRows[sec], target[sec]); return true;
+				case StepKind::SavePairs:
 				{
-					lists[sec].Prepare(rig.store, rig.store.id, kRows[sec], target[sec]);
 					const UndoEntry* e = lists[sec].Find(rig.store.id, kRows[sec]);
-					if (sec == 0 && e) SavePair(*e, true, rig.pair);
+					if (sec == 0 && e) NoteWrite(rig.pair, e->stock, target[sec]);
 					return true;
 				}
 				case StepKind::ApplyValues:
@@ -549,6 +557,17 @@ namespace
 				for (const Step& s : saveLoaded ? NewSavePlan(sec) : NewCharacterPlan(sec))
 					plan.push_back(s);
 		Run(plan, kNoCrash);
+	}
+
+	// The owner changes a value it has already written: entry, pair, game write.
+	size_t Mod::Reapply(int sec, float value, size_t crashAfter)
+	{
+		target[sec]                  = value;
+		const std::vector<Step> plan = { { StepKind::RecordStock, sec }, { StepKind::SavePairs, sec }, { StepKind::ApplyValues, sec } };
+		const size_t            ran  = RunPlan(plan, rig.rec, side, [this](const Step& step) { Exec(step); }, crashAfter);
+		if (ran < plan.size()) running = false;
+		rig.Check();
+		return ran;
 	}
 
 	size_t Mod::Shutdown(size_t crashAfter, bool closing)
@@ -962,7 +981,7 @@ namespace
 				CHECK(s.kind == StepKind::SaveSettings || s.kind == StepKind::Unmap);
 			rig.Shutdown(side, kNoCrash, true);
 			CHECK(rig.StoreIs(2.0f, 3.0f) && rig.OwnedBy(side));
-			CHECK(rig.Get(side)->lists[0].Size() == 1);
+			CHECK(rig.Get(side)->lists[0].Size() == 1 && rig.pair.valid); // the pair is saved
 		}
 	}
 
@@ -1235,121 +1254,183 @@ namespace
 		}
 	}
 
-	void SavedPairRules()
-	{
-		const ObjectId a = Object(1, 0x1000);
-		UndoList       list;
-		PlainStore     store;
-		store.Add(a, "speed", 1.0f);
-		list.Write(store, a, "speed", 2.0f);
-		const UndoEntry entry = *list.Find(a, "speed");
+	// ---- The saved pair, through the whole rig -----------------------------------------------
+	// The file keeps the pair (stock plus every value written) and the game's save keeps whatever
+	// value was live when the game saved. A restart is a new process: records and lists start empty.
 
-		SavedPair file;
-		CHECK(!SavePair(entry, false, file) && !file.valid); // a copy that may not write the file
-		CHECK(SavePair(entry, true, file));
-		CHECK(file.valid && file.before == 1.0f && file.lastWritten == 2.0f);
-		CHECK(!ClearsPair());
+	void Restart(Rig& after, const Rig& before, float savedValue)
+	{
+		after.pair       = before.pair;
+		after.file[0]    = before.file[0];
+		after.file[1]    = before.file[1];
+		after.store.v[0] = savedValue;
+		after.Check();
 	}
 
-	// The game saved while a value was changed, then restarted: the live value is the changed
-	// one and the list is empty.
+	// The restart takes the section, puts stock back first, and records true stock.
+	void ExpectRestartTakes(const Rig& before, Side restartSide, float savedValue)
+	{
+		Rig after;
+		Restart(after, before, savedValue);
+		after.Start(restartSide);
+		after.Ticks(4);
+		CHECK(after.OwnedBy(restartSide) && after.StoreIs(2.0f, 3.0f));
+		for (int sec = 0; sec < kSections; ++sec)
+			CHECK(after.Get(restartSide)->lists[sec].Find(after.store.id, kRows[sec])->stock == kStock);
+	}
+
+	// The game saved while the changed value was live, then restarted.
 	void SavedPairRestart()
 	{
-		const ObjectId a = Object(1, 0x1000);
-		SavedPair      file;
+		for (const Side side : { Side::BuiltIn, Side::Standalone })
 		{
-			PlainStore store;
-			store.Add(a, "speed", 1.0f);
-			UndoList list;
-			list.Write(store, a, "speed", 2.0f);
-			SavePair(*list.Find(a, "speed"), true, file);
+			Rig before;
+			before.Start(side);
+			before.Ticks(3);
+			CHECK(before.pair.valid && before.pair.stock == kStock && before.pair.Has(2.0f));
+			ExpectRestartTakes(before, side, 2.0f);
+
+			// The pair was used up: it starts again from the new write.
+			Rig after;
+			Restart(after, before, 2.0f);
+			after.Start(side);
+			after.Ticks(4);
+			CHECK(after.pair.valid && after.pair.stock == kStock && after.pair.count == 1 && after.pair.Has(2.0f));
+
+			// Negative control: without the pair, the changed value is recorded as stock.
+			Rig bare;
+			Restart(bare, before, 2.0f);
+			ClearPair(bare.pair);
+			bare.trueStock[0] = 2.0f;
+			bare.Start(side);
+			bare.Ticks(3);
+			CHECK(bare.Get(side)->lists[0].Find(bare.store.id, kRows[0])->stock == 2.0f); // the defect the pair prevents
 		}
+	}
 
-		// The restart: a new list, the saved game holds 2.0.
-		PlainStore game;
-		game.Add(a, "speed", 2.0f);
-		UndoList fresh;
-		CHECK(CheckPair(game, fresh, a, "speed", file) == PairCheck::Restored);
-		CHECK(game.Get(a, "speed") == 1.0f);
-		// Now the caller records stock from the live value: it is the true stock.
-		fresh.Write(game, a, "speed", 2.0f);
-		CHECK(fresh.Find(a, "speed")->stock == 1.0f);
+	// The game saves with k1, then the player sets k2 and k3 and the game closes without a save.
+	void SavedPairSeries()
+	{
+		for (const Side side : { Side::BuiltIn, Side::Standalone })
+		{
+			for (const float saved : { 2.0f, 2.5f, 3.5f })
+			{
+				Rig  before;
+				Mod* mod = before.Start(side);
+				before.Ticks(3);
+				mod->Reapply(0, 2.5f, kNoCrash);
+				mod->Reapply(0, 3.5f, kNoCrash);
+				CHECK(before.store.v[0] == 3.5f && before.pair.count == 3);
+				ExpectRestartTakes(before, side, saved);
+			}
 
-		// Negative control: without the pair, the changed value would be recorded as stock.
-		PlainStore bare;
-		bare.Add(a, "speed", 2.0f);
-		UndoList noPair;
-		CHECK(CheckPair(bare, noPair, a, "speed", SavedPair()) == PairCheck::NoPair);
-		noPair.Write(bare, a, "speed", 2.0f);
-		CHECK(noPair.Find(a, "speed")->stock == 2.0f); // the defect the pair prevents
+			// A value that matches none of ours: the game changed it, recorded as found.
+			Rig before;
+			before.Start(side);
+			before.Ticks(3);
+			Rig found;
+			found.trueStock[0] = 5.0f;
+			Restart(found, before, 5.0f);
+			found.Start(side);
+			found.Ticks(4);
+			CHECK(found.Get(side)->lists[0].Find(found.store.id, kRows[0])->stock == 5.0f && found.StoreIs(2.0f, 3.0f));
+		}
+	}
 
-		// A release does not clear the pair: the saved game may still hold the changed value.
-		PlainStore released;
-		released.Add(a, "speed", 1.0f);
-		UndoList list;
-		list.Write(released, a, "speed", 2.0f);
-		SavedPair pair;
-		SavePair(*list.Find(a, "speed"), true, pair);
-		list.UndoAll(released); // stock is back in memory ...
-		CHECK(pair.valid);      // ... and the pair stays
-		PlainStore oldSave;     // ... but the saved game was made before the release
-		oldSave.Add(a, "speed", 2.0f);
-		UndoList afterRestart;
-		CHECK(CheckPair(oldSave, afterRestart, a, "speed", pair) == PairCheck::Restored && oldSave.Get(a, "speed") == 1.0f);
-		// A save made after the release holds stock: the pair leaves it alone.
-		PlainStore newSave;
-		newSave.Add(a, "speed", 1.0f);
-		CHECK(CheckPair(newSave, afterRestart, a, "speed", pair) == PairCheck::NotLastWritten && newSave.Get(a, "speed") == 1.0f);
+	// A crash at each step of a first apply and of a re-apply: stock comes back, by the mod's own
+	// shutdown or, when the game restarts instead, by the pair.
+	void SavedPairCrashSteps()
+	{
+		for (const Side side : { Side::BuiltIn, Side::Standalone })
+		{
+			for (size_t k = 0; k < 2 * TakePlan(0).size(); ++k)
+			{
+				Rig before;
+				before.Start(side)->crashAt = k;
+				before.Ticks(1);
+				ExpectRestartTakes(before, side, before.store.v[0]);
 
-		// A pair from a value the game since changed to something else is not applied.
-		PlainStore other;
-		other.Add(a, "speed", 5.0f);
-		CHECK(CheckPair(other, afterRestart, a, "speed", pair) == PairCheck::NotLastWritten && other.Get(a, "speed") == 5.0f);
+				before.Shutdown(side);
+				CHECK(before.StoreIs(kStock, kStock) && before.NoEntries());
+			}
 
-		// The object is not there yet: no pair is applied.
-		PlainStore empty;
-		CHECK(CheckPair(empty, afterRestart, a, "speed", pair) == PairCheck::NoPair);
+			for (size_t k = 0; k <= 3; ++k)
+			{
+				auto build = [&]
+				{
+					auto rig = std::make_unique<Rig>();
+					rig->Start(side);
+					rig->Ticks(3);
+					rig->Get(side)->Reapply(0, 2.5f, k); // entry, pair, game write: k steps of the three
+					return rig;
+				};
+
+				std::unique_ptr<Rig> restarted = build();
+				CHECK(restarted->store.v[0] == (k == 3 ? 2.5f : 2.0f));
+				CHECK(restarted->pair.Has(2.5f) == (k >= 2));
+				ExpectRestartTakes(*restarted, side, restarted->store.v[0]);
+
+				std::unique_ptr<Rig> shutDown = build();
+				shutDown->Shutdown(side);
+				CHECK(shutDown->StoreIs(kStock, kStock) && shutDown->NoEntries());
+			}
+		}
+	}
+
+	// Releasing, handing over, a crash or one mod removed before the restart: the pair is still in
+	// the file, so the result is the same.
+	void SavedPairKept()
+	{
+		for (const Side side : { Side::BuiltIn, Side::Standalone })
+		{
+			const Side other = OtherSide(side);
+
+			// Release: the section goes back and is free; the game's save was made before it.
+			Rig released;
+			released.Start(side);
+			released.Start(other)->enabled = false;
+			released.Ticks(4);
+			released.Get(other)->enabled = true;
+			released.Get(side)->enabled  = false;
+			released.Ticks(6);
+			CHECK(released.pair.valid && released.pair.Has(2.0f));
+			ExpectRestartTakes(released, side, 2.0f);
+			ExpectRestartTakes(released, other, 2.0f);
+			// A save made after the release holds stock: nothing is put back.
+			ExpectRestartTakes(released, other, kStock);
+
+			// Handover: the new owner uses the same file.
+			Rig handed;
+			handed.Start(side);
+			handed.Start(other);
+			handed.Ticks(8);
+			ExpectRestartTakes(handed, side, 2.0f);
+			ExpectRestartTakes(handed, other, 2.0f);
+
+			// A crash, then the crashed mod is unloaded and the other one restarts the game.
+			Rig crashed;
+			crashed.Start(side);
+			crashed.Ticks(3);
+			crashed.Get(side)->running = false;
+			crashed.Shutdown(side);
+			crashed.Unload(side);
+			ExpectRestartTakes(crashed, other, 2.0f);
+		}
 	}
 
 	// An entry and a pair for the same value that disagree: the entry wins and the pair is not read.
 	void EntryWinsOverPair()
 	{
-		const ObjectId a = Object(1, 0x1000);
-		PlainStore     store;
-		store.Add(a, "speed", 1.0f);
-		UndoList list;
-		list.Write(store, a, "speed", 3.0f);
-		SavedPair pair;
-		pair.valid       = true;
-		pair.before      = 8.0f;
-		pair.lastWritten = 3.0f; // would restore 8 if it were used
-		const int before = store.writes;
-		CHECK(CheckPair(store, list, a, "speed", pair) == PairCheck::EntryWins);
-		CHECK(store.writes == before && store.Get(a, "speed") == 3.0f);
-		list.UndoAll(store);
-		CHECK(store.Get(a, "speed") == 1.0f);
-	}
-
-	// An old saved baseline in the file reads as a pair: matching, it is undone; out of date,
-	// it is dropped and the live value stays.
-	void OldBaseline()
-	{
-		const ObjectId a = Object(1, 0x1000);
-		SavedPair      baseline;
-		baseline.valid       = true;
-		baseline.before      = 1.0f;
-		baseline.lastWritten = 4.0f;
-		UndoList list;
-		{
-			PlainStore matching;
-			matching.Add(a, "speed", 4.0f);
-			CHECK(CheckPair(matching, list, a, "speed", baseline) == PairCheck::Restored && matching.Get(a, "speed") == 1.0f);
-		}
-		{
-			PlainStore stale;
-			stale.Add(a, "speed", 2.5f);
-			CHECK(CheckPair(stale, list, a, "speed", baseline) == PairCheck::NotLastWritten && stale.Get(a, "speed") == 2.5f);
-		}
+		Rig rig;
+		rig.Start(Side::BuiltIn);
+		rig.Ticks(3);
+		StockPair pair;
+		NoteWrite(pair, 8.0f, 2.0f); // would restore 8 if it were used
+		rig.pair = pair;
+		rig.bc->Exec({ StepKind::RestoreFromPairs, 0 });
+		CHECK(rig.StoreIs(2.0f, 3.0f) && rig.pair.valid && rig.bc->lists[0].Size() == 1);
+		rig.Shutdown(Side::BuiltIn);
+		CHECK(rig.StoreIs(kStock, kStock));
 	}
 }
 
@@ -1442,10 +1523,11 @@ int RunHandoverPureTest()
 
 	UndoRules();
 	UndoLockAndDead();
-	SavedPairRules();
 	SavedPairRestart();
+	SavedPairSeries();
+	SavedPairCrashSteps();
+	SavedPairKept();
 	EntryWinsOverPair();
-	OldBaseline();
 
 	GrenadeRatioArithmetic();
 
