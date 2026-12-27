@@ -21,6 +21,14 @@ namespace BetterCheats
 		return std::fabs(value - baseline) > kActiveEpsilon;
 	}
 
+	// An Absolute row shows "off" at 1.00, a format with no '%', so ImGui does not
+	// round its slider value. Snapping a user edit to 0.01 keeps an untouched row
+	// at exactly 1.0 and makes any other value read as the number it is.
+	inline float SnapToHundredth(float value)
+	{
+		return std::round(value * 100.0f) / 100.0f;
+	}
+
 	// A row that writes straight into a game field stops writing once its
 	// multiplier is back at 1.0, which would leave the last written value in
 	// the field. True when the multiplier is at 1.0, i.e. the row owes the game
