@@ -18,6 +18,15 @@ namespace BetterCheats
 		return std::fabs(value - baseline) > kActiveEpsilon;
 	}
 
+	// A row that writes straight into a game field stops writing once its
+	// multiplier is back at 1.0, which would leave the last written value in
+	// the field. True when the multiplier is at 1.0, i.e. the row owes the game
+	// its stock value back. Every path that stores such a multiplier asks this.
+	inline bool OwesStockRestore(float multiplier)
+	{
+		return !DiffersFromDefault(multiplier, 1.0f);
+	}
+
 	// NaN-guards `raw` back to `fallback`, then clamps to [minValue, maxValue].
 	inline float SafeValue(float raw, float fallback, float minValue, float maxValue)
 	{

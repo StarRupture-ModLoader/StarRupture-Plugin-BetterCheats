@@ -6,6 +6,7 @@
 
 int RunBuildingIdsTest();
 int RunCdoRetryTest();
+int RunCheatMathTest();
 int RunModuleInterfaceTest();
 int RunMovementImportTest();
 int RunServerProtocolTest();
@@ -20,8 +21,9 @@ int main()
 	};
 	const Test tests[] = {
 		{ "building_ids_test", &RunBuildingIdsTest },         { "cdo_retry_test", &RunCdoRetryTest },
-		{ "module_interface_test", &RunModuleInterfaceTest }, { "movement_import_test", &RunMovementImportTest },
-		{ "server_protocol_test", &RunServerProtocolTest },   { "session_store_test", &RunSessionStoreTest },
+		{ "cheat_math_test", &RunCheatMathTest },             { "module_interface_test", &RunModuleInterfaceTest },
+		{ "movement_import_test", &RunMovementImportTest },   { "server_protocol_test", &RunServerProtocolTest },
+		{ "session_store_test", &RunSessionStoreTest },
 	};
 
 	int failedFiles = 0;
