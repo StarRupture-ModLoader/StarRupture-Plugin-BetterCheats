@@ -207,7 +207,7 @@ The version object map can switch a section off while the game runs. The section
 
 ## Per-save settings
 
-Toggles, locks and values are saved to `Plugins\BetterCheats\<SessionName>.json` (illegal filename characters become `_`) about a second after a change, and re-applied when the save finishes loading, including on plugin hot-reload. Not saved there: Corporations and Skills (written to the save) and Saved Presets (global).
+Toggles, locks and values are saved to `Plugins\BetterCheats\<SessionName>.json` (illegal filename characters become `_`) about a second after a change, and re-applied when the save finishes loading, including on plugin hot-reload. The movement settings and the weapon settings are saved the same way, each in its own folder next to this one. Not saved there: Corporations and Skills (written to the save) and Saved Presets (global).
 
 ---
 
@@ -247,7 +247,7 @@ Found a bug? [Report it on GitHub](https://github.com/StarRupture-ModLoader/Star
 
 - **Menu opens but is empty:** load into a save. In multiplayer, set `EnableCheatsInMultiplayer=true`.
 - **Toggle key does nothing:** check the keybind in the modloader settings -- it may have been rebound.
-- **Saved cheat settings not restored:** check `modloader.log` for errors loading `Plugins\BetterCheats\<SessionName>.json`. After a game update that hides the save's session name, per-save settings are neither saved nor restored until the loader learns the new build.
+- **Saved cheat settings not restored:** check `modloader.log` for errors loading `Plugins\BetterCheats\<SessionName>.json` (movement and weapon settings load from their own folders next to it). After a game update that hides the save's session name, per-save settings are neither saved nor restored until the loader learns the new build.
 - **Plugin not loading:** check `ModLoader.log` in `Binaries\Win64\ModLoader\Logs\` for errors.
 - **Game updated, plugin broken:** some features use byte-pattern scanning. A game update may shift the patterns -- wait for a plugin update. Patterns already known to change in an upcoming update carry both versions, so those features keep working through it.
 - **A window or bench option shows Off:** the game has no building by one of the names the option looks for. `modloader.log` has a line naming it, and the other options keep working.
