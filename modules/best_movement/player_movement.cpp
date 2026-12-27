@@ -739,9 +739,9 @@ namespace BetterCheats::Panels::Movement
 		const RawDef kRaws[kRawCount] = {
 			{ "Walk", "normalSpeed", 0.10f, 10.0f,
 			  "Base ground speed, a second multiplier on top of Move Speed (1.10x on\neach walks 1.21x). The sprint state machine feeds it into the movement\ncomponent every frame." },
-			{ "Sprint", "sprintSpeed", 0.10f, 10.0f, "Speed while sprinting." },
-			{ "Crouch", "crouchSpeed", 0.10f, 10.0f, "Speed while crouched." },
-			{ "Aiming", "adsSpeed", 0.10f, 10.0f, "Speed while aiming down sights." },
+			{ "Sprint", "sprintSpeed", 0.10f, 10.0f, "Speed while sprinting, a second multiplier on top of Move Speed." },
+			{ "Crouch", "crouchSpeed", 0.10f, 10.0f, "Speed while crouched, a second multiplier on top of Move Speed." },
+			{ "Aiming", "adsSpeed", 0.10f, 10.0f, "Speed while aiming down sights, a second multiplier on top of Move Speed." },
 			{ "Acceleration", "accel", 0.10f, 20.0f, "How fast you reach top speed and how fast you stop." },
 			{ "Sprint Ramp Time", "sprintRamp", 0.00f, 5.0f, "Time spent accelerating into a sprint. 0 makes sprint instant." },
 			{ "Max Acceleration", "maxAccel", 0.10f, 20.0f, "Movement component acceleration ceiling." },
@@ -1129,12 +1129,7 @@ namespace BetterCheats::Panels::Movement
 			    { kAttrDodgeCost, 0.50f },
 			    { kAttrStaminaRegen, 1.75f },
 			    { kAttrSlideStaminaRegen, 1.75f } },
-			  { { kRawSprintSpeed, 1.25f },
-			    { kRawJumpZ, 1.35f },
-			    { kRawDashCooldown, 0.60f },
-			    { kRawSlideMaxSpeed, 1.25f },
-			    { kRawRegenRate, 1.75f },
-			    { -1, 0.0f } } },
+			  { { kRawJumpZ, 1.35f }, { kRawDashCooldown, 0.60f }, { kRawSlideMaxSpeed, 1.25f }, { kRawRegenRate, 1.75f }, { -1, 0.0f } } },
 
 			{ "Sonic Mode",
 			  "Very high move, sprint and zipline speed. Raises the speed cap too, so\n"
@@ -1145,8 +1140,7 @@ namespace BetterCheats::Panels::Movement
 			    { kAttrSprintSpeed, 5.00f },
 			    { kAttrZiplineSpeed, 3.00f },
 			    { -1, 0.0f } },
-			  { { kRawSprintSpeed, 5.00f },
-			    { kRawCrouchSpeed, 3.00f },
+			  { { kRawCrouchSpeed, 3.00f },
 			    { kRawAccel, 3.00f },
 			    { kRawMaxAccel, 3.00f },
 			    { kRawZipSpeed, 3.00f },
@@ -1330,16 +1324,13 @@ namespace BetterCheats::Panels::Movement
 #endif
 
 		// A headline attribute whose game-side effect actually comes from raw fields
-		// carries those fields with it. Move Speed carries the sprint, crouch and
-		// aiming speeds; Zipline Speed drives the rider's zipline speed, which the
-		// game takes from the movement component rather than from
-		// ZiplineSpeedMultiplier. A master multiplier that left them behind would
-		// look applied and do nothing. Each one stays editable afterwards. Walk is
-		// left out of Move Speed: the game already applies Move Speed to walking, so
-		// a copy in the Walk row would apply it twice.
-		const int     kCascadeMoveSpeed[]       = { kRawSprintSpeed, kRawCrouchSpeed, kRawADSSpeed };
+		// carries those fields with it. Zipline Speed drives the rider's zipline
+		// speed, which the game takes from the movement component rather than from
+		// ZiplineSpeedMultiplier. A master multiplier that left it behind would look
+		// applied and do nothing. Each one stays editable afterwards. Move Speed
+		// carries nothing: the game already applies it to the walk, sprint, crouch
+		// and aiming rows, so a copy in any of them would apply it twice.
 		const int     kCascadeZiplineSpeed[]    = { kRawZipSpeed };
-		constexpr int kCascadeMoveSpeedCount    = static_cast<int>(sizeof(kCascadeMoveSpeed) / sizeof(kCascadeMoveSpeed[0]));
 		constexpr int kCascadeZiplineSpeedCount = static_cast<int>(sizeof(kCascadeZiplineSpeed) / sizeof(kCascadeZiplineSpeed[0]));
 
 		void CascadeToRaws(float value, const int* raws, int count)
@@ -1356,10 +1347,7 @@ namespace BetterCheats::Panels::Movement
 
 		void CascadeAttr(int attr, float value)
 		{
-			if (attr == kAttrMoveSpeed)
-				CascadeToRaws(value, kCascadeMoveSpeed, kCascadeMoveSpeedCount);
-			else if (attr == kAttrZiplineSpeed)
-				CascadeToRaws(value, kCascadeZiplineSpeed, kCascadeZiplineSpeedCount);
+			if (attr == kAttrZiplineSpeed) CascadeToRaws(value, kCascadeZiplineSpeed, kCascadeZiplineSpeedCount);
 		}
 
 		void ApplyPreset(const Preset& preset)
@@ -1393,13 +1381,25 @@ namespace BetterCheats::Panels::Movement
 		constexpr int kMovementFieldCount = static_cast<int>(kAttrCount) + static_cast<int>(kRawCount) + 1;
 
 		// Which build wrote the saved values. Builds before 1 wrote no marker and
-		// copied Move Speed into the Walk row as well (see IsCascadedCopy). The
-		// session file holds it under kSchemaConfigKey, a saved preset as a field.
-		constexpr float       kMovementSchema  = 1.0f;
+		// copied Move Speed into the Walk row as well (see IsCascadedCopy); builds
+		// before 2 did the same for Sprint, Crouch and Aiming. The session file holds
+		// it under kSchemaConfigKey, a saved preset as a field.
+		constexpr float       kMovementSchema  = 2.0f;
 		constexpr const char* kSchemaConfigKey = "playerMovement.schema";
 		constexpr const char* kSchemaPresetKey = "schema";
 
 		PluginPresets::RowState s_movementPresetRow;
+
+		// A row an older build copied Move Speed into, and the first schema that no
+		// longer does.
+		struct CascadedRow
+		{
+			int   raw;
+			float fixedIn;
+		};
+		const CascadedRow kCascadedRows[] = {
+			{ kRawNormalSpeed, 1.0f }, { kRawSprintSpeed, 2.0f }, { kRawCrouchSpeed, 2.0f }, { kRawADSSpeed, 2.0f }
+		};
 
 		// What the selected saved preset itself stores under key, or nothing when it
 		// has no such line: Get leaves a missing key at the seeded live value, so the
@@ -1442,14 +1442,15 @@ namespace BetterCheats::Panels::Movement
 				g_attrValues[a].store(fields[a].value);
 				Session().Set(AttrConfigKey(kAttrs[a].key), fields[a].value);
 			}
-			// A preset saved before the marker holds the Walk copy of Move Speed too.
-			const bool legacy = !StoredPresetValue(kSchemaPresetKey);
+			// A preset saved by an older build holds the copies of Move Speed too.
+			const float schema = StoredPresetValue(kSchemaPresetKey).value_or(0.0f);
 			for (int r = 0; r < kRawCount && (kAttrCount + r) < count; ++r)
 			{
 				float value = fields[kAttrCount + r].value;
-				if (legacy && r == kRawNormalSpeed &&
-				    BetterCheats::IsCascadedCopy(StoredPresetValue(MovementRawPresetKey(r)), fields[kAttrMoveSpeed].value))
-					value = 1.0f;
+				for (const CascadedRow& row : kCascadedRows)
+					if (row.raw == r && BetterCheats::OwesCascadedCopyDrop(StoredPresetValue(MovementRawPresetKey(r)),
+					                                                       fields[kAttrMoveSpeed].value, schema, row.fixedIn))
+						value = 1.0f;
 				StoreRaw(r, value);
 			}
 			LOG_INFO("Movement: applied a saved preset.");
@@ -2106,18 +2107,22 @@ namespace BetterCheats::Panels::Movement
 			g_attrValues[a].store(value);
 		}
 
-		// Values saved before the schema marker hold the Walk copy of Move Speed that
-		// the game applies a second time. Drop it from the file, once, then mark the
-		// session as current.
-		if (Session().Get(kSchemaConfigKey, 0.0f).get<float>() < kMovementSchema)
+		// Values saved by an older build hold copies of Move Speed in the gait rows,
+		// which the game applies a second time. Drop each from the file, once, then
+		// mark the session as current.
+		const float savedSchema = Session().Get(kSchemaConfigKey, 0.0f).get<float>();
+		if (savedSchema < kMovementSchema)
 		{
-			const std::string    walkKey = RawConfigKey(kRaws[kRawNormalSpeed].key);
-			const nlohmann::json stored  = Session().Get(walkKey, nullptr);
-			if (BetterCheats::IsCascadedCopy(stored.is_number() ? std::optional<float>(stored.get<float>()) : std::nullopt,
-			                                 g_attrValues[kAttrMoveSpeed].load()))
+			for (const CascadedRow& row : kCascadedRows)
 			{
-				Session().Remove(walkKey);
-				LOG_INFO("Movement: dropped the saved Walk copy of Move Speed.");
+				const std::string    key    = RawConfigKey(kRaws[row.raw].key);
+				const nlohmann::json stored = Session().Get(key, nullptr);
+				if (BetterCheats::OwesCascadedCopyDrop(stored.is_number() ? std::optional<float>(stored.get<float>()) : std::nullopt,
+				                                       g_attrValues[kAttrMoveSpeed].load(), savedSchema, row.fixedIn))
+				{
+					Session().Remove(key);
+					LOG_INFO("Movement: dropped the saved %s copy of Move Speed.", kRaws[row.raw].label);
+				}
 			}
 			Session().Set(kSchemaConfigKey, kMovementSchema);
 		}
