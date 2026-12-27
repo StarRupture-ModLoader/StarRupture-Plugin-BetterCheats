@@ -1900,6 +1900,7 @@ namespace BetterCheats::Panels::Movement
 			ApplyRawOverrides(character);
 #ifdef BETTERCHEATS_DEV_LOGS
 			LogSpeedState(character);
+			LogSpeedSettled(character);
 #endif
 
 			RefreshSnapshot(character);
