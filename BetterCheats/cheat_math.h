@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 
 // Small numeric helpers shared by every feature module that checks whether a
@@ -25,6 +26,33 @@ namespace BetterCheats
 	inline bool OwesStockRestore(float multiplier)
 	{
 		return !DiffersFromDefault(multiplier, 1.0f);
+	}
+
+	// Seconds a held value must stay unchanged by the game before the repair
+	// counter starts again from zero.
+	constexpr float kHoldCalmSeconds    = 30.0f;
+	constexpr float kHoldBaseGapSeconds = 0.5f;
+	constexpr int   kHoldMaxFastRepairs = 6; // the gap tops out at 0.5 * 2^5 = 16 s
+
+	// True when a value we pinned should be written again: the game's value
+	// differs from what we last wrote, and enough time has passed since our last
+	// write. The first repair after a calm spell is immediate; each repair that
+	// follows closely doubles the wait, so a game that recomputes every frame can
+	// make us write at most once per gap.
+	inline bool ShouldReapplyHeld(float seen, float lastWritten, float secondsSinceWrite, int fastRepairs)
+	{
+		if (!DiffersFromDefault(seen, lastWritten)) return false;
+		if (fastRepairs <= 0) return true;
+		const int shift = (std::min)(fastRepairs, kHoldMaxFastRepairs) - 1;
+		return secondsSinceWrite >= kHoldBaseGapSeconds * static_cast<float>(1 << shift);
+	}
+
+	// The repair counter after a repair: back to 1 when the value held for at
+	// least kHoldCalmSeconds since our last write (a fresh divergence), else one more.
+	inline int NextFastRepairs(int fastRepairs, float secondsSinceWrite)
+	{
+		if (secondsSinceWrite >= kHoldCalmSeconds) return 1;
+		return (std::min)(fastRepairs + 1, kHoldMaxFastRepairs);
 	}
 
 	// NaN-guards `raw` back to `fallback`, then clamps to [minValue, maxValue].

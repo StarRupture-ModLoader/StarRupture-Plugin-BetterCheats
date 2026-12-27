@@ -3,6 +3,7 @@
 
 #include "../BetterCheats/cheat_math.h"
 
+#include <cmath>
 #include <cstdio>
 #include <initializer_list>
 
@@ -28,6 +29,40 @@ int RunCheatMathTest()
 	// The restore check and the "row is active" check never agree on one value.
 	for (const float v : { 0.0f, 0.5f, 0.9999f, 1.0f, 1.00005f, 1.0002f, 2.0f })
 		CHECK(OwesStockRestore(v) != DiffersFromDefault(v, 1.0f));
+
+	// A held value the game changed is written again; one it left alone is not.
+	CHECK(!ShouldReapplyHeld(9999.0f, 9999.0f, 5.0f, 0));
+	CHECK(ShouldReapplyHeld(160.0f, 9999.0f, 0.0f, 0));
+	CHECK(ShouldReapplyHeld(160.0f, 9999.0f, 100.0f, 0));
+
+	// After a repair the next one waits: 0.5 s, then 1 s, 2 s, 4 s, 8 s, 16 s (counter 1 to 6).
+	CHECK(!ShouldReapplyHeld(160.0f, 9999.0f, 0.1f, 1));
+	CHECK(ShouldReapplyHeld(160.0f, 9999.0f, 0.5f, 1));
+	CHECK(!ShouldReapplyHeld(160.0f, 9999.0f, 0.9f, 2));
+	CHECK(ShouldReapplyHeld(160.0f, 9999.0f, 1.0f, 2));
+	CHECK(!ShouldReapplyHeld(160.0f, 9999.0f, 1.9f, 3));
+	CHECK(ShouldReapplyHeld(160.0f, 9999.0f, 2.0f, 3));
+	CHECK(!ShouldReapplyHeld(160.0f, 9999.0f, 7.9f, 5));
+	CHECK(ShouldReapplyHeld(160.0f, 9999.0f, 8.0f, 5));
+	CHECK(!ShouldReapplyHeld(160.0f, 9999.0f, 15.9f, 6));
+	CHECK(ShouldReapplyHeld(160.0f, 9999.0f, 16.0f, 6));
+
+	// The gap stops growing at the cap, even for a counter that ran past it.
+	CHECK(ShouldReapplyHeld(160.0f, 9999.0f, 16.0f, 40));
+	CHECK(!ShouldReapplyHeld(160.0f, 9999.0f, 15.0f, 40));
+
+	// A garbage reading is never repaired.
+	CHECK(!ShouldReapplyHeld(std::nanf(""), 9999.0f, 100.0f, 0));
+
+	// The counter grows by one per repair, stops at the cap, and starts over after
+	// a calm spell.
+	CHECK(NextFastRepairs(0, 0.0f) == 1);
+	CHECK(NextFastRepairs(1, 0.5f) == 2);
+	CHECK(NextFastRepairs(5, 2.0f) == 6);
+	CHECK(NextFastRepairs(6, 2.0f) == 6);
+	CHECK(NextFastRepairs(6, 29.9f) == 6);
+	CHECK(NextFastRepairs(6, 30.0f) == 1);
+	CHECK(NextFastRepairs(0, 100.0f) == 1);
 
 	if (g_failed)
 	{
