@@ -14,5 +14,6 @@
 - Fixes: Move Speed now gives the speed it says, so the same setting feels slower than before; saved Move Speed values are converted.
 - Fixes: Magazine Size no longer shows the added amount twice when the gun is away.
 - Fixes: Keep ammo stocked now stocks up again when you change "Clips to keep in reserve", and "[restocking]" shows only while rounds are being added.
+- Fixes: Max Health and attribute locks no longer carry over from the previous world when you go through the main menu.
 - Removed the "Keep it out of my inventory" option; it never worked. Ammo is always added to the visible inventory.
 - Needs Mod Loader 1.24.0 or newer
