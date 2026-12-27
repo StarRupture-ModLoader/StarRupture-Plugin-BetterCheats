@@ -22,6 +22,7 @@ namespace BetterCheats
 	{
 		Float,
 		Int32,
+		Double, // a double in the game, held as a float in the list
 	};
 
 	class GameUndo
@@ -54,8 +55,12 @@ namespace BetterCheats
 				const Binding* b   = Find(object, row);
 				SDK::UObject*  obj = b ? Live(object) : nullptr;
 				if (!obj) return false;
-				out = (b->kind == SlotKind::Int32) ? static_cast<float>(*static_cast<const int32_t*>(b->slot))
-				                                   : *static_cast<const float*>(b->slot);
+				if (b->kind == SlotKind::Int32)
+					out = static_cast<float>(*static_cast<const int32_t*>(b->slot));
+				else if (b->kind == SlotKind::Double)
+					out = static_cast<float>(*static_cast<const double*>(b->slot));
+				else
+					out = *static_cast<const float*>(b->slot);
 				return true;
 			}
 
@@ -66,6 +71,8 @@ namespace BetterCheats
 				if (!obj) return;
 				if (b->kind == SlotKind::Int32)
 					*static_cast<int32_t*>(b->slot) = static_cast<int32_t>(value + (value < 0.0f ? -0.5f : 0.5f));
+				else if (b->kind == SlotKind::Double)
+					*static_cast<double*>(b->slot) = static_cast<double>(value);
 				else
 					*static_cast<float*>(b->slot) = value;
 			}
@@ -160,6 +167,9 @@ namespace BetterCheats
 
 		const Handover::UndoList& List() const { return m_list; }
 
+		// The value an entry's object holds now; false when the object fails the identity check.
+		bool ReadLive(const Id& object, const std::string& row, float& out) const { return m_store.Read(object, row, out); }
+
 	private:
 		Handover::UndoList m_list;
 		Store              m_store;
@@ -176,9 +186,9 @@ namespace BetterCheats
 	// through the list (entry first, then the value). Switching the row off undoes its entry.
 	// `before(stock, value)` runs ahead of each game write (see GameUndo::Write).
 	template <class Before = NoBefore>
-	ComposeStep ApplyUndoRow(GameUndo& undo, ComposedAttribute& composed, SDK::UObject* obj, const void* owner, float& value,
-	                         const std::string& row, bool active, float amount, ComposedAttribute::Mode mode, float minValue,
-	                         float maxValue, const float* baseValue = nullptr, Before&& before = Before{})
+	ComposeStep ApplyUndoSlot(GameUndo& undo, ComposedAttribute& composed, SDK::UObject* obj, const void* owner, void* slot, SlotKind kind,
+	                          float value, const std::string& row, bool active, float amount, ComposedAttribute::Mode mode, float minValue,
+	                          float maxValue, const float* baseValue = nullptr, Before&& before = Before{})
 	{
 		const bool  wasActive     = composed.IsActive();
 		const float previousWrite = composed.GetWritten();
@@ -188,7 +198,7 @@ namespace BetterCheats
 		{
 			float next = value;
 			composed.Apply(owner, next, baseValue, amount, mode, minValue, maxValue);
-			if (next != value) undo.Write(obj, &value, row, next, SlotKind::Float, before);
+			if (next != value) undo.Write(obj, slot, row, next, kind, before);
 		}
 		else
 		{
@@ -199,5 +209,15 @@ namespace BetterCheats
 
 		const float expected = active ? (wasActive ? previousWrite : gameBefore) : gameBefore;
 		return { gameBefore, expected };
+	}
+
+	// ApplyUndoSlot for a float member of `obj`.
+	template <class Before = NoBefore>
+	ComposeStep ApplyUndoRow(GameUndo& undo, ComposedAttribute& composed, SDK::UObject* obj, const void* owner, float& value,
+	                         const std::string& row, bool active, float amount, ComposedAttribute::Mode mode, float minValue,
+	                         float maxValue, const float* baseValue = nullptr, Before&& before = Before{})
+	{
+		return ApplyUndoSlot(undo, composed, obj, owner, &value, SlotKind::Float, value, row, active, amount, mode, minValue, maxValue,
+		                     baseValue, before);
 	}
 }

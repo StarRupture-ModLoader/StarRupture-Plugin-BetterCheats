@@ -20,6 +20,7 @@
 #include "cdo_lookup.h"
 #include "game_undo.h"
 #include "shared_record.h"
+#include "stock_pair.h"
 
 #include <algorithm>
 #include <array>
@@ -759,8 +760,37 @@ namespace BetterCheats::Panels::Weapons
 		const std::string kMagazineRow          = "magazine";
 		const std::string kGrenadeCostRow       = "grenadeCost";
 
-		// An earlier version's saved record of the magazine write, read once for the stock readout.
-		const std::string kMagazineKey = "playerWeapons.compose.magazine";
+		// Earlier versions kept a record per row in the session file (playerWeapons.compose.<name>.stored,
+		// .game, .written). Each is handled once per loaded session, right before its row is first written
+		// (nothing new is recorded before that): a value that still holds what that version wrote goes back,
+		// then the record is dropped. A row whose object never shows up keeps its record, which nothing reads.
+		enum OldKeySlot : int
+		{
+			kOldCost = kAttrCount, // the attribute rows use their own index, Magazine Size included
+			kOldDamage,
+			kOldGlobal,
+			kOldFalloff = kOldGlobal + kGrenadeSlotCount,
+			kOldCount
+		};
+		uint32_t          g_oldKeyGeneration[kOldCount] = {};
+		const std::string kOldKeyPrefix                 = "playerWeapons.compose.";
+		const std::string kMagazineKey                  = kOldKeyPrefix + "magazine";
+
+		bool OldKeyDue(int slot)
+		{
+			const uint32_t generation = Session().Generation();
+			if (generation == 0 || g_oldKeyGeneration[slot] == generation) return false;
+			g_oldKeyGeneration[slot] = generation;
+			return true;
+		}
+
+		void RepairOldRecord(int slot, const char* leaf, float& value)
+		{
+			if (!OldKeyDue(slot)) return;
+			const std::string key = kOldKeyPrefix + leaf;
+			if (Session().Get(key + ".stored", false)) BetterCheats::RestoreIfStale(key, value, &Session());
+			Session().Remove(key);
+		}
 
 		// Built once: Tick asks for the row names every frame.
 		const std::string& AttrRowName(int a)
@@ -770,13 +800,48 @@ namespace BetterCheats::Panels::Weapons
 			return rows[a];
 		}
 
-		const std::string& GlobalComposeKey(int g)
+		const std::string& GlobalRowName(int g)
 		{
-			static std::string keys[kGrenadeSlotCount];
-			if (keys[g].empty()) keys[g] = std::string("playerWeapons.compose.") + kGrenadeGlobals[g].key;
-			return keys[g];
+			static std::string rows[kGrenadeSlotCount];
+			if (rows[g].empty()) rows[g] = std::string("grenadeGlobal.") + kGrenadeGlobals[g].key;
+			return rows[g];
 		}
 
+		// A grenade field reached by property handle. The loader hands out the slot; the property says
+		// whether the game holds a float or a double there. Anything else is not used.
+		struct FloatSlot
+		{
+			void*                  ptr  = nullptr;
+			BetterCheats::SlotKind kind = BetterCheats::SlotKind::Float;
+
+			float Read() const
+			{
+				return kind == BetterCheats::SlotKind::Double ? static_cast<float>(*static_cast<const double*>(ptr))
+				                                              : *static_cast<const float*>(ptr);
+			}
+			void Write(float value) const
+			{
+				if (kind == BetterCheats::SlotKind::Double)
+					*static_cast<double*>(ptr) = static_cast<double>(value);
+				else
+					*static_cast<float*>(ptr) = value;
+			}
+		};
+
+		FloatSlot SlotOf(IPluginObjectProperties* props, SDK::UObject* object, PluginPropertyHandle property)
+		{
+			double raw = 0.0;
+			if (!props->GetFloatProperty(object, property, &raw)) return {};
+			void* slot = props->GetPropertyRawPtr(object, property);
+			if (!slot) return {};
+			const size_t size = props->GetPropertySize(property);
+			if (size == sizeof(float)) return { slot, BetterCheats::SlotKind::Float };
+			if (size == sizeof(double)) return { slot, BetterCheats::SlotKind::Double };
+			return {};
+		}
+
+		// Row name of a live throw ability's speed in the undo list (told apart by object).
+		const std::string kThrowSpeedRow = "throwSpeed";
 		// Throw Force on the abilities in play. ProjectileSpeed sits on
 		// GA_ThrowGrenade_C, and the player already holds an instance of it that
 		// copied the class defaults when it was granted, so a class default written
@@ -911,9 +976,15 @@ namespace BetterCheats::Panels::Weapons
 				double        raw    = 0.0;
 				if (!object || !props->GetFloatProperty(object, property, &raw)) continue;
 
-				if (writing && BetterCheats::LiveValueNeedsWrite(raw, wanted) && props->SetFloatProperty(object, property, wanted))
-					raw = wanted;
-				live[liveCount++] = raw;
+				if (active && BetterCheats::LiveValueNeedsWrite(raw, wanted))
+				{
+					const FloatSlot slot = SlotOf(props, object, property);
+					if (slot.ptr) g_undo.Write(object, slot.ptr, kThrowSpeedRow, static_cast<float>(wanted), slot.kind);
+				}
+				else if (!active && g_throwInstanceWritten)
+					g_undo.UndoRow(object, kThrowSpeedRow);
+
+				if (props->GetFloatProperty(object, property, &raw)) live[liveCount++] = raw;
 			}
 			if (!active) g_throwInstanceWritten = false;
 
@@ -945,20 +1016,6 @@ namespace BetterCheats::Panels::Weapons
 #else
 			(void)cdo;
 #endif
-		}
-
-		/// Hands the stock speed back to the live throw abilities and lets go of
-		/// them. `stock` is the class default after its own release.
-		void RestoreThrowInstances(IPluginObjectProperties* props, PluginPropertyHandle property, double stock)
-		{
-			for (int i = 0; i < g_throwInstanceCount; ++i)
-			{
-				SDK::UObject* object = g_throwInstance[i].Get();
-				double        raw    = 0.0;
-				if (!object || !props->GetFloatProperty(object, property, &raw)) continue;
-				if (BetterCheats::LiveValueNeedsWrite(raw, stock)) props->SetFloatProperty(object, property, stock);
-			}
-			ForgetThrowInstances();
 		}
 
 		// Earlier builds had Max Charges and Min Charge rows that wrote the
@@ -1025,15 +1082,40 @@ namespace BetterCheats::Panels::Weapons
 			UndoRowIfOwnerChanged(g_composedGrenadeBaseDamage, g_grenadeBaseDamageOwner, current, kGrenadeBaseDamageRow);
 		}
 
+#ifdef BETTERCHEATS_DEV_LOGS
+		// Dev builds only: what the undo list kept from the character before (the value now in the game,
+		// the stock and the last value written, per row), and the attribute rows as the new set holds them.
+		// Reads only. Called before the list is undone.
+		void LogNewCharacterValues(SDK::UCrWeaponAttributeSet* weapons)
+		{
+			for (const BetterCheats::Handover::UndoEntry& entry : g_undo.List().Entries())
+			{
+				float found         = 0.0f;
+				char  foundText[32] = "n/a";
+				if (g_undo.ReadLive(entry.object, entry.row, found))
+					std::snprintf(foundText, sizeof(foundText), "%.4f", static_cast<double>(found));
+				LOG_INFO("[dev] new character: %s found=%s entryStock=%.4f lastWritten=%.4f", entry.row.c_str(), foundText,
+				         static_cast<double>(entry.stock), static_cast<double>(entry.LastWritten()));
+			}
+			for (int a = 0; a < kAttrCount; ++a)
+			{
+				const SDK::FGameplayAttributeData* attr = a == kAttrMagazine ? nullptr : kAttrs[a].member->In(weapons);
+				if (attr) LOG_INFO("[dev] new character: attr.%s found=%.4f", kAttrs[a].key, static_cast<double>(attr->CurrentValue));
+			}
+		}
+#endif
+
 		// A new character (respawn, world change): everything the rows changed goes back through
 		// the undo list first (a value on an object that is gone fails its identity check and is
-		// dropped), then the attribute-set slots are forgotten before anything below tries to
-		// Apply against what may already be gone. Magazine size, charge cost and grenade damage
-		// live on per-weapon-TYPE data assets that outlive the set, so the list hands them back
-		// and their owners are forgotten too (ObjectRef skips an owner that is gone).
+		// dropped), then every slot is forgotten before anything below tries to Apply against what
+		// may already be gone. Magazine size, charge cost, grenade damage and the grenade fields live
+		// on data assets and class defaults that outlive the set; the list hands them back too.
 		void ForgetComposedIfOwnerChanged(SDK::UCrWeaponAttributeSet* current)
 		{
 			if (current == g_composedOwner) return;
+#ifdef BETTERCHEATS_DEV_LOGS
+			if (current) LogNewCharacterValues(current);
+#endif
 			g_undo.UndoAll();
 			for (int a = 0; a < kAttrCount; ++a)
 				g_composed[a].Forget();
@@ -1042,15 +1124,9 @@ namespace BetterCheats::Panels::Weapons
 			ReleaseMagazineIfOwnerChanged(nullptr);
 			ReleaseGrenadeCostIfOwnerChanged(nullptr);
 			ReleaseGrenadeBaseDamageIfOwnerChanged(nullptr);
-		}
-
-		// Hands the stock BaseDamage back. The grenade data asset is shared by every
-		// holder of that grenade type and outlives the world, so a scaled value left
-		// in it would carry into the next session. Game thread only.
-		void ReleaseGrenadeBaseDamageNow()
-		{
-			if (SDK::UCrGrenadeWeaponItemDataBase* owner = g_grenadeBaseDamageOwner.Get()) g_undo.UndoRow(owner, kGrenadeBaseDamageRow);
-			g_composedGrenadeBaseDamage.Forget();
+			for (int g = 0; g < kGrenadeSlotCount; ++g)
+				g_composedGrenadeGlobal[g].Forget();
+			ForgetThrowInstances();
 		}
 
 		// Grenade Damage row, falloff path. The explosion reads
@@ -1071,18 +1147,20 @@ namespace BetterCheats::Panels::Weapons
 			int                                          anchor  = -1;   // first key with a non-zero Value, for the leftover check
 			float                                        written = 1.0f; // factor the keys hold now
 		};
-		GrenadeFalloffScale   g_grenadeFalloff;
-		constexpr const char* kGrenadeFalloffKey = "playerWeapons.compose.grenadeFalloff";
+		GrenadeFalloffScale g_grenadeFalloff;
 
+		// The keys as the captured originals times `factor`, in float as the game holds them.
 		void WriteGrenadeFalloffKeys(SDK::UCurveFloat* curve, float factor)
 		{
-			auto& keys = curve->FloatCurve.Keys;
+			auto&              keys = curve->FloatCurve.Keys;
+			const size_t       n    = g_grenadeFalloff.orig.size() * 3;
+			std::vector<float> scaled(n);
+			BetterCheats::Handover::ScalePoints(g_grenadeFalloff.orig.front().data(), scaled.data(), n, factor);
 			for (int i = 0; i < keys.Num(); ++i)
 			{
-				const std::array<float, 3>& o = g_grenadeFalloff.orig[i];
-				keys[i].Value                 = o[0] * factor;
-				keys[i].ArriveTangent         = o[1] * factor;
-				keys[i].LeaveTangent          = o[2] * factor;
+				keys[i].Value         = scaled[i * 3];
+				keys[i].ArriveTangent = scaled[i * 3 + 1];
+				keys[i].LeaveTangent  = scaled[i * 3 + 2];
 			}
 		}
 
@@ -1094,12 +1172,10 @@ namespace BetterCheats::Panels::Weapons
 			if (curve && !g_grenadeFalloff.shared && g_grenadeFalloff.written != 1.0f &&
 			    curve->FloatCurve.Keys.Num() == static_cast<int>(g_grenadeFalloff.orig.size()))
 				WriteGrenadeFalloffKeys(curve, 1.0f);
-			BetterCheats::ClearComposeState(kGrenadeFalloffKey, &Session());
 			g_grenadeFalloff = {};
 		}
 
 		// Off the game thread: drop the state without touching the curve.
-		// The session store keeps what the next capture needs to undo the leftover.
 		void ForgetGrenadeFalloff()
 		{
 			g_grenadeFalloff = {};
@@ -1192,24 +1268,23 @@ namespace BetterCheats::Panels::Weapons
 					if (g_grenadeFalloff.anchor < 0 && keys[i].Value != 0.0f) g_grenadeFalloff.anchor = i;
 				}
 
-				// A previous instance unloaded off the game thread may have left
-				// the keys scaled: undo that before treating them as originals.
-				if (g_grenadeFalloff.anchor >= 0)
+				// A previous instance unloaded off the game thread may have left the keys scaled: the record
+				// it kept says by how much, and the keys go back by that ratio before they count as originals.
+				if (g_grenadeFalloff.anchor >= 0 && OldKeyDue(kOldFalloff))
 				{
-					const float now   = keys[g_grenadeFalloff.anchor].Value;
-					float       stock = now;
-					BetterCheats::RestoreIfStale(kGrenadeFalloffKey, stock, &Session());
-					if (stock != now)
+					const std::string key = kOldKeyPrefix + "grenadeFalloff";
+					const float       ratio =
+						BetterCheats::Handover::OldCurveRatio(Session().Get(key + ".stored", false), Session().Get(key + ".game", 0.0f),
+						                                      Session().Get(key + ".written", 0.0f), keys[g_grenadeFalloff.anchor].Value);
+					Session().Remove(key);
+					if (ratio != 1.0f)
 					{
-						const float undo = stock / now;
 						for (std::array<float, 3>& o : g_grenadeFalloff.orig)
-							for (float& v : o)
-								v *= undo;
-						g_grenadeFalloff.written = 0.0f; // keys still hold the leftover: force a write
-						LOG_INFO("Weapons: undid a leftover x%.2f on curve '%s'.", 1.0f / undo, curve->GetName().c_str());
+							BetterCheats::Handover::UndoScaleByRatio(o.data(), o.size(), ratio);
+						g_grenadeFalloff.written = ratio; // the keys still hold the leftover: this is their ratio to the originals
+						LOG_INFO("Weapons: undid a leftover x%.2f on curve '%s'.", static_cast<double>(ratio), curve->GetName().c_str());
 					}
 				}
-
 				const std::string other = FindOtherFalloffCurveUser(curve, grenade);
 				if (!other.empty())
 				{
@@ -1219,7 +1294,6 @@ namespace BetterCheats::Panels::Weapons
 						WriteGrenadeFalloffKeys(curve, 1.0f);
 						g_grenadeFalloff.written = 1.0f;
 					}
-					BetterCheats::ClearComposeState(kGrenadeFalloffKey, &Session());
 					LOG_WARN("Weapons: grenade falloff curve '%s' is also read by '%s'; the Damage row will not scale it.",
 					         curve->GetFullName().c_str(), other.c_str());
 				}
@@ -1231,7 +1305,6 @@ namespace BetterCheats::Panels::Weapons
 				// Someone else rebuilt the curve: its keys are not what we captured.
 				LOG_WARN("Weapons: grenade falloff curve '%s' changed its key count; recapturing.", curve->GetName().c_str());
 				ForgetGrenadeFalloff();
-				BetterCheats::ClearComposeState(kGrenadeFalloffKey, &Session());
 				return readout;
 			}
 
@@ -1240,15 +1313,26 @@ namespace BetterCheats::Panels::Weapons
 			if (want == g_grenadeFalloff.written) return readout;
 			WriteGrenadeFalloffKeys(curve, want);
 			g_grenadeFalloff.written = want;
-			if (want == 1.0f || g_grenadeFalloff.anchor < 0)
-				BetterCheats::ClearComposeState(kGrenadeFalloffKey, &Session());
-			else
-				BetterCheats::SaveComposeState(kGrenadeFalloffKey, g_grenadeFalloff.orig[g_grenadeFalloff.anchor][0],
-				                               keys[g_grenadeFalloff.anchor].Value, &Session());
 			return readout;
 		}
 
 		constexpr const char* kChimeraMainWorldName = "ChimeraMain";
+
+		// Everything the rows changed goes back through the undo list and every slot is forgotten.
+		// Game thread only.
+		void HandBackRows()
+		{
+			g_undo.UndoAll();
+			for (int a = 0; a < kAttrCount; ++a)
+				g_composed[a].Forget();
+			for (int g = 0; g < kGrenadeSlotCount; ++g)
+				g_composedGrenadeGlobal[g].Forget();
+			ForgetThrowInstances();
+			ReleaseMagazineIfOwnerChanged(nullptr);
+			ReleaseGrenadeCostIfOwnerChanged(nullptr);
+			ReleaseGrenadeBaseDamageIfOwnerChanged(nullptr);
+			ReleaseGrenadeFalloffNow();
+		}
 
 		void OnBeforeWorldEndPlay(SDK::UWorld* /*world*/, const char* worldName)
 		{
@@ -1260,31 +1344,19 @@ namespace BetterCheats::Panels::Weapons
 			{
 				g_composedGrenadeBaseDamage.Forget();
 				ForgetGrenadeFalloff();
+				for (int g = 0; g < kGrenadeSlotCount; ++g)
+					g_composedGrenadeGlobal[g].Forget();
+				ForgetThrowInstances();
 				return;
 			}
 
 			try
 			{
-				ReleaseGrenadeBaseDamageNow();
-			}
-			catch (...)
-			{
-			}
-			try
-			{
-				ReleaseGrenadeFalloffNow();
+				HandBackRows();
 			}
 			catch (...)
 			{
 				ForgetGrenadeFalloff();
-			}
-			try
-			{
-				ReleaseMagazineIfOwnerChanged(nullptr);
-				ReleaseGrenadeCostIfOwnerChanged(nullptr);
-			}
-			catch (...)
-			{
 			}
 		}
 
@@ -1769,6 +1841,7 @@ namespace BetterCheats::Panels::Weapons
 			SDK::UCrWeaponAttributeSet* weapons =
 				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponAttributes, character);
 			ForgetComposedIfOwnerChanged(weapons);
+			if (Session().Generation() == 0) return; // the old records cannot be read before a session loads
 
 			if (weapons)
 			{
@@ -1782,6 +1855,7 @@ namespace BetterCheats::Panels::Weapons
 
 					// One Hit Kill: Absolute wins outright (ignores baseValue); Release()
 					// hands Damage back to the game's own aggregate once this turns off.
+					RepairOldRecord(a, kAttrs[a].key, attr.CurrentValue);
 					const bool        oneHitKill = a == kAttrDamage && profile.oneHitKill;
 					const bool        active     = oneHitKill || (!ServerOwnsAttr(a) && IsActive(a, profile.values[a]));
 					const ComposeStep step =
@@ -1841,6 +1915,9 @@ namespace BetterCheats::Panels::Weapons
 
 			if (equippedData)
 			{
+				RepairOldRecord(kAttrMagazine, "magazine",
+				                BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(
+									BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, equippedData)));
 				const bool        active = IsActive(kAttrMagazine, profile.values[kAttrMagazine]);
 				const ComposeStep step =
 					BetterCheats::ApplyUndoRow(g_undo, g_composedMagazine, equippedData, equippedData,
@@ -1908,7 +1985,10 @@ namespace BetterCheats::Panels::Weapons
 					BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuWeaponItemDataBase_bIsUsingDamageFalloff, grenadeData) &&
 					BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamageFalloff, grenadeData);
 				const GrenadeFalloffReadout falloff = ApplyGrenadeFalloff(grenadeData, damageActive, damageScale);
-				const ComposeStep           damageStep =
+				RepairOldRecord(kOldDamage, "grenadeBaseDamage",
+				                BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(
+									BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, grenadeData)));
+				const ComposeStep damageStep =
 					BetterCheats::ApplyUndoRow(g_undo, g_composedGrenadeBaseDamage, grenadeData, grenadeData,
 					                           BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(
 												   BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, grenadeData)),
@@ -1933,6 +2013,9 @@ namespace BetterCheats::Panels::Weapons
 
 				const bool active =
 					BetterCheats::DiffersFromDefault(grenadeProfile.grenadeValues[kGrenadeCost], kGrenadeRows[kGrenadeCost].defaultValue);
+				RepairOldRecord(kOldCost, "grenadeCost",
+				                BetterCheats::Fields::Ref(
+									BetterCheats::Fields::CrGrenadeWeaponItemDataBase_GrenadeThrowCostOfGrenadeCharge.In(grenadeData)));
 				const ComposeStep step = BetterCheats::ApplyUndoRow(
 					g_undo, g_composedGrenadeCost, grenadeData, grenadeData,
 					BetterCheats::Fields::Ref(
@@ -1999,27 +2082,44 @@ namespace BetterCheats::Panels::Weapons
 					SDK::UObject* object = props ? ResolveCdoField(h, def.className, def.propertyName, deltaSeconds, "Weapons") : nullptr;
 					if (!object) continue;
 
-					double raw = 0.0;
-					if (!props->GetFloatProperty(object, h.property, &raw)) continue;
+					const FloatSlot slot = SlotOf(props, object, h.property);
+					if (!slot.ptr)
+					{
+#ifdef BETTERCHEATS_DEV_LOGS
+						static bool s_logged[kGrenadeSlotCount] = {};
+						if (!s_logged[g])
+						{
+							s_logged[g] = true;
+							LOG_INFO("[dev] Weapons: %s has no float or double slot in this build; that grenade row stays off.", def.key);
+						}
+#endif
+						continue;
+					}
 
-					float              valueF      = static_cast<float>(raw);
-					const float        sliderValue = g_grenadeGlobalValue[GlobalSliderRow(g)].load();
-					const bool         active      = BetterCheats::DiffersFromDefault(sliderValue, def.defaultValue);
-					const std::string& key         = GlobalComposeKey(g);
+					float valueF = slot.Read();
+					{
+						float repaired = valueF;
+						RepairOldRecord(kOldGlobal + g, def.key, repaired);
+						if (repaired != valueF)
+						{
+							slot.Write(repaired);
+							valueF = repaired;
+						}
+					}
+					const float sliderValue = g_grenadeGlobalValue[GlobalSliderRow(g)].load();
+					const bool  active      = BetterCheats::DiffersFromDefault(sliderValue, def.defaultValue);
 
-					const ComposeStep step = ApplyComposedRow(g_composedGrenadeGlobal[g], object, valueF, key, active, sliderValue,
-					                                          BetterCheats::ComposedAttribute::Mode::Multiply, kGrenadeGlobalFinalMin,
-					                                          kGrenadeGlobalFinalMax, nullptr, &Session());
+					const ComposeStep step = BetterCheats::ApplyUndoSlot(
+						g_undo, g_composedGrenadeGlobal[g], object, object, slot.ptr, slot.kind, valueF, GlobalRowName(g), active,
+						sliderValue, BetterCheats::ComposedAttribute::Mode::Multiply, kGrenadeGlobalFinalMin, kGrenadeGlobalFinalMax);
 
 					g_dbgGrenadeGlobalGame[g].store(step.game);
 					g_dbgGrenadeGlobalExpected[g].store(step.expected);
 
-					if (raw != static_cast<double>(valueF)) props->SetFloatProperty(object, h.property, static_cast<double>(valueF));
-
 					if (g == kGrenadeThrowForce)
 					{
 						throwObject = object;
-						throwWanted = static_cast<double>(valueF);
+						throwWanted = static_cast<double>(active ? g_composedGrenadeGlobal[g].GetWritten() : valueF);
 						throwActive = active;
 					}
 				}
@@ -2134,7 +2234,7 @@ namespace BetterCheats::Panels::Weapons
 		{
 			try
 			{
-				ReleaseMagazineIfOwnerChanged(nullptr);
+				HandBackRows();
 			}
 			catch (...)
 			{
@@ -2147,47 +2247,11 @@ namespace BetterCheats::Panels::Weapons
 
 	void WeaponsModule::ReleaseValues()
 	{
-		// Everything the rows changed goes back through the undo list. It finds each value
-		// through the object that holds it, so a set or data asset that is gone since is
-		// simply dropped.
+		// Everything the rows changed goes back through the undo list. It finds each value through the
+		// object that holds it, so a set, data asset or ability that is gone since is simply dropped.
 		try
 		{
-			g_undo.UndoAll();
-			for (int a = 0; a < kAttrCount; ++a)
-				g_composed[a].Forget();
-			g_composedMagazine.Forget();
-			g_composedGrenadeCost.Forget();
-
-			ReleaseGrenadeBaseDamageNow();
-			ReleaseGrenadeFalloffNow();
-
-			// Fuse/Blast Radius/Throw Force: global CDOs, not tied to the local
-			// character at all, so no owner-swap check -- only whether the CDO
-			// is still loaded.
-			IPluginHooks*            hooks = GetHooks();
-			IPluginObjectProperties* props = hooks ? hooks->ObjectProperties : nullptr;
-			for (int g = 0; g < kGrenadeSlotCount; ++g)
-			{
-				CdoFieldHandle& h      = g_grenadeGlobalHandle[g];
-				SDK::UObject*   object = h.ok ? h.object.Get() : nullptr;
-				if (props && object)
-				{
-					double raw = 0.0;
-					if (props->GetFloatProperty(object, h.property, &raw))
-					{
-						float valueF = static_cast<float>(raw);
-						g_composedGrenadeGlobal[g].Release(object, valueF);
-						if (raw != static_cast<double>(valueF)) props->SetFloatProperty(object, h.property, static_cast<double>(valueF));
-						if (g == kGrenadeThrowForce) RestoreThrowInstances(props, h.property, static_cast<double>(valueF));
-					}
-					BetterCheats::ClearComposeState(GlobalComposeKey(g), &Session());
-				}
-				else
-				{
-					g_composedGrenadeGlobal[g].Forget();
-					if (g == kGrenadeThrowForce) ForgetThrowInstances();
-				}
-			}
+			HandBackRows();
 		}
 		catch (...)
 		{

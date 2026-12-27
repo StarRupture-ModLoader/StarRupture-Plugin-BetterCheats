@@ -129,6 +129,15 @@ namespace BetterCheats::Handover
 		return pair;
 	}
 
+	// An old per-row record of a scaled curve: by how much the live points were scaled, so that
+	// UndoScaleByRatio puts them back. 1 when the record does not apply (not stored, or the curve
+	// holds some other value now).
+	inline float OldCurveRatio(bool stored, float game, float written, float live)
+	{
+		if (!stored || live != written || live == 0.0f || game == 0.0f) return 1.0f;
+		return live / game;
+	}
+
 	inline void ClearPair(StockPair& pair)
 	{
 		pair.valid = false;

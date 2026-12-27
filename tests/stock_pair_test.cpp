@@ -161,6 +161,21 @@ namespace
 		CHECK(!PairFromOldRecord(false, 1.0f, 2.5f).valid);
 	}
 
+	void OldCurve()
+	{
+		// The curve was scaled by 2.5 (stock peak 4, live 10) and still holds the written value.
+		const float ratio = OldCurveRatio(true, 4.0f, 10.0f, 10.0f);
+		CHECK(ratio == 2.5f);
+		float points[2] = { 10.0f, 5.0f };
+		UndoScaleByRatio(points, 2, ratio);
+		CHECK(points[0] == 4.0f && points[1] == 2.0f);
+		// Not stored, another value, or a zero point: nothing to undo.
+		CHECK(OldCurveRatio(false, 4.0f, 10.0f, 10.0f) == 1.0f);
+		CHECK(OldCurveRatio(true, 4.0f, 10.0f, 7.0f) == 1.0f);
+		CHECK(OldCurveRatio(true, 0.0f, 10.0f, 10.0f) == 1.0f);
+		CHECK(OldCurveRatio(true, 4.0f, 0.0f, 0.0f) == 1.0f);
+	}
+
 	void OldBaseline()
 	{
 		// The row was on (baseline 4.0 x 1.5) and the field still holds the product: it goes back.
@@ -211,6 +226,7 @@ int RunStockPairTest()
 	RowUndo();
 	PairFile();
 	OldRecord();
+	OldCurve();
 	OldBaseline();
 	SharedBlock();
 
