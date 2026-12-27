@@ -16,6 +16,12 @@ namespace fs = std::filesystem;
 static int g_failed = 0;
 #define CHECK(x) ((x) ? void() : (++g_failed, void(std::printf("FAIL line %d: %s\n", __LINE__, #x))))
 
+static std::string g_lastInfo;
+static void        CaptureLog(SessionStore::LogLevel level, const char* message)
+{
+	if (level == SessionStore::LogLevel::Info) g_lastInfo = message;
+}
+
 static std::string ReadAll(const fs::path& path)
 {
 	std::ifstream     file(path);
@@ -194,6 +200,93 @@ int RunSessionStoreTest()
 		store.Reload("S");
 		CHECK(store.Get("a", 0) == 0);
 		CHECK(!fs::exists(base / "Stale" / "S.json.tmp"));
+	}
+
+	// A file without a format number is format 1: it loads, is not newer, and is written back with the number.
+	{
+		SessionStore store("OldFile");
+		store.Initialize(baseDir);
+		WriteAll(base / "OldFile" / "Old.json", "{\"a\": 5}");
+		store.Reload("Old");
+		CHECK(!store.NewerFormat());
+		CHECK(store.Get("a", 0) == 5);
+		store.Set("a", 6);
+		store.Commit(true);
+		const auto saved = nlohmann::json::parse(ReadAll(base / "OldFile" / "Old.json"));
+		CHECK(saved.value("format", 0) == 1);
+		CHECK(saved.value("a", 0) == 6);
+	}
+
+	// The format number of this build loads and writes; one above it does neither write nor change the file,
+	// and the next reload of a file that was replaced by this build's format writes again.
+	{
+		SessionStore store("Edge");
+		store.Initialize(baseDir);
+		WriteAll(base / "Edge" / "Same.json", "{\"format\": " + std::to_string(SessionStore::kFormat) + ", \"a\": 1}");
+		store.Reload("Same");
+		CHECK(!store.NewerFormat());
+
+		const std::string newer = "{\"format\": " + std::to_string(SessionStore::kFormat + 1) + ", \"a\": 1}";
+		WriteAll(base / "Edge" / "Next.json", newer);
+		store.Reload("Next");
+		CHECK(store.NewerFormat());
+		store.Set("a", 2);
+		store.Commit(true);
+		CHECK(ReadAll(base / "Edge" / "Next.json") == newer);
+
+		WriteAll(base / "Edge" / "Next.json", "{\"format\": 1, \"a\": 1}");
+		store.ReloadFromDisk();
+		CHECK(!store.NewerFormat());
+		CHECK(store.Get("a", 0) == 1); // the staged edit of the newer file is gone
+		store.Set("a", 3);
+		store.Commit(true);
+		CHECK(nlohmann::json::parse(ReadAll(base / "Edge" / "Next.json")).value("a", 0) == 3);
+	}
+
+	// ReloadFromDisk reads what another store wrote since the last load, and writes what is staged first.
+	{
+		SessionStore first("Shared");
+		SessionStore second("Shared");
+		first.Initialize(baseDir);
+		second.Initialize(baseDir);
+		first.Reload("W");
+		second.Reload("W");
+		first.Set("k", 1);
+		first.Commit(true);
+		CHECK(second.Get("k", 0) == 0);
+		second.ReloadFromDisk();
+		CHECK(second.Get("k", 0) == 1);
+
+		second.Set("staged", 7);
+		second.ReloadFromDisk();
+		CHECK(second.Get("staged", 0) == 7);
+		CHECK(nlohmann::json::parse(ReadAll(base / "Shared" / "W.json")).value("staged", 0) == 7);
+
+		SessionStore none("None");
+		none.Initialize(baseDir);
+		none.ReloadFromDisk(); // nothing loaded stays unloaded
+		CHECK(!none.IsLoaded());
+		none.Reload("");
+		none.Set("m", 1);
+		none.ReloadFromDisk(); // an unnamed session keeps what it holds
+		CHECK(none.Get("m", 0) == 1);
+	}
+
+	// The load log line says a file was read only when one was.
+	{
+		SessionStore store("LogLine");
+		store.Initialize(baseDir);
+		store.SetLogger(&CaptureLog);
+		store.Reload("NoFile");
+		CHECK(g_lastInfo.find("loaded session") == std::string::npos);
+		CHECK(g_lastInfo.find("a new session starts") != std::string::npos);
+		store.Set("a", 1);
+		store.Commit(true);
+		store.Reload("NoFile");
+		CHECK(g_lastInfo.find("loaded session 'NoFile'") != std::string::npos);
+		WriteAll(base / "LogLine" / "Bad.json", "{ not json");
+		store.Reload("Bad");
+		CHECK(g_lastInfo.find("loaded session") == std::string::npos);
 	}
 
 	fs::remove_all(base, ec);

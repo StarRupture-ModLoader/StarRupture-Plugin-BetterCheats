@@ -2368,8 +2368,10 @@ namespace BetterCheats::Panels::Weapons
 		return Features::Weapons.On();
 	}
 
+	// The other copy of this module may have written the file since this one last read it.
 	bool WeaponsOps::LoadSettings()
 	{
+		g_store.ReloadFromDisk();
 		Instance().ApplySaved();
 		return true;
 	}
@@ -2417,6 +2419,7 @@ namespace BetterCheats::Panels::Weapons
 		Handover::UiState ui;
 		g_section.Snapshot(ui);
 		if (ui.text[0]) imgui->TextWrapped(ui.text);
+		if (g_store.NewerFormat()) imgui->TextWrapped(SessionStore::kNewerFormatText);
 		if (ui.greyed) imgui->BeginDisabled(true);
 		RenderControls(imgui, greyed);
 		if (ui.greyed) imgui->EndDisabled();

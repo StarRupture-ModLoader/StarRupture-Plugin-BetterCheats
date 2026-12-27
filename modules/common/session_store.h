@@ -31,6 +31,9 @@ namespace BetterCheats
 		// The format number this build writes.
 		static constexpr int kFormat = 1;
 
+		// What a panel shows while NewerFormat() is true.
+		static constexpr const char* kNewerFormatText = "Settings were saved by a newer version. Changes here won't be kept.";
+
 		explicit SessionStore(std::string folderName);
 
 		SessionStore(const SessionStore&)            = delete;
@@ -64,6 +67,12 @@ namespace BetterCheats
 		// With an empty name it runs unsaved; an unsaved session that is already
 		// running keeps what was staged in it.
 		void Reload(const std::string& sessionName);
+
+		// Reads the current session's file again, so what another copy of this module wrote
+		// since the last load is what Get() returns. What is staged and not yet written goes to
+		// the file first, as in Reload(). An unnamed session keeps what it holds; nothing loaded
+		// stays unloaded.
+		void ReloadFromDisk();
 
 		// True once Reload() or StartUnsaved() has made a config available.
 		bool IsLoaded() const;

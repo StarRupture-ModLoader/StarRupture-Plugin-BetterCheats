@@ -192,6 +192,7 @@ namespace BetterCheats
 		std::error_code staleEc;
 		std::filesystem::remove(configPath + ".tmp", staleEc);
 
+		bool          fileRead = false;
 		std::ifstream file(configPath);
 		if (file.is_open())
 		{
@@ -207,7 +208,8 @@ namespace BetterCheats
 					if (format->is_number_integer() && format->get<int>() > kFormat) m_newerFmt = true;
 					parsed.erase(format);
 				}
-				m_data = std::move(parsed);
+				m_data   = std::move(parsed);
+				fileRead = true;
 				Log(LogLevel::Debug, "SessionStore: parsed config file '%s'.", configPath.c_str());
 				if (m_newerFmt)
 					Log(LogLevel::Warn, "SessionStore: '%s' is from a newer version; it is read but not written.", configPath.c_str());
@@ -225,7 +227,18 @@ namespace BetterCheats
 
 		m_loaded = true;
 		++m_generation;
-		Log(LogLevel::Info, "SessionStore: loaded session '%s' (%s).", m_sessionName.c_str(), configPath.c_str());
+		if (fileRead)
+			Log(LogLevel::Info, "SessionStore: loaded session '%s' (%s).", m_sessionName.c_str(), configPath.c_str());
+		else
+			Log(LogLevel::Info, "SessionStore: no usable file for session '%s', a new session starts (%s).", m_sessionName.c_str(),
+			    configPath.c_str());
+	}
+
+	void SessionStore::ReloadFromDisk()
+	{
+		const std::string name = GetSessionName();
+		if (!IsLoaded() || name.empty()) return;
+		Reload(name);
 	}
 
 	bool SessionStore::IsLoaded() const

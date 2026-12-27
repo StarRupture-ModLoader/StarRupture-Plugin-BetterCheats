@@ -2242,8 +2242,10 @@ namespace BetterCheats::Panels::Movement
 		return Features::Movement.On();
 	}
 
+	// The other copy of this module may have written the file since this one last read it.
 	bool MovementOps::LoadSettings()
 	{
+		g_store.ReloadFromDisk();
 		Instance().ApplySaved();
 		return true;
 	}
@@ -2302,6 +2304,7 @@ namespace BetterCheats::Panels::Movement
 		Handover::UiState ui;
 		g_section.Snapshot(ui);
 		if (ui.text[0]) imgui->TextWrapped(ui.text);
+		if (g_store.NewerFormat()) imgui->TextWrapped(SessionStore::kNewerFormatText);
 		if (ui.greyed) imgui->BeginDisabled(true);
 		RenderControls(imgui, greyed);
 		if (ui.greyed) imgui->EndDisabled();
