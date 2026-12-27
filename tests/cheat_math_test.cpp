@@ -29,5 +29,11 @@ int RunCheatMathTest()
 	for (const float v : { 0.0f, 0.5f, 0.9999f, 1.0f, 1.00005f, 1.0002f, 2.0f })
 		CHECK(OwesStockRestore(v) != DiffersFromDefault(v, 1.0f));
 
-	return g_failed == 0 ? 0 : 1;
+	if (g_failed)
+	{
+		std::printf("%d check(s) failed\n", g_failed);
+		return 1;
+	}
+	std::printf("all checks passed\n");
+	return 0;
 }
