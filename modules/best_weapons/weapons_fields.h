@@ -86,7 +86,6 @@ namespace BetterCheats::Features
 		                                 Fields::CrWeaponAttributeSet_SpreadModMultiplier.key,
 		                                 Fields::CrWeaponAttributeSet_SwayModMultiplier.key,
 		                                 Fields::CrCharacterPlayerBase_InventoryComponent.key,
-		                                 Fields::CrCharacterPlayerBase_HiddenInventoryComponent.key,
 		                                 Fields::CrCharacterPlayerBase_WeaponSystem.key,
 		                                 Fields::CrCharacterPlayerBase_WeaponAttributes.key,
 		                                 Fields::CrCharacterPlayerBase_GrenadeChargeAttributes.key,

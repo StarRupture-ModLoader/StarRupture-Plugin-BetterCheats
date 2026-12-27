@@ -502,17 +502,18 @@ namespace BetterCheats::Panels::Weapons
 		// Reserve ammo is an inventory item, not an attribute, so an empty inventory
 		// blocks reload whatever is written to attributes. Tops up only on an observed
 		// decrease: a stale read can miss a top-up, never repeat one.
-		std::atomic<bool>  g_autoRestock{ false };
-		std::atomic<bool>  g_restockHidden{ true }; // prefer the hidden inventory: no visible slot
-		std::atomic<float> g_restockMags{ 3.0f };   // size of the one-off seed, in magazines
-		std::atomic<int>   g_restockFailures{ 0 };  // consecutive adds that did not raise the count
-		std::atomic<int>   g_restockTotal{ 0 };     // rounds replaced this session, for the readout
+		std::atomic<bool>      g_autoRestock{ false };
+		std::atomic<float>     g_restockMags{ 3.0f };   // size of the one-off seed, in magazines
+		std::atomic<int>       g_restockFailures{ 0 };  // consecutive adds that did not raise the count
+		std::atomic<int>       g_restockTotal{ 0 };     // rounds replaced this session; feeds the session cap only
+		std::atomic<ULONGLONG> g_restockLastAddMs{ 0 }; // GetTickCount64 of the last add that landed; 0 = none. Tick writes, UI reads
 
 		// Edge-detection state. Reset whenever the ammo type changes, because a count of
 		// pistol rounds says nothing about rifle rounds.
 		std::atomic<SDK::UAuItemDataBase*> g_restockItem{ nullptr };
 		std::atomic<int>                   g_restockLast{ -1 };
 		std::atomic<bool>                  g_restockSeeded{ false };
+		std::atomic<float>                 g_restockSeedClips{ -1.0f }; // the clips value the current seed used
 
 		constexpr int kRestockMaxFailures = 3;
 		constexpr int kRestockSessionCap  = 20000;
@@ -627,14 +628,8 @@ namespace BetterCheats::Panels::Weapons
 			AddNewItemFn addNewItem = ResolveAddNewItem();
 			if (!addNewItem) return;
 
-			// The hidden inventory is tried first: if reloads can draw from it, the
-			// reserve is real but costs no visible slot.
-			const bool                  restockHidden = g_restockHidden.load();
 			SDK::UCrInventoryComponent* target =
-				restockHidden
-			        ? BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_HiddenInventoryComponent, character)
-			        : BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_InventoryComponent, character);
-			if (!target) target = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_InventoryComponent, character);
+				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_InventoryComponent, character);
 			if (!target) return;
 
 			const int have = character->GetItemCount(ammo);
@@ -643,9 +638,12 @@ namespace BetterCheats::Panels::Weapons
 			// rifle rounds against a pistol count.
 			bool seeded = g_restockSeeded.load();
 			int  last   = g_restockLast.load();
-			if (ammo != g_restockItem.load())
+			// The same goes for a changed clips value: seed again.
+			const float clips = g_restockMags.load();
+			if (BetterCheats::NeedsReseed(g_restockSeedClips.load(), g_restockItem.load(), clips, ammo))
 			{
 				g_restockItem.store(ammo);
+				g_restockSeedClips.store(clips);
 				last = have;
 				g_restockLast.store(last);
 				seeded = false;
@@ -658,17 +656,13 @@ namespace BetterCheats::Panels::Weapons
 			{
 				// One-off seed, so switching this on with empty pockets gives you
 				// something to reload from. After this, only consumption drives it.
-				const int want = static_cast<int>(maxMag * g_restockMags.load() + 0.5f);
+				const int want = static_cast<int>(maxMag * clips + 0.5f);
 				amount         = (have < want) ? (want - have) : 0;
 #ifdef BETTERCHEATS_DEV_LOGS
-				LOG_INFO(
-					"[dev] keep-ammo seed: weapon='%s' RequiredItem='%s' AmmoItem='%s' chosen='%s' have=%d want=%d target=%s",
-					weaponData->GetName().c_str(), ClassNameOrNone(lookup.required).c_str(),
-					lookup.ammoResolved ? ClassNameOrNone(lookup.ammoItem).c_str() : "unresolved", ClassNameOrNone(lookup.chosen).c_str(),
-					have, want,
-					target == BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_HiddenInventoryComponent, character)
-						? "hidden"
-						: "visible");
+				LOG_INFO("[dev] keep-ammo seed: weapon='%s' RequiredItem='%s' AmmoItem='%s' chosen='%s' have=%d want=%d",
+				         weaponData->GetName().c_str(), ClassNameOrNone(lookup.required).c_str(),
+				         lookup.ammoResolved ? ClassNameOrNone(lookup.ammoItem).c_str() : "unresolved",
+				         ClassNameOrNone(lookup.chosen).c_str(), have, want);
 #endif
 				g_restockSeeded.store(true);
 			}
@@ -693,6 +687,12 @@ namespace BetterCheats::Panels::Weapons
 				gained += BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuAddedItem_Amount,
 				                                        PluginMap::ElementAt(added, i, BetterCheats::Fields::AuAddedItem_Size));
 
+			const int haveAfter = character->GetItemCount(ammo);
+#ifdef BETTERCHEATS_DEV_LOGS
+			LOG_INFO("[dev] keep-ammo add: ask=%d gained=%d have_before=%d have_after=%d readout=%.0f", amount, gained, have, haveAfter,
+			         ws->GetEquippedWeaponAmmoInInventory());
+#endif
+
 			// Backstop for what the delta rule cannot see: if adds are not landing at
 			// all, stop rather than trying harder. A feature that quietly does nothing
 			// beats one that fills every slot you own.
@@ -703,8 +703,8 @@ namespace BetterCheats::Panels::Weapons
 					g_autoRestock.store(false);
 					Session().Set("playerWeapons.autoRestock", false);
 					LOG_WARN("Weapons: auto-restock disabled itself -- %d adds of '%s' returned "
-					         "nothing (target %s inventory).",
-					         kRestockMaxFailures, ammo->GetName().c_str(), restockHidden ? "hidden" : "visible");
+					         "nothing (visible inventory).",
+					         kRestockMaxFailures, ammo->GetName().c_str());
 				}
 				g_restockLast.store(have);
 				return;
@@ -712,10 +712,11 @@ namespace BetterCheats::Panels::Weapons
 
 			g_restockFailures.store(0);
 			g_restockTotal.fetch_add(gained);
+			g_restockLastAddMs.store(GetTickCount64());
 
 			// Re-read rather than assuming have+gained. If the count lags a frame the
 			// worst case is a missed top-up next frame, not a repeated one.
-			g_restockLast.store(character->GetItemCount(ammo));
+			g_restockLast.store(haveAfter);
 		}
 
 		// Written from Tick (weapon detection); read from RenderImGui for tab focus.
@@ -2182,7 +2183,6 @@ namespace BetterCheats::Panels::Weapons
 
 		g_allInfiniteMagazine.store(Session().Get("playerWeapons.allInfiniteMagazine", false));
 		g_autoRestock.store(Session().Get("playerWeapons.autoRestock", false));
-		g_restockHidden.store(Session().Get("playerWeapons.restockHidden", true));
 		g_restockMags.store(Session().Get("playerWeapons.restockMags", 3.0f));
 
 		for (int g = 0; g < kGrenadeGlobalCount; ++g)
@@ -2231,6 +2231,7 @@ namespace BetterCheats::Panels::Weapons
 			g_restockItem.store(nullptr); // re-baseline and re-seed on next tick
 			g_restockLast.store(-1);
 			g_restockSeeded.store(false);
+			g_restockLastAddMs.store(0);
 		}
 		if (imgui->IsItemHovered())
 			imgui->SetTooltip("Tops the equipped weapon's own ammo back up so you never run dry.\n"
@@ -2242,17 +2243,6 @@ namespace BetterCheats::Panels::Weapons
 		if (autoRestock || greyed)
 		{
 			imgui->Indent(imgui->GetFrameHeight());
-
-			bool restockHidden = !greyed && g_restockHidden.load();
-			if (imgui->Checkbox("Keep it out of my inventory", &restockHidden))
-			{
-				g_restockHidden.store(restockHidden);
-				Session().Set("playerWeapons.restockHidden", restockHidden);
-			}
-			if (imgui->IsItemHovered())
-				imgui->SetTooltip("Stocks the hidden inventory instead of your visible one, so it costs\n"
-				                  "no slot. If reloads cannot draw from there, untick this and it will\n"
-				                  "use your normal inventory instead.");
 
 			float availX = 0.0f, availY = 0.0f;
 			imgui->GetContentRegionAvail(&availX, &availY);
@@ -2278,7 +2268,10 @@ namespace BetterCheats::Panels::Weapons
 		{
 			char line[220];
 			snprintf(line, sizeof(line), "  clip %.0f / %.0f      reserve %.0f / %.0f%s", g_dbgMag.load(), dbgMagMax, g_dbgReserve.load(),
-			         g_dbgReserveMax.load(), g_restockTotal.load() > 0 ? "      [restocking]" : "");
+			         g_dbgReserveMax.load(),
+			         !greyed && g_autoRestock.load() && BetterCheats::IsRestockingNow(g_restockLastAddMs.load(), GetTickCount64())
+						 ? "      [restocking]"
+						 : "");
 			imgui->TextDisabled(line);
 		}
 
