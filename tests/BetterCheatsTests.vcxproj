@@ -54,6 +54,7 @@
     <ClCompile Include="cdo_retry_test.cpp" />
     <ClCompile Include="cheat_math_test.cpp" />
     <ClCompile Include="live_scan_test.cpp" />
+    <ClCompile Include="worst_frame_test.cpp" />
     <ClCompile Include="server_protocol_test.cpp" />
     <ClCompile Include="handover_pure_test.cpp" />
     <ClCompile Include="handover_runtime_test.cpp" />

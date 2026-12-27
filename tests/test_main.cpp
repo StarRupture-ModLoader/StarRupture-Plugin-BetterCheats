@@ -20,6 +20,7 @@ int RunServerProtocolTest();
 int RunSessionStoreTest();
 int RunOldValuesTest();
 int RunImportRecordTest();
+int RunWorstFrameTest();
 
 int main()
 {
@@ -45,6 +46,7 @@ int main()
 		{ "old_values_test", &RunOldValuesTest },
 		{ "import_record_test", &RunImportRecordTest },
 		{ "weapons_import_test", &RunWeaponsImportTest },
+		{ "worst_frame_test", &RunWorstFrameTest },
 	};
 
 	int failedFiles = 0;
