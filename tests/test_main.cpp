@@ -6,6 +6,7 @@
 
 int RunBuildingIdsTest();
 int RunCdoRetryTest();
+int RunCheatMathTest();
 int RunServerProtocolTest();
 
 int main()
@@ -18,6 +19,7 @@ int main()
 	const Test tests[] = {
 		{ "building_ids_test", &RunBuildingIdsTest },
 		{ "cdo_retry_test", &RunCdoRetryTest },
+		{ "cheat_math_test", &RunCheatMathTest },
 		{ "server_protocol_test", &RunServerProtocolTest },
 	};
 

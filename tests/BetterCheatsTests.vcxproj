@@ -50,6 +50,7 @@
   <ItemGroup>
     <ClCompile Include="building_ids_test.cpp" />
     <ClCompile Include="cdo_retry_test.cpp" />
+    <ClCompile Include="cheat_math_test.cpp" />
     <ClCompile Include="server_protocol_test.cpp" />
     <ClCompile Include="test_main.cpp" />
   </ItemGroup>

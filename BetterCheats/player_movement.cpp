@@ -1075,6 +1075,16 @@ namespace BetterCheats::Panels::Movement
 		};
 		constexpr int kPresetCount = static_cast<int>(sizeof(kPresets) / sizeof(kPresets[0]));
 
+		// The one place a raw multiplier is stored. Back at 1.0 the row stops writing,
+		// which would leave our last value in the game's field, so the stock value is
+		// queued back -- for a slider drag, a preset, a cascade and a reset alike.
+		void StoreRaw(int r, float value)
+		{
+			g_rawValues[r].store(value);
+			SessionConfig::Set(RawConfigKey(kRaws[r].key), value);
+			if (BetterCheats::OwesStockRestore(value)) g_rawRestoreWanted[r].store(true);
+		}
+
 		void ResetAllAttrs()
 		{
 			for (int a = 0; a < kAttrCount; ++a)
@@ -1084,9 +1094,7 @@ namespace BetterCheats::Panels::Movement
 			}
 			for (int r = 0; r < kRawCount; ++r)
 			{
-				g_rawValues[r].store(1.0f);
-				SessionConfig::Set(RawConfigKey(kRaws[r].key), 1.0f);
-				g_rawRestoreWanted[r].store(true); // put the stock value back, not just stop writing
+				StoreRaw(r, 1.0f);
 			}
 		}
 
@@ -1109,11 +1117,7 @@ namespace BetterCheats::Panels::Movement
 				float     v = value;
 				if (v < kRaws[r].minValue) v = kRaws[r].minValue;
 				if (v > kRaws[r].maxValue) v = kRaws[r].maxValue;
-				g_rawValues[r].store(v);
-				SessionConfig::Set(RawConfigKey(kRaws[r].key), v);
-				// Back at 1.0 the row stops writing, which would leave our last value
-				// in the field -- put the stock value back, as the row's own reset does.
-				if (!BetterCheats::DiffersFromDefault(v, 1.0f)) g_rawRestoreWanted[r].store(true);
+				StoreRaw(r, v);
 			}
 		}
 
@@ -1136,8 +1140,7 @@ namespace BetterCheats::Panels::Movement
 			for (const PresetRaw& r : preset.raws)
 			{
 				if (r.raw < 0) break;
-				g_rawValues[r.raw].store(r.value);
-				SessionConfig::Set(RawConfigKey(kRaws[r.raw].key), r.value);
+				StoreRaw(r.raw, r.value);
 			}
 			LOG_INFO("Movement: applied preset '%s'.", preset.label);
 		}
@@ -1184,8 +1187,7 @@ namespace BetterCheats::Panels::Movement
 			}
 			for (int r = 0; r < kRawCount && (kAttrCount + r) < count; ++r)
 			{
-				g_rawValues[r].store(fields[kAttrCount + r].value);
-				SessionConfig::Set(RawConfigKey(kRaws[r].key), fields[kAttrCount + r].value);
+				StoreRaw(r, fields[kAttrCount + r].value);
 			}
 			LOG_INFO("Movement: applied a saved preset.");
 		}
@@ -1352,9 +1354,7 @@ namespace BetterCheats::Panels::Movement
 			const BetterCheats::UI::RowResult result = BuildRow(imgui, spec);
 			if (result.changed)
 			{
-				g_rawValues[raw].store(value);
-				SessionConfig::Set(RawConfigKey(def.key), value);
-				if (result.resetClicked) g_rawRestoreWanted[raw].store(true);
+				StoreRaw(raw, value);
 			}
 
 			imgui->PopID();
