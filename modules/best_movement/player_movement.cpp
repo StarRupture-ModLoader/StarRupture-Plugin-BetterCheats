@@ -1242,9 +1242,9 @@ namespace BetterCheats::Panels::Movement
 			LOG_INFO("[dev] speed state: state=%s maxSpeed=%s attr=%s raw=%s stock=%s", row.name, maxText, attrText, rawText, stockText);
 		}
 
-		// About a second after a gait change, once, while the character is still in that
-		// gait: the horizontal speed it actually reached, next to the members that could
-		// explain it. A gait change inside the window drops it and starts a new one.
+		/// About a second after a gait change, once, while the character is still in that
+		/// gait: the horizontal speed it actually reached, next to the members that could
+		/// explain it. A gait change inside the window drops it and starts a new one.
 		void LogSpeedSettled(SDK::ACrCharacterPlayerBase* character)
 		{
 			static BetterCheats::SpeedSettleWindow s_window;
