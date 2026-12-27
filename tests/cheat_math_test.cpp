@@ -53,6 +53,23 @@ int RunCheatMathTest()
 	CHECK(!IsCascadedCopy(nan, nan));
 	CHECK(!IsCascadedCopy(inf, inf));
 
+	// A copy is dropped only from a file older than the build that stopped writing it.
+	CHECK(OwesCascadedCopyDrop(1.1f, 1.1f, 0.0f, 1.0f));
+	CHECK(OwesCascadedCopyDrop(1.1f, 1.1f, 0.0f, 2.0f));
+	CHECK(OwesCascadedCopyDrop(1.1f, 1.1f, 1.0f, 2.0f));
+	CHECK(!OwesCascadedCopyDrop(1.1f, 1.1f, 1.0f, 1.0f));
+	CHECK(!OwesCascadedCopyDrop(1.1f, 1.1f, 2.0f, 2.0f));
+	CHECK(!OwesCascadedCopyDrop(1.3f, 1.1f, 1.0f, 2.0f));
+	CHECK(!OwesCascadedCopyDrop(std::nullopt, 1.1f, 0.0f, 2.0f));
+	// A row set apart from Move Speed on that row alone is kept, also when Move Speed is
+	// at 1.00x (or absent from a preset, which reads as 1.00x) and from a file with no marker.
+	CHECK(!OwesCascadedCopyDrop(1.5f, 1.0f, 0.0f, 2.0f));
+	CHECK(!OwesCascadedCopyDrop(0.5f, 1.0f, 1.0f, 2.0f));
+	CHECK(!OwesCascadedCopyDrop(1.0f, 1.5f, 0.0f, 2.0f));
+	// A copy is dropped once: the file is then marked current and a second pass keeps nothing owed.
+	CHECK(OwesCascadedCopyDrop(1.5f, 1.5f, 1.0f, 2.0f));
+	CHECK(!OwesCascadedCopyDrop(std::nullopt, 1.5f, 2.0f, 2.0f));
+
 	// A held value the game changed is written again; one it left alone is not.
 	CHECK(!ShouldReapplyHeld(9999.0f, 9999.0f, 5.0f, 0));
 	CHECK(ShouldReapplyHeld(160.0f, 9999.0f, 0.0f, 0));
@@ -149,6 +166,41 @@ int RunCheatMathTest()
 		still.Observe(2, 100); // did not move
 		CHECK(still.Due(1100));
 		CHECK(still.Peak() == 0.0f);
+	}
+
+	// A live object is written only when its value is off the wanted one by more
+	// than rounding; a value already right is left alone.
+	CHECK(!LiveValueNeedsWrite(2500.0, 2500.0));
+	CHECK(!LiveValueNeedsWrite(2500.0000001, 2500.0));
+	CHECK(LiveValueNeedsWrite(2500.0, 12500.0));
+	CHECK(LiveValueNeedsWrite(12500.0, 2500.0));
+	CHECK(LiveValueNeedsWrite(0.0, 0.5));
+	CHECK(!LiveValueNeedsWrite(0.0, 0.0));
+
+	// The live-object scan is due at once, then once a second, and again at once
+	// when the world changes or after a Reset.
+	{
+		LiveScanTimer t;
+		CHECK(t.Due(0.016f, 1, 1.0f));
+		CHECK(!t.Due(0.5f, 1, 1.0f));
+		CHECK(!t.Due(0.4f, 1, 1.0f));
+		CHECK(t.Due(0.2f, 1, 1.0f));
+		CHECK(!t.Due(0.5f, 1, 1.0f));
+		CHECK(t.Due(0.016f, 2, 1.0f)); // new world
+		CHECK(!t.Due(0.5f, 2, 1.0f));
+		t.Reset();
+		CHECK(t.Due(0.016f, 2, 1.0f));
+		CHECK(!t.Due(0.016f, 2, 1.0f));
+	}
+
+	// The grenade log line is printed only when a value in it changed.
+	{
+		const double a[] = { 2500.0, 2500.0 };
+		const double b[] = { 2500.0, 12500.0 };
+		CHECK(SameValues(a, 2, a, 2));
+		CHECK(!SameValues(a, 2, b, 2));
+		CHECK(!SameValues(a, 2, a, 1));
+		CHECK(SameValues(a, 0, b, 0));
 	}
 
 	if (g_failed)
