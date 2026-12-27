@@ -42,6 +42,13 @@
 	PluginField<Type>                                                                                                                      \
 	{ { #Class "::" #Member, #Class, #Member, PLUGIN_FIELD_NATIVE, sizeof(Type), -1 } }
 
+// A member the SDK declares protected or private: BC_FIELD's offsetof cannot name
+// it, but the game reflects it, so the loader finds it by name on any build, as for
+// BC_FIELD. Only the size is compiled in.
+#define BC_REFLECTED(Type, Class, Member)                                                                                                  \
+	PluginField<Type>                                                                                                                      \
+	{ { #Class "::" #Member, #Class, #Member, PLUGIN_FIELD_FLAG_NONE, sizeof(Type), -1 } }
+
 // One of those rows: the member's offset on one game build.
 #define BC_ROW(Type, Build, Offset) { (Build), (Offset), static_cast<uint32_t>(sizeof(Type)), 0, nullptr }
 
@@ -320,6 +327,15 @@ namespace BetterCheats::Fields
 	inline auto AuWeaponItemDataBase_RequiredItem      = BC_FIELD(UAuWeaponItemDataBase, RequiredItem);
 
 	// UCrWeaponItemDataBase
+	// The ammo item class the weapon fires (protected in the SDK).
+	inline auto CrWeaponItemDataBase_AmmoItem = BC_REFLECTED(SDK::UClass*, UCrWeaponItemDataBase, AmmoItem);
+#ifdef BETTERCHEATS_DEV_LOGS
+	// Dev builds only: the offset as read from the SDK for build 131596, checked against what
+	// the game reflects. The game wins, and the loader logs a difference.
+	inline const PluginFieldCandidate kCrWeaponItemDataBase_AmmoItemRows[] = {
+		BC_ROW(SDK::UClass*, 131596, 0x1128),
+	};
+#endif
 	inline auto CrWeaponItemDataBase_MiningTypeDamage           = BC_FIELD(UCrWeaponItemDataBase, MiningTypeDamage);
 	inline auto CrWeaponItemDataBase_WeakpointDamageMultiplier  = BC_FIELD(UCrWeaponItemDataBase, WeakpointDamageMultiplier);
 	inline auto CrWeaponItemDataBase_ShotAggro                  = BC_FIELD(UCrWeaponItemDataBase, ShotAggro);
@@ -578,6 +594,13 @@ namespace BetterCheats::Fields
 			all;
 		all = ResolveNative(scanner, self, GameplayEffectSpec_SetByCallerTagMagnitudes, kGameplayEffectSpec_SetByCallerTagMagnitudesRows) &&
 		      all;
+		// A miss turns off Features::AmmoItem only, so not counted in `all`.
+#ifdef BETTERCHEATS_DEV_LOGS
+		PluginMap::ResolveField(scanner, self, CrWeaponItemDataBase_AmmoItem, kCrWeaponItemDataBase_AmmoItemRows,
+		                        static_cast<uint32_t>(std::size(kCrWeaponItemDataBase_AmmoItemRows)));
+#else
+		PluginMap::ResolveField(scanner, self, CrWeaponItemDataBase_AmmoItem);
+#endif
 		// A miss turns off Features::BuildAnywhereSnapState only, so not counted in `all`.
 		PluginMap::ResolveFields(scanner, self, CrAPHelper_SnapState, CrHelperSnapState_SnappedActors);
 		all =
@@ -779,6 +802,12 @@ namespace BetterCheats::Features
 		                                 Fields::AuAddedItem_Amount.key,
 		                                 Fields::AuAddedItem_Size.key } };
 
+	// Keep ammo stocked reads the ammo class a weapon names. A miss turns off that and nothing else:
+	// the ammo then comes from RequiredItem, as before.
+	inline PluginMap::Feature AmmoItem{ "weapon-ammo-item",
+	                                    "Ammo type named by the weapon",
+	                                    { Fields::CrWeaponItemDataBase_AmmoItem.key } };
+
 	// Only the log-only grenade damage probe reads these, so a miss turns off that probe and nothing else.
 	inline PluginMap::Feature GrenadeProbe{ "grenade-probe",
 	                                        "Grenade damage probe (log only)",
@@ -915,7 +944,7 @@ namespace BetterCheats::Features
 	{
 		return fn(Stats, Movement, Weapons, GrenadeProbe, Mining, Inventory, InventorySlotSize, Items, Skills, BuildFree, BuildUnlock,
 		          BuildAnywhere, BuildAnywhereSnapState, DeconstructWindows, Enemies, Power, Corporations, Wave, SessionName, WindMute,
-		          StackSize, CheatMenu);
+		          StackSize, CheatMenu, AmmoItem);
 	}
 
 	// Declares every feature. Call before the resolves, so a miss lands on the

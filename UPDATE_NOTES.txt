@@ -8,5 +8,6 @@
 - Fixes: a possible crash when the player's pawn, an enemy's controller, the game instance, the game state or a weapon data asset was not the kind of object the cheats expect. They now check first and skip the cheat instead.
 - Saved presets: Save now asks for a name. A new name adds a preset; a name you already use shows "Save over <name>" and replaces that preset. A blank name, a name with ## in it or a built-in preset name is refused, and the red line says why. Rename follows the same rules. Presets files from earlier versions load as they are.
 - Fixes: loading a saved preset now puts every Movement row that is back at 1.00x back to the game's stock value. Before, a row kept the value the previous preset had set until you pressed its Reset.
+- Fixes: Keep ammo stocked now adds the right ammo for guns that name their own ammo.
 - Fixes: Max Health you set now stays after you save. Before, the game worked it out again on a save and it fell back to its own value.
 - Needs Mod Loader 1.24.0 or newer

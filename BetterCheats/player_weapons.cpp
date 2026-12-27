@@ -1236,18 +1236,73 @@ namespace BetterCheats::Panels::Weapons
 			return fn;
 		}
 
-		// The ammo item is the CDO of the class the weapon declares it needs.
-		SDK::UAuItemDataBase* ResolveAmmoItem(SDK::UCrWeaponItemDataBase* weaponData)
+		// What ResolveAmmoItem read from a weapon's data, for the log lines. The class pointers
+		// live only for the call that filled this in.
+		struct AmmoLookup
 		{
-			if (!weaponData) return nullptr;
+			SDK::UClass* required     = nullptr; // RequiredItem
+			SDK::UClass* ammoItem     = nullptr; // AmmoItem
+			bool         ammoResolved = false;   // AmmoItem's offset is known on this build
+			SDK::UClass* chosen       = nullptr;
+			const char*  failure      = ""; // why no item came back
+		};
 
-			SDK::UClass* itemClass = BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuWeaponItemDataBase_RequiredItem, weaponData);
-			if (!itemClass || !itemClass->ClassDefaultObject) return nullptr;
+		std::string ClassNameOrNone(const SDK::UClass* itemClass)
+		{
+			return itemClass ? const_cast<SDK::UClass*>(itemClass)->GetName() : std::string("none");
+		}
+
+		// The ammo item is the CDO of the class the weapon names as its ammo (AmmoItem),
+		// or, on a build where that member is not known, of the class it declares it
+		// needs (RequiredItem).
+		SDK::UAuItemDataBase* ResolveAmmoItem(SDK::UCrWeaponItemDataBase* weaponData, AmmoLookup& lookup)
+		{
+			lookup = AmmoLookup{};
+			if (!weaponData)
+			{
+				lookup.failure = "no weapon data";
+				return nullptr;
+			}
+
+			lookup.required     = BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuWeaponItemDataBase_RequiredItem, weaponData);
+			lookup.ammoResolved = PluginMap::IsResolved(BetterCheats::Fields::CrWeaponItemDataBase_AmmoItem);
+			lookup.ammoItem     = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrWeaponItemDataBase_AmmoItem, weaponData);
+
+			SDK::UClass* itemClass = lookup.ammoItem ? lookup.ammoItem : lookup.required;
+			lookup.chosen          = itemClass;
+			if (!itemClass)
+			{
+				lookup.failure = "the weapon names no ammo class";
+				return nullptr;
+			}
+			if (!itemClass->ClassDefaultObject)
+			{
+				lookup.failure = "the ammo class has no default object";
+				return nullptr;
+			}
 
 			SDK::UClass* base = SDK::UAuItemDataBase::StaticClass();
-			if (!base || !itemClass->ClassDefaultObject->IsA(base)) return nullptr;
+			if (!base || !itemClass->ClassDefaultObject->IsA(base))
+			{
+				lookup.failure = "the ammo class is not an item";
+				return nullptr;
+			}
 
 			return static_cast<SDK::UAuItemDataBase*>(itemClass->ClassDefaultObject);
+		}
+
+		// Identity only, never dereferenced: the weapon the skipped line was last logged for.
+		const void* g_ammoSkipLoggedFor = nullptr;
+
+		// One line per weapon change, not per tick.
+		void LogAmmoSkippedOnce(SDK::UCrWeaponItemDataBase* weaponData, const AmmoLookup& lookup)
+		{
+			if (!weaponData || weaponData == g_ammoSkipLoggedFor) return;
+			g_ammoSkipLoggedFor = weaponData;
+
+			LOG_INFO("Weapons: keep ammo stocked skipped for '%s': no ammo item (RequiredItem=%s, AmmoItem=%s): %s",
+			         weaponData->GetName().c_str(), ClassNameOrNone(lookup.required).c_str(),
+			         lookup.ammoResolved ? ClassNameOrNone(lookup.ammoItem).c_str() : "unresolved", lookup.failure);
 		}
 
 		void RestockEquippedAmmo(SDK::ACrCharacterPlayerBase* character, SDK::UCrWeaponComponent* ws, float maxMag)
@@ -1255,9 +1310,16 @@ namespace BetterCheats::Panels::Weapons
 			if (g_restockFailures.load() >= kRestockMaxFailures) return;
 			if (g_restockTotal.load() >= kRestockSessionCap) return;
 
-			SDK::UAuItemDataBase* ammo =
-				ResolveAmmoItem(BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrWeaponComponent_LastEquippedWeaponData, ws));
-			if (!ammo) return; // tools and anything with no declared ammo type
+			SDK::UCrWeaponItemDataBase* weaponData =
+				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrWeaponComponent_LastEquippedWeaponData, ws);
+			AmmoLookup            lookup;
+			SDK::UAuItemDataBase* ammo = ResolveAmmoItem(weaponData, lookup);
+			if (!ammo)
+			{
+				LogAmmoSkippedOnce(weaponData, lookup); // tools and anything with no declared ammo type
+				return;
+			}
+			g_ammoSkipLoggedFor = nullptr; // the next ammo-less weapon logs again
 
 			AddNewItemFn addNewItem = ResolveAddNewItem();
 			if (!addNewItem) return;
@@ -1295,6 +1357,16 @@ namespace BetterCheats::Panels::Weapons
 				// something to reload from. After this, only consumption drives it.
 				const int want = static_cast<int>(maxMag * g_restockMags.load() + 0.5f);
 				amount         = (have < want) ? (want - have) : 0;
+#ifdef BETTERCHEATS_DEV_LOGS
+				LOG_INFO(
+					"[dev] keep-ammo seed: weapon='%s' RequiredItem='%s' AmmoItem='%s' chosen='%s' have=%d want=%d target=%s",
+					weaponData->GetName().c_str(), ClassNameOrNone(lookup.required).c_str(),
+					lookup.ammoResolved ? ClassNameOrNone(lookup.ammoItem).c_str() : "unresolved", ClassNameOrNone(lookup.chosen).c_str(),
+					have, want,
+					target == BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_HiddenInventoryComponent, character)
+						? "hidden"
+						: "visible");
+#endif
 				g_restockSeeded.store(true);
 			}
 			else if (have < last)
