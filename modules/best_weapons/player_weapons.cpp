@@ -17,6 +17,7 @@
 #include "game_thread.h"
 #include "object_ref.h"
 #include "cdo_lookup.h"
+#include "active_profile.h"
 #include "live_scan.h"
 
 #include <algorithm>
@@ -733,8 +734,9 @@ namespace BetterCheats::Panels::Weapons
 		}
 
 		// Written from Tick (weapon detection); read from RenderImGui for tab focus.
-		std::atomic<int> g_activeProfile{ -1 };   // index into g_profiles, -1 = nothing equipped
-		bool             g_configApplied = false; // set once ApplySavedConfig has run; game-thread only
+		std::atomic<int>            g_activeProfile{ -1 };   // index into g_profiles, -1 = nothing equipped
+		bool                        g_configApplied = false; // set once ApplySavedConfig has run; game-thread only
+		BetterCheats::ActiveProfile g_activeTracker;         // game-thread only; g_activeProfile is its published copy
 
 		// One slot per weapon attribute, not per profile: character->WeaponAttributes
 		// is a single set shared across whatever weapon is equipped (see the weapon
@@ -1585,6 +1587,29 @@ namespace BetterCheats::Panels::Weapons
 			return lookup.index;
 		}
 
+		/// Drops the readout of the weapon that was in hand, so no panel shows
+		/// numbers from a weapon (or a world) that is gone.
+		void ClearWeaponReadout()
+		{
+			g_dbgMag.store(-1.0f);
+			g_dbgMagMax.store(-1.0f);
+			g_dbgReserve.store(-1.0f);
+			g_dbgReserveMax.store(-1.0f);
+			g_dbgWeaponBaseMagazine.store(-1.0f);
+			g_dbgAttrGame[kAttrMagazine].store(-1.0f);
+			g_dbgAttrExpected[kAttrMagazine].store(-1.0f);
+		}
+
+		/// Publishes which profile the weapon in hand belongs to, -1 for none.
+		/// Caller must hold g_profilesMutex.
+		void UpdateActiveProfile(bool holding, int index)
+		{
+			const bool newWorld =
+				g_activeTracker.Update(BetterCheats::g_cdoLookupGate.world, holding, index, static_cast<int>(g_profiles.size()));
+			g_activeProfile.store(g_activeTracker.Index());
+			if (newWorld || g_activeTracker.Index() < 0) ClearWeaponReadout();
+		}
+
 		// Resolves this weapon TYPE's base stats from its own CDO, independent of
 		// whether it's currently equipped -- profile.raw IS the CDO's object name
 		// already, so this needs only FindFirstObjectByName, the same mechanism
@@ -1784,7 +1809,12 @@ namespace BetterCheats::Panels::Weapons
 		}
 
 		SDK::ACrCharacterPlayerBase* character = GetLocalCharacter();
-		if (!character || !BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponSystem, character)) return;
+		if (!character || !BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponSystem, character))
+		{
+			std::lock_guard<std::mutex> lock(g_profilesMutex);
+			UpdateActiveProfile(false, -1);
+			return;
+		}
 
 		// Tab presence for whatever grenade is currently equipped, independent of the
 		// active-profile selection below -- see GetEquippedGrenadeItemData.
@@ -1799,15 +1829,19 @@ namespace BetterCheats::Panels::Weapons
 			ProfileIndexFor(g_slotGrenadeLookup, slotGrenade, false);
 		}
 
-		if (SDK::UCrWeaponItemDataBase* data = BetterCheats::Fields::ValueOr(
-				BetterCheats::Fields::CrWeaponComponent_LastEquippedWeaponData,
-				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponSystem, character)))
+		SDK::UCrWeaponItemDataBase* heldData = BetterCheats::Fields::ValueOr(
+			BetterCheats::Fields::CrWeaponComponent_LastEquippedWeaponData,
+			BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponSystem, character));
+		if (heldData)
 		{
-			// Holding a tool leaves no active weapon profile, so nothing is applied.
-			weaponIndex = data->Index;
-			BetterCheats::g_cdoLookupGate.Equipped(data->Index);
+			weaponIndex = heldData->Index;
+			BetterCheats::g_cdoLookupGate.Equipped(heldData->Index);
+		}
+		{
+			// Holding a tool, or nothing, leaves no active weapon profile, so
+			// nothing is applied.
 			std::lock_guard<std::mutex> lock(g_profilesMutex);
-			g_activeProfile.store(ProfileIndexFor(g_equippedLookup, data, true));
+			UpdateActiveProfile(heldData != nullptr, heldData ? ProfileIndexFor(g_equippedLookup, heldData, true) : -1);
 		}
 
 		// Copy the active settings out under the lock instead of keeping a reference
