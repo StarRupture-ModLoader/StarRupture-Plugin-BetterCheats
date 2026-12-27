@@ -275,8 +275,7 @@ static void OnExperienceLoadComplete()
 		BetterCheats::Panels::Inventory::ApplySavedStackConfig();
 	if (g_initRan.Movement) BetterCheats::Panels::Movement::Section().OnNewSave();
 	if (g_initRan.Mining && BetterCheats::Features::Usable(BetterCheats::Features::Mining)) BetterCheats::Panels::Tools::ApplySavedConfig();
-	if (g_initRan.Weapons && BetterCheats::Features::Usable(BetterCheats::Features::Weapons))
-		BetterCheats::Panels::Weapons::Instance().ApplySaved();
+	if (g_initRan.Weapons) BetterCheats::Panels::Weapons::Section().OnNewSave();
 	if (g_initRan.PowerSection && BetterCheats::Features::Usable(BetterCheats::Features::Power))
 		BetterCheats::Panels::Power::ApplySavedConfig();
 	if (g_initRan.Wave && BetterCheats::Features::Usable(BetterCheats::Features::Wave)) BetterCheats::Panels::Wave::ApplySavedConfig();
@@ -392,6 +391,7 @@ static void OnEngineTick(float deltaSeconds)
 
 	// Who owns each section is settled before any gate (rule 9).
 	if (g_initRan.Movement) BetterCheats::Panels::Movement::TickHandover();
+	if (g_initRan.Weapons) BetterCheats::Panels::Weapons::TickHandover();
 
 	// Applies a pending Escape/Q close request. Must run here, on the game
 	// tick, never from inside the panel's own render callback -- see
@@ -744,11 +744,13 @@ extern "C"
 			g_self->hooks->World->UnregisterOnWorldBeginPlay(&OnWorldBeginPlay);
 		}
 
-		// Every section's shutdown plan, in one call, before anything else is torn down. Add each
-		// section's handover to this list.
-		if (g_initRan.Movement)
+		// Every section's shutdown plan, in one call, before anything else is torn down. The list is
+		// indexed by section number: movement 0, weapons 1. A section whose module never started owns
+		// nothing and is left alone.
+		if (g_initRan.Movement || g_initRan.Weapons)
 		{
-			BetterCheats::Handover::SectionHandover* sections[] = { &BetterCheats::Panels::Movement::Section() };
+			BetterCheats::Handover::SectionHandover* sections[] = { &BetterCheats::Panels::Movement::Section(),
+			                                                        &BetterCheats::Panels::Weapons::Section() };
 			if (!BetterCheats::Handover::SectionHandover::ShutdownAll(sections, static_cast<int>(std::size(sections)),
 			                                                          !BetterCheats::IsGameThread()))
 				LOG_WARN("BetterCheats: a section could not undo its changes at shutdown.");

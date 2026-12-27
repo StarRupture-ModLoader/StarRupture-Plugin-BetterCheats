@@ -20,6 +20,8 @@
 #include "cdo_lookup.h"
 #include "game_undo.h"
 #include "shared_record.h"
+#include "handover_plugin.h"
+#include "handover_runtime.h"
 #include "stock_pair.h"
 
 #include <algorithm>
@@ -726,6 +728,33 @@ namespace BetterCheats::Panels::Weapons
 		BetterCheats::GameUndo     g_undo;
 		BetterCheats::SharedRecord g_record;
 
+		// BetterCheats's side of the section handover (handover_runtime.h). The module acts on the game
+		// only while it owns the section; every change of ownership runs through the plan.
+		constexpr const char* kStandaloneName = "Best Weapons";
+
+		class WeaponsOps final : public Handover::SectionOps
+		{
+		public:
+			bool Enabled() override;
+			bool Supported() override;
+			bool LoadSettings() override;
+			bool RestoreFromPairs() override { return true; }
+			bool RecordStock() override { return true; }
+			bool SavePairs() override { return true; }
+			bool ApplyValues() override { return true; }
+			bool UndoList() override;
+			bool DropMemory() override;
+			bool SaveSettings() override;
+			bool Unmap() override;
+		};
+
+		WeaponsOps                g_ops;
+		Handover::LoaderHandle    g_loader{ nullptr, [] { return BetterCheats::GetLocalCharacter() != nullptr; } };
+		Handover::RegistryAdapter g_registry{ Handover::LoaderRegistrySource(g_loader), kStandaloneName };
+		Handover::WorldFacts      g_world{ Handover::LoaderWorldSource(g_loader) };
+		Handover::SectionHandover g_section{ { 1, kStandaloneName }, g_ops, g_registry, g_world };
+		bool                      g_failureLogged = false;
+
 #ifdef BETTERCHEATS_DEV_LOGS
 		// The dev menu's pretend standalone: set from the render thread, published to the record on the next tick.
 		std::atomic<bool> g_pretendWants{ false };
@@ -1111,28 +1140,20 @@ namespace BetterCheats::Panels::Weapons
 		}
 #endif
 
-		// A new character (respawn, world change): everything the rows changed goes back through
-		// the undo list first (a value on an object that is gone fails its identity check and is
-		// dropped), then every slot is forgotten before anything below tries to Apply against what
-		// may already be gone. Magazine size, charge cost, grenade damage and the grenade fields live
-		// on data assets and class defaults that outlive the set; the list hands them back too.
+		// A new character (respawn, world change): the new-character plan runs. Its first step hands
+		// everything the rows changed back through the undo list (a value on an object that is gone
+		// fails its identity check and is dropped) and forgets every slot before anything below tries
+		// to Apply against what may already be gone. Magazine size, charge cost, grenade damage and the
+		// grenade fields live on data assets and class defaults that outlive the set; the list hands
+		// them back too. The rows keep no saved pairs, so the plan's other steps have nothing to do.
 		void ForgetComposedIfOwnerChanged(SDK::UCrWeaponAttributeSet* current)
 		{
 			if (current == g_composedOwner) return;
 #ifdef BETTERCHEATS_DEV_LOGS
 			if (current) LogNewCharacterValues(current);
 #endif
-			g_undo.UndoAll();
-			for (int a = 0; a < kAttrCount; ++a)
-				g_composed[a].Forget();
 			g_composedOwner = current;
-
-			ReleaseMagazineIfOwnerChanged(nullptr);
-			ReleaseGrenadeCostIfOwnerChanged(nullptr);
-			ReleaseGrenadeBaseDamageIfOwnerChanged(nullptr);
-			for (int g = 0; g < kGrenadeSlotCount; ++g)
-				g_composedGrenadeGlobal[g].Forget();
-			ForgetThrowInstances();
+			g_section.OnNewCharacter();
 		}
 
 		// Grenade Damage row, falloff path. The explosion reads
@@ -1739,8 +1760,12 @@ namespace BetterCheats::Panels::Weapons
 			void Shutdown() override;
 
 		private:
+			friend class WeaponsOps;
+
+			void RenderControls(IModLoaderImGui* imgui, bool greyed);
+
 			// Hands every composed attribute and grenade value back to the game,
-			// keeping the callbacks. Shutdown ends with it; OnDisabled calls it when
+			// keeping the callbacks. The section's undo-list step runs it; OnDisabled calls it when
 			// the Weapons section is switched off while the game runs.
 			void ReleaseValues();
 		};
@@ -1765,16 +1790,33 @@ namespace BetterCheats::Panels::Weapons
 		return module;
 	}
 
-	void WeaponsModule::Tick(float deltaSeconds)
+	Handover::SectionHandover& Section()
 	{
-		BetterCheats::RecordGameThread();
+		return g_section;
+	}
 
+	void TickHandover()
+	{
 #ifdef BETTERCHEATS_DEV_LOGS
 		if (g_pretendPending.exchange(false))
 			if (Handover::Record* record = g_record.Get())
 				Handover::PublishStandalone(*record,
 				                            g_pretendWants.load() ? Handover::StandaloneState::Wants : Handover::StandaloneState::Absent);
 #endif
+
+		g_section.Tick();
+		if (g_section.Failed() && !g_failureLogged)
+		{
+			g_failureLogged = true;
+			LOG_WARN("Weapons: handover step %d failed; the section does nothing more this run.", static_cast<int>(g_section.FailedStep()));
+		}
+	}
+
+	void WeaponsModule::Tick(float deltaSeconds)
+	{
+		BetterCheats::RecordGameThread();
+
+		if (!g_section.Owns()) return;
 
 		ModuleHost* host = g_host.load();
 		if (!host) return;
@@ -2196,11 +2238,11 @@ namespace BetterCheats::Panels::Weapons
 	{
 		g_host.store(&host);
 
-		if (g_record.Open("Weapons"))
-		{
-			Handover::InitBuiltIn(*g_record.Get());
-			g_record.Get()->owner = Handover::Owner::BuiltIn;
-		}
+		g_loader.self   = host.Self();
+		g_failureLogged = false;
+		g_record.Open("Weapons");
+		g_section.SetRecord(g_record.Get());
+		g_section.Init();
 
 		ModuleSetup::InitStore<WeaponsImport::GlobalPaths>(host, g_store, g_presets, "BestWeapons-Presets.ini",
 		                                                   [](const WeaponsImport::GlobalPaths& paths, const WeaponsImport::LogFn& log)
@@ -2215,40 +2257,9 @@ namespace BetterCheats::Panels::Weapons
 		IPluginSelf* self = host ? host->Self() : nullptr;
 		if (self && self->hooks && self->hooks->World) self->hooks->World->UnregisterOnBeforeWorldEndPlay(&OnBeforeWorldEndPlay);
 
-		// The loader's own RELOAD button runs PluginShutdown from its D3D Present
-		// hook, not the game thread Tick() recorded -- GetLocalCharacter() and
-		// every UObject touch below intermittently crash there (see player_lookup.h).
-		// Forget instead of Release: nothing here touches an object.
-		if (!BetterCheats::IsGameThread())
-		{
-			g_undo.Drop();
-			for (int a = 0; a < kAttrCount; ++a)
-				g_composed[a].Forget();
-			g_composedMagazine.Forget();
-			g_composedGrenadeCost.Forget();
-			g_composedGrenadeBaseDamage.Forget();
-			ForgetGrenadeFalloff();
-			for (int g = 0; g < kGrenadeSlotCount; ++g)
-				g_composedGrenadeGlobal[g].Forget();
-			ForgetThrowInstances();
-			g_store.Shutdown();
-			g_record.Close();
-			return;
-		}
-
-		// The magazine lives on a weapon data asset every world shares, so a value
-		// left there survives this DLL and the next instance would capture it as
-		// stock: ReleaseValues hands every row back through the undo list.
-		if (Handover::Record* record = g_record.Get()) record->ownerShutdownBegan = true;
-		ReleaseValues();
-		if (Handover::Record* record = g_record.Get())
-		{
-			record->owner                = Handover::Owner::None;
-			record->ownerShutdownBegan   = false;
-			record->builtInKnowsHandover = false;
-		}
+		// PluginShutdown has already run the section's shutdown plan (ShutdownAll): the undo list, the
+		// record and, off the game thread, only the saves. What is left is this module's own.
 		g_store.Shutdown();
-		g_record.Close();
 	}
 
 	void WeaponsModule::ForgetWorld()
@@ -2265,7 +2276,7 @@ namespace BetterCheats::Panels::Weapons
 			catch (...)
 			{
 			}
-			g_undo.Drop();
+			g_ops.DropMemory();
 			g_composedOwner = nullptr;
 		}
 		g_store.StartUnsaved();
@@ -2346,7 +2357,72 @@ namespace BetterCheats::Panels::Weapons
 		LOG_INFO("Weapons: applied saved config for session '%s' (%zu known weapons).", Session().GetSessionName().c_str(), profileCount);
 	}
 
+	bool WeaponsOps::Enabled()
+	{
+		ModuleHost* host = g_host.load();
+		return host && host->FeatureUsable(Features::Weapons);
+	}
+
+	bool WeaponsOps::Supported()
+	{
+		return Features::Weapons.On();
+	}
+
+	bool WeaponsOps::LoadSettings()
+	{
+		Instance().ApplySaved();
+		return true;
+	}
+
+	// The magazine lives on a weapon data asset every world shares, so a value left there would
+	// outlive this DLL and the next instance would capture it as stock: the undo list hands every
+	// row back.
+	bool WeaponsOps::UndoList()
+	{
+		static_cast<WeaponsModule&>(Instance()).ReleaseValues();
+		return true;
+	}
+
+	// What the rows changed is in the undo list, which keeps the stock of each; the rows keep no
+	// saved pairs, so there is nothing to restore from or save to a file.
+	bool WeaponsOps::DropMemory()
+	{
+		g_undo.Drop();
+		for (int a = 0; a < kAttrCount; ++a)
+			g_composed[a].Forget();
+		g_composedMagazine.Forget();
+		g_composedGrenadeCost.Forget();
+		g_composedGrenadeBaseDamage.Forget();
+		ForgetGrenadeFalloff();
+		for (int g = 0; g < kGrenadeSlotCount; ++g)
+			g_composedGrenadeGlobal[g].Forget();
+		ForgetThrowInstances();
+		return true;
+	}
+
+	bool WeaponsOps::SaveSettings()
+	{
+		g_store.Commit(true);
+		return true;
+	}
+
+	bool WeaponsOps::Unmap()
+	{
+		g_record.Close();
+		return true;
+	}
+
 	void WeaponsModule::Render(IModLoaderImGui* imgui, bool greyed)
+	{
+		Handover::UiState ui;
+		g_section.Snapshot(ui);
+		if (ui.text[0]) imgui->TextWrapped(ui.text);
+		if (ui.greyed) imgui->BeginDisabled(true);
+		RenderControls(imgui, greyed);
+		if (ui.greyed) imgui->EndDisabled();
+	}
+
+	void WeaponsModule::RenderControls(IModLoaderImGui* imgui, bool greyed)
 	{
 		// A greyed page draws every control, with no values from the game and
 		// none of the saved settings.
