@@ -2,6 +2,7 @@
 #include "plugin_helpers.h"
 #include "attribute_compose.h"
 #include "aob_patterns.h"
+#include "cheat_math.h"
 
 #include "Chimera_classes.hpp"
 #include "Engine_classes.hpp"
@@ -93,9 +94,28 @@ namespace BetterCheats::SessionConfig
 		g_store.StartUnsaved();
 	}
 
-	void Reload()
+	bool Reload(bool isMainWorld)
 	{
-		g_store.Reload(ResolveSessionName());
+		// The menu world keeps the old session as it is: no name read, no flush, no switch.
+		if (!isMainWorld)
+		{
+#ifdef BETTERCHEATS_DEV_LOGS
+			LOG_INFO("[dev] session apply skipped: reason=main-menu name=''");
+#endif
+			return false;
+		}
+
+		// An empty name runs unsaved (an unsaved session already running keeps what was staged).
+		const std::string sessionName = ResolveSessionName();
+		g_store.Reload(sessionName);
+		if (!ShouldApplySessionConfig(isMainWorld, sessionName))
+		{
+#ifdef BETTERCHEATS_DEV_LOGS
+			LOG_INFO("[dev] session apply skipped: reason=empty-name name=''");
+#endif
+			return false;
+		}
+		return true;
 	}
 
 	bool IsLoaded()

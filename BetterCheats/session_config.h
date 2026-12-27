@@ -23,7 +23,11 @@ namespace BetterCheats::SessionConfig
 	// Resolves the active save's session name from UCrSaveSubsystem and loads
 	// that session (SessionStore::Reload). Must run on the game thread (e.g.
 	// from OnExperienceLoadComplete). With no session name it runs unsaved.
-	void Reload();
+	// `isMainWorld` is whether the gameplay world is the one running. The main
+	// menu world fires the same event, and the game instance still holds the
+	// previous world's name there, so nothing is read or loaded for it.
+	// Returns whether the saved config may now be applied (see ShouldApplySessionConfig).
+	bool Reload(bool isMainWorld);
 
 	bool        IsLoaded();
 	uint32_t    Generation();
