@@ -4,6 +4,7 @@
 
 #include <cstdio>
 
+int RunActiveProfileTest();
 int RunBuildingIdsTest();
 int RunCdoRetryTest();
 int RunCheatMathTest();
@@ -28,6 +29,7 @@ int main()
 		int (*run)();
 	};
 	const Test tests[] = {
+		{ "active_profile_test", &RunActiveProfileTest },
 		{ "building_ids_test", &RunBuildingIdsTest },
 		{ "cdo_retry_test", &RunCdoRetryTest },
 		{ "cheat_math_test", &RunCheatMathTest },
