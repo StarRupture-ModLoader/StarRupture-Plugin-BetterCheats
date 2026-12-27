@@ -10,6 +10,7 @@ int RunCheatMathTest();
 int RunModuleInterfaceTest();
 int RunModuleSetupTest();
 int RunHandoverPureTest();
+int RunHandoverRuntimeTest();
 int RunMovementImportTest();
 int RunWeaponsImportTest();
 int RunServerProtocolTest();
@@ -28,6 +29,7 @@ int main()
 		{ "cdo_retry_test", &RunCdoRetryTest },
 		{ "cheat_math_test", &RunCheatMathTest },
 		{ "handover_pure_test", &RunHandoverPureTest },
+		{ "handover_runtime_test", &RunHandoverRuntimeTest },
 		{ "module_interface_test", &RunModuleInterfaceTest },
 		{ "module_setup_test", &RunModuleSetupTest },
 		{ "movement_import_test", &RunMovementImportTest },
