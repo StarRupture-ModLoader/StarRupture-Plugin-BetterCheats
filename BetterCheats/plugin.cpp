@@ -240,6 +240,14 @@ static void OnCloseKeyPressed(EModKey /*key*/, EModKeyEvent /*event*/)
 	BetterCheats::CheatMenu::RequestClose();
 }
 
+// Whether the running world is the gameplay world. Game thread only; a hot reload
+// into a running world answers true here as well, so it still loads its config.
+static bool IsMainWorld()
+{
+	SDK::UWorld* world = PluginSdkRuntime::GetWorld();
+	return world && world->GetName() == "ChimeraMain";
+}
+
 // Fires once a save is fully loaded into the world — reload this session's
 // JSON config and re-apply any persisted cheat settings.
 static void OnExperienceLoadComplete()
@@ -252,7 +260,9 @@ static void OnExperienceLoadComplete()
 
 	g_gateOpen = true;
 
-	BetterCheats::SessionConfig::Reload();
+	// Only the gameplay world has a session. The main menu world fires this event
+	// too, with the previous world's name still on the game instance.
+	if (!BetterCheats::SessionConfig::Reload(IsMainWorld())) return;
 
 	if (g_initRan.Stats && BetterCheats::Features::Usable(BetterCheats::Features::Stats))
 		BetterCheats::Panels::Attributes::ApplySavedConfig();

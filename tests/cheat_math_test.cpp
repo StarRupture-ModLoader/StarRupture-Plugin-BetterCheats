@@ -106,6 +106,20 @@ int RunCheatMathTest()
 	CHECK(!IsRestockingNow(5000, 6000));
 	CHECK(!IsRestockingNow(5000, 4999));
 
+	// A session's saved config applies only in the gameplay world, and only with a name.
+	// The main menu fires the same event while the game instance still holds the
+	// previous world's name: that must never apply.
+	CHECK(!ShouldApplySessionConfig(false, "ZZ PerfTest"));
+	CHECK(SessionApplySkipReason(false, "ZZ PerfTest") == SessionSkip::MainMenu);
+	CHECK(SessionApplySkipReason(false, "") == SessionSkip::MainMenu);
+	CHECK(!ShouldApplySessionConfig(true, ""));
+	CHECK(SessionApplySkipReason(true, "") == SessionSkip::EmptyName);
+	CHECK(ShouldApplySessionConfig(true, "Rel128"));      // a new world
+	CHECK(ShouldApplySessionConfig(true, "ZZ PerfTest")); // the same world loaded again
+	CHECK(SessionApplySkipReason(true, "Rel128") == SessionSkip::None);
+	// Hot reload into a running world resolves its own name in the gameplay world.
+	CHECK(ShouldApplySessionConfig(true, "Rel128"));
+
 	if (g_failed)
 	{
 		std::printf("%d check(s) failed\n", g_failed);

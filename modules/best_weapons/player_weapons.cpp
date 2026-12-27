@@ -1433,10 +1433,12 @@ namespace BetterCheats::Panels::Weapons
 			profile.baseDamage          = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, cdo);
 			profile.baseRoundsPerMinute = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_RoundsPerMinute, cdo);
 			// The asset may already carry our Magazine Size write; the stock is what was captured.
-			profile.baseMagazine = (g_composedMagazine.IsActive() && g_composedMagazine.GetOwner() == cdo)
-			                           ? g_composedMagazine.GetGame()
-			                           : BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, cdo);
-			profile.baseRange    = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseRange, cdo);
+			// A write left behind by a world that ended without giving it back is undone first.
+			float liveMagazine = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, cdo);
+			BetterCheats::RestoreIfStale(kMagazineKey, liveMagazine, &Session());
+			profile.baseMagazine =
+				(g_composedMagazine.IsActive() && g_composedMagazine.GetOwner() == cdo) ? g_composedMagazine.GetGame() : liveMagazine;
+			profile.baseRange  = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseRange, cdo);
 			profile.basePierce = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrWeaponItemDataBase_PossibleEnemiesHitPerTrace, cdo);
 			profile.baseReloadTime = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_ReloadTime, cdo);
 			profile.baseSpread     = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_Spread, cdo);
