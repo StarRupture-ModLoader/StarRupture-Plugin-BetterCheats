@@ -1202,60 +1202,106 @@ namespace BetterCheats::Panels::Movement
 				snprintf(out, size, "n/a");
 		}
 
-		void LogSpeedState(SDK::ACrCharacterPlayerBase* character)
+		struct GaitReads
 		{
-			static int       s_state   = -1;
-			static ULONGLONG s_lastLog = 0;
+			float maxSpeed = 0.0f, maxCrouch = 0.0f, attr = 0.0f, raw = 0.0f, stock = 0.0f;
+			bool  haveMax = false, haveCrouch = false, haveAttr = false, haveRaw = false, haveStock = false;
+		};
 
-			static const SpeedStateRow kRows[] = { { "walk", kRawNormalSpeed },
-			                                       { "sprint", kRawSprintSpeed },
-			                                       { "crouch", kRawCrouchSpeed } };
+		const SpeedStateRow kSpeedRows[] = { { "walk", kRawNormalSpeed }, { "sprint", kRawSprintSpeed }, { "crouch", kRawCrouchSpeed } };
 
-			const int stateIndex = character->IsSprinting() ? 1 : (character->bIsCrouched ? 2 : 0);
-			if (stateIndex == s_state) return;
-			const ULONGLONG now = GetTickCount64();
-			if (now - s_lastLog < 250) return; // flicker: try again on a later tick
-			s_state   = stateIndex;
-			s_lastLog = now;
+		/// The gait the character is in: 0 walk, 1 sprint, 2 crouch.
+		int GaitIndex(const SDK::ACrCharacterPlayerBase* character)
+		{
+			return character->IsSprinting() ? 1 : (character->bIsCrouched ? 2 : 0);
+		}
 
-			const SpeedStateRow& row = kRows[stateIndex];
-
-			float maxSpeed = 0.0f, attr = 0.0f, raw = 0.0f, stock = 0.0f;
-			bool  haveMax = false, haveAttr = false, haveRaw = false, haveStock = false;
-
+		/// Reads the members the speed log prints for one gait; each is flagged when unreadable.
+		GaitReads ReadGait(SDK::ACrCharacterPlayerBase* character, const SpeedStateRow& row)
+		{
+			GaitReads out;
 			if (SDK::UCrCharacterMovementComponent* move =
 			        BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_CrCharacterMovementComponent, character))
 			{
-				maxSpeed = move->MaxWalkSpeed;
-				haveMax  = true;
+				out.maxSpeed   = move->MaxWalkSpeed;
+				out.haveMax    = true;
+				out.maxCrouch  = move->MaxWalkSpeedCrouched;
+				out.haveCrouch = true;
 			}
 			if (SDK::UCrMovementSpeedMultiplierAttributeSet* set =
 			        BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_MovementSpeedMultiplierAttributes, character))
 				if (SDK::FGameplayAttributeData* data =
 				        BetterCheats::Fields::CrMovementSpeedMultiplierAttributeSet_CurrentMovementSpeedMultiplier.In(set))
 				{
-					attr     = data->CurrentValue;
-					haveAttr = true;
+					out.attr     = data->CurrentValue;
+					out.haveAttr = true;
 				}
 			for (const CharBind& bind : kCharBinds)
 				if (bind.raw == row.raw)
 					if (const float* slot = bind.field->In(character))
 					{
-						raw     = *slot;
-						haveRaw = true;
+						out.raw     = *slot;
+						out.haveRaw = true;
 					}
 			if (g_rawBaselineReady.load())
 			{
-				stock     = g_rawBaseline[row.raw].load();
-				haveStock = true;
+				out.stock     = g_rawBaseline[row.raw].load();
+				out.haveStock = true;
 			}
+			return out;
+		}
+
+		void LogSpeedState(SDK::ACrCharacterPlayerBase* character)
+		{
+			static int       s_state   = -1;
+			static ULONGLONG s_lastLog = 0;
+
+			const int stateIndex = GaitIndex(character);
+			if (stateIndex == s_state) return;
+			const ULONGLONG now = GetTickCount64();
+			if (now - s_lastLog < 250) return; // flicker: try again on a later tick
+			s_state   = stateIndex;
+			s_lastLog = now;
+
+			const SpeedStateRow& row = kSpeedRows[stateIndex];
+			const GaitReads      g   = ReadGait(character, row);
 
 			char maxText[24], attrText[24], rawText[24], stockText[24];
-			FormatOptional(maxText, sizeof(maxText), haveMax ? &maxSpeed : nullptr);
-			FormatOptional(attrText, sizeof(attrText), haveAttr ? &attr : nullptr);
-			FormatOptional(rawText, sizeof(rawText), haveRaw ? &raw : nullptr);
-			FormatOptional(stockText, sizeof(stockText), haveStock ? &stock : nullptr);
+			FormatOptional(maxText, sizeof(maxText), g.haveMax ? &g.maxSpeed : nullptr);
+			FormatOptional(attrText, sizeof(attrText), g.haveAttr ? &g.attr : nullptr);
+			FormatOptional(rawText, sizeof(rawText), g.haveRaw ? &g.raw : nullptr);
+			FormatOptional(stockText, sizeof(stockText), g.haveStock ? &g.stock : nullptr);
 			LOG_INFO("[dev] speed state: state=%s maxSpeed=%s attr=%s raw=%s stock=%s", row.name, maxText, attrText, rawText, stockText);
+		}
+
+		/// About a second after a gait change, once, while the character is still in that
+		/// gait: the horizontal speed it actually reached, next to the members that could
+		/// explain it. A gait change inside the window drops it and starts a new one.
+		void LogSpeedSettled(SDK::ACrCharacterPlayerBase* character)
+		{
+			static BetterCheats::SpeedSettleWindow s_window;
+
+			const int       stateIndex = GaitIndex(character);
+			const ULONGLONG now        = GetTickCount64();
+			s_window.Observe(stateIndex, now);
+
+			SDK::UCrCharacterMovementComponent* move =
+				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_CrCharacterMovementComponent, character);
+			if (move) s_window.AddSample(static_cast<float>(move->Velocity.X), static_cast<float>(move->Velocity.Y));
+			if (!s_window.Due(now)) return;
+			s_window.Close();
+
+			const SpeedStateRow& row = kSpeedRows[stateIndex];
+			const GaitReads      g   = ReadGait(character, row);
+
+			char maxText[24], crouchText[24], attrText[24], rawText[24], stockText[24];
+			FormatOptional(maxText, sizeof(maxText), g.haveMax ? &g.maxSpeed : nullptr);
+			FormatOptional(crouchText, sizeof(crouchText), g.haveCrouch ? &g.maxCrouch : nullptr);
+			FormatOptional(attrText, sizeof(attrText), g.haveAttr ? &g.attr : nullptr);
+			FormatOptional(rawText, sizeof(rawText), g.haveRaw ? &g.raw : nullptr);
+			FormatOptional(stockText, sizeof(stockText), g.haveStock ? &g.stock : nullptr);
+			LOG_INFO("[dev] speed settled: state=%s speed=%.1f maxWalk=%s maxCrouch=%s attr=%s raw=%s stock=%s", row.name, s_window.Peak(),
+			         maxText, crouchText, attrText, rawText, stockText);
 		}
 #endif
 
@@ -1994,6 +2040,7 @@ namespace BetterCheats::Panels::Movement
 			ApplyRawOverrides(character);
 #ifdef BETTERCHEATS_DEV_LOGS
 			LogSpeedState(character);
+			LogSpeedSettled(character);
 #endif
 
 			RefreshSnapshot(character);
