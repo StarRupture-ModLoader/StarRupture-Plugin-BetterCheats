@@ -76,4 +76,23 @@ namespace BetterCheats
 		if (v > maxValue) v = maxValue;
 		return v;
 	}
+
+	// Keep ammo stocked seeds the reserve once, then only follows what you use.
+	// It seeds again when what the seed was built from changed: the ammo item
+	// or the clips to keep. `lastClips` is negative before
+	// the first seed.
+	inline bool NeedsReseed(float lastClips, const void* lastAmmoItem, float clips, const void* ammoItem)
+	{
+		return ammoItem != lastAmmoItem || DiffersFromDefault(clips, lastClips);
+	}
+
+	// How long the "[restocking]" tag stays up after rounds were added.
+	constexpr unsigned long long kRestockTagMs = 1000;
+
+	// True while the last restock add is under kRestockTagMs old. `lastAddMs` is 0
+	// when nothing was added; a clock that reads earlier than the add never counts.
+	inline bool IsRestockingNow(unsigned long long lastAddMs, unsigned long long nowMs)
+	{
+		return lastAddMs != 0 && nowMs >= lastAddMs && nowMs - lastAddMs < kRestockTagMs;
+	}
 }

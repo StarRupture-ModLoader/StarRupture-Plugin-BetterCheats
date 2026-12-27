@@ -188,13 +188,12 @@ namespace BetterCheats::Fields
 	// Members the plugin reads and writes by name, one row each for the running build.
 
 	// ACrCharacterPlayerBase
-	inline auto CrCharacterPlayerBase_InventoryComponent       = BC_FIELD(ACrCharacterPlayerBase, InventoryComponent);
-	inline auto CrCharacterPlayerBase_HiddenInventoryComponent = BC_FIELD(ACrCharacterPlayerBase, HiddenInventoryComponent);
-	inline auto CrCharacterPlayerBase_WeaponSystem             = BC_FIELD(ACrCharacterPlayerBase, WeaponSystem);
-	inline auto CrCharacterPlayerBase_WeaponAttributes         = BC_FIELD(ACrCharacterPlayerBase, WeaponAttributes);
-	inline auto CrCharacterPlayerBase_MiningBoostAttributes    = BC_FIELD(ACrCharacterPlayerBase, MiningBoostAttributes);
-	inline auto CrCharacterPlayerBase_GemAttributes            = BC_FIELD(ACrCharacterPlayerBase, GemAttributes);
-	inline auto CrCharacterPlayerBase_MovementAttributes       = BC_FIELD(ACrCharacterPlayerBase, MovementAttributes);
+	inline auto CrCharacterPlayerBase_InventoryComponent    = BC_FIELD(ACrCharacterPlayerBase, InventoryComponent);
+	inline auto CrCharacterPlayerBase_WeaponSystem          = BC_FIELD(ACrCharacterPlayerBase, WeaponSystem);
+	inline auto CrCharacterPlayerBase_WeaponAttributes      = BC_FIELD(ACrCharacterPlayerBase, WeaponAttributes);
+	inline auto CrCharacterPlayerBase_MiningBoostAttributes = BC_FIELD(ACrCharacterPlayerBase, MiningBoostAttributes);
+	inline auto CrCharacterPlayerBase_GemAttributes         = BC_FIELD(ACrCharacterPlayerBase, GemAttributes);
+	inline auto CrCharacterPlayerBase_MovementAttributes    = BC_FIELD(ACrCharacterPlayerBase, MovementAttributes);
 	inline auto CrCharacterPlayerBase_MovementSpeedMultiplierAttributes =
 		BC_FIELD(ACrCharacterPlayerBase, MovementSpeedMultiplierAttributes);
 	inline auto CrCharacterPlayerBase_EnergyLogicComponent         = BC_FIELD(ACrCharacterPlayerBase, EnergyLogicComponent);
@@ -585,8 +584,8 @@ namespace BetterCheats::Fields
 				scanner, self, AuWeaponItemDataBase_bIsUsingDamageFalloff, MassEnemyCharacterBase_bIsInPool,
 				MassEnemyCharacterBase_AllowedAttackDistance, MassEnemyCharacterBase_AllowedAttackConeHalfAngle,
 				MassEnemyCharacterBase_AllowedBuildingAttackDistance, CrCharacterPlayerBase_InventoryComponent,
-				CrCharacterPlayerBase_HiddenInventoryComponent, CrCharacterPlayerBase_WeaponSystem, CrCharacterPlayerBase_WeaponAttributes,
-				CrCharacterPlayerBase_MiningBoostAttributes, CrCharacterPlayerBase_GemAttributes, CrCharacterPlayerBase_MovementAttributes,
+				CrCharacterPlayerBase_WeaponSystem, CrCharacterPlayerBase_WeaponAttributes, CrCharacterPlayerBase_MiningBoostAttributes,
+				CrCharacterPlayerBase_GemAttributes, CrCharacterPlayerBase_MovementAttributes,
 				CrCharacterPlayerBase_MovementSpeedMultiplierAttributes, CrCharacterPlayerBase_EnergyLogicComponent,
 				CrCharacterPlayerBase_CrCharacterMovementComponent, CrCharacterPlayerBase_GrenadeChargeAttributes,
 				CrCharacterPlayerBase_HealthAttributes, CrCharacterPlayerBase_EnergyAttributes, CrCharacterPlayerBase_ShieldAttributes,
@@ -749,7 +748,6 @@ namespace BetterCheats::Features
 		                                 Fields::CrWeaponAttributeSet_SpreadModMultiplier.key,
 		                                 Fields::CrWeaponAttributeSet_SwayModMultiplier.key,
 		                                 Fields::CrCharacterPlayerBase_InventoryComponent.key,
-		                                 Fields::CrCharacterPlayerBase_HiddenInventoryComponent.key,
 		                                 Fields::CrCharacterPlayerBase_WeaponSystem.key,
 		                                 Fields::CrCharacterPlayerBase_WeaponAttributes.key,
 		                                 Fields::CrCharacterPlayerBase_GrenadeChargeAttributes.key,

@@ -101,7 +101,6 @@ When you join someone else's game, your own **Damage** and **Fire Rate** setting
 
 - **Infinite clip - ALL weapons**: the clip stays full, no reload, reserve never drawn.
 - **Keep ammo stocked**: tops up the equipped weapon's own ammo type with the shortfall. You still reload. Off by default.
-- **Keep it out of my inventory**: on by default, stocks the hidden inventory so no slot is used. Untick it if reloads can't draw from it.
 - **Clips to keep in reserve**: 1-100, default 3. A live line shows `clip x/y reserve x/y` and `[restocking]`.
 - Per weapon: **One Hit Kill** (flat 10000x damage, replaces Damage), **Infinite magazine**, and **Reset this weapon to stock**. Magazine Size is a flat -100 to +999 offset; Enemies Hit / Shot is a whole number, 1-10.
 - Presets: **Better Weapons**, **Hand Cannon** (pistol only, heavy damage, slow fire), **Piercing** (Enemies Hit 3), **Laser Beam** (no recoil, spread or sway) and **Bullet Hose** (fast fire, +100 magazine, quick reload, tight spread).

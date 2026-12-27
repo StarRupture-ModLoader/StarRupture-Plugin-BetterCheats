@@ -87,6 +87,25 @@ int RunCheatMathTest()
 	CHECK(NextFastRepairs(6, 30.0f) == 1);
 	CHECK(NextFastRepairs(0, 100.0f) == 1);
 
+	// Keep ammo stocked seeds again when the ammo item or the clips value changes,
+	// and not otherwise.
+	{
+		int a = 0, b = 0;
+		CHECK(!NeedsReseed(3.0f, &a, 3.0f, &a));
+		CHECK(!NeedsReseed(3.0f, &a, 3.00005f, &a));
+		CHECK(NeedsReseed(3.0f, &a, 4.0f, &a));
+		CHECK(NeedsReseed(3.0f, &a, 3.0f, &b));
+		CHECK(NeedsReseed(3.0f, nullptr, 3.0f, &a));
+		CHECK(NeedsReseed(-1.0f, nullptr, 3.0f, &a)); // never seeded
+	}
+
+	// The "[restocking]" tag shows for under a second after an add.
+	CHECK(!IsRestockingNow(0, 5000));
+	CHECK(IsRestockingNow(5000, 5000));
+	CHECK(IsRestockingNow(5000, 5999));
+	CHECK(!IsRestockingNow(5000, 6000));
+	CHECK(!IsRestockingNow(5000, 4999));
+
 	if (g_failed)
 	{
 		std::printf("%d check(s) failed\n", g_failed);
