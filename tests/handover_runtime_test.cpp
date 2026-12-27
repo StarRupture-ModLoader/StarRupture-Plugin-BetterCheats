@@ -494,6 +494,24 @@ namespace
 
 	// ---- A failing step in the tick ---------------------------------------------------------
 
+	void PageShowsValuesOnlyWhileOwned()
+	{
+		Rig rig;
+		rig.movement.Tick();
+		CHECK(ShowsOwnValues(rig.Ui(0)));
+
+		rig.reg.running[0] = true;
+		rig.reg.SetVersion(0, "1.0.0");
+		rig.rec[0].standaloneState = StandaloneState::Wants;
+		rig.movement.Tick(); // released: the standalone's turn
+		CHECK(!ShowsOwnValues(rig.Ui(0)));
+
+		Rig failing;
+		failing.ops[0].failKind = static_cast<int>(StepKind::RecordStock);
+		failing.movement.Tick();
+		CHECK(failing.Ui(0).owner == Who::BuiltIn && !ShowsOwnValues(failing.Ui(0)));
+	}
+
 	void FailedStepStopsTheSection()
 	{
 		for (const bool throws : { false, true })
@@ -928,6 +946,7 @@ int RunHandoverRuntimeTest()
 	ShutdownClosing();
 	ShutdownFailsAtEachStep();
 	FailedStepStopsTheSection();
+	PageShowsValuesOnlyWhileOwned();
 	UiRows();
 	ParitySweep();
 	LoadOrders();

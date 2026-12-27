@@ -2532,9 +2532,12 @@ namespace BetterCheats::Panels::Weapons
 		g_section.Snapshot(ui);
 		if (ui.text[0]) imgui->TextWrapped(ui.text);
 		if (g_store.NewerFormat()) imgui->TextWrapped(SessionStore::kNewerFormatText);
-		if (ui.greyed) imgui->BeginDisabled(true);
-		RenderControls(imgui, greyed);
-		if (ui.greyed) imgui->EndDisabled();
+		// Only this module's tick fills the live numbers, so while it does not run the page
+		// draws as greyed: no stale value stays on screen.
+		const bool notOurs = !Handover::ShowsOwnValues(ui);
+		if (ui.greyed || notOurs) imgui->BeginDisabled(true);
+		RenderControls(imgui, greyed || notOurs);
+		if (ui.greyed || notOurs) imgui->EndDisabled();
 	}
 
 	void WeaponsModule::RenderControls(IModLoaderImGui* imgui, bool greyed)

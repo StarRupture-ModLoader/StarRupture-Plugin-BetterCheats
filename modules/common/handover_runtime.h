@@ -183,6 +183,13 @@ namespace BetterCheats::Handover
 		       a.failedStep == b.failedStep && std::strcmp(a.version, b.version) == 0;
 	}
 
+	// Whether the page may show this section's numbers: only the module's own tick fills them, and it
+	// runs only while BetterCheats owns the section and no step of it failed.
+	inline bool ShowsOwnValues(const UiState& state)
+	{
+		return state.owner == Who::BuiltIn && !state.failed;
+	}
+
 	// One writer (the game thread), any number of readers. A sequence counter around words
 	// held as atomics: a reader that overlaps a write sees the odd or changed counter and
 	// tries again. No lock and no allocation on either side.
