@@ -119,24 +119,23 @@ namespace BetterCheats::Fields
 	// Members the plugin reads and writes by name, one row each for the running build.
 
 	// ACrCharacterPlayerBase
-	inline auto CrCharacterPlayerBase_InventoryComponent       = BC_FIELD(ACrCharacterPlayerBase, InventoryComponent);
-	inline auto CrCharacterPlayerBase_HiddenInventoryComponent = BC_FIELD(ACrCharacterPlayerBase, HiddenInventoryComponent);
-	inline auto CrCharacterPlayerBase_WeaponSystem             = BC_FIELD(ACrCharacterPlayerBase, WeaponSystem);
-	inline auto CrCharacterPlayerBase_WeaponAttributes         = BC_FIELD(ACrCharacterPlayerBase, WeaponAttributes);
-	inline auto CrCharacterPlayerBase_MiningBoostAttributes    = BC_FIELD(ACrCharacterPlayerBase, MiningBoostAttributes);
-	inline auto CrCharacterPlayerBase_GrenadeChargeAttributes  = BC_FIELD(ACrCharacterPlayerBase, GrenadeChargeAttributes);
-	inline auto CrCharacterPlayerBase_HealthAttributes         = BC_FIELD(ACrCharacterPlayerBase, HealthAttributes);
-	inline auto CrCharacterPlayerBase_ShieldAttributes         = BC_FIELD(ACrCharacterPlayerBase, ShieldAttributes);
-	inline auto CrCharacterPlayerBase_HydrationAttributes      = BC_FIELD(ACrCharacterPlayerBase, HydrationAttributes);
-	inline auto CrCharacterPlayerBase_CaloriesAttributes       = BC_FIELD(ACrCharacterPlayerBase, CaloriesAttributes);
-	inline auto CrCharacterPlayerBase_OxygenAttributes         = BC_FIELD(ACrCharacterPlayerBase, OxygenAttributes);
-	inline auto CrCharacterPlayerBase_ToxicityAttributes       = BC_FIELD(ACrCharacterPlayerBase, ToxicityAttributes);
-	inline auto CrCharacterPlayerBase_RadiationAttributes      = BC_FIELD(ACrCharacterPlayerBase, RadiationAttributes);
-	inline auto CrCharacterPlayerBase_HeatAttributes           = BC_FIELD(ACrCharacterPlayerBase, HeatAttributes);
-	inline auto CrCharacterPlayerBase_DrainAttributes          = BC_FIELD(ACrCharacterPlayerBase, DrainAttributes);
-	inline auto CrCharacterPlayerBase_CorrosionAttributes      = BC_FIELD(ACrCharacterPlayerBase, CorrosionAttributes);
-	inline auto CrCharacterPlayerBase_InfectionAttributes      = BC_FIELD(ACrCharacterPlayerBase, InfectionAttributes);
-	inline auto CrCharacterPlayerBase_TemperatureAttributes    = BC_FIELD(ACrCharacterPlayerBase, TemperatureAttributes);
+	inline auto CrCharacterPlayerBase_InventoryComponent      = BC_FIELD(ACrCharacterPlayerBase, InventoryComponent);
+	inline auto CrCharacterPlayerBase_WeaponSystem            = BC_FIELD(ACrCharacterPlayerBase, WeaponSystem);
+	inline auto CrCharacterPlayerBase_WeaponAttributes        = BC_FIELD(ACrCharacterPlayerBase, WeaponAttributes);
+	inline auto CrCharacterPlayerBase_MiningBoostAttributes   = BC_FIELD(ACrCharacterPlayerBase, MiningBoostAttributes);
+	inline auto CrCharacterPlayerBase_GrenadeChargeAttributes = BC_FIELD(ACrCharacterPlayerBase, GrenadeChargeAttributes);
+	inline auto CrCharacterPlayerBase_HealthAttributes        = BC_FIELD(ACrCharacterPlayerBase, HealthAttributes);
+	inline auto CrCharacterPlayerBase_ShieldAttributes        = BC_FIELD(ACrCharacterPlayerBase, ShieldAttributes);
+	inline auto CrCharacterPlayerBase_HydrationAttributes     = BC_FIELD(ACrCharacterPlayerBase, HydrationAttributes);
+	inline auto CrCharacterPlayerBase_CaloriesAttributes      = BC_FIELD(ACrCharacterPlayerBase, CaloriesAttributes);
+	inline auto CrCharacterPlayerBase_OxygenAttributes        = BC_FIELD(ACrCharacterPlayerBase, OxygenAttributes);
+	inline auto CrCharacterPlayerBase_ToxicityAttributes      = BC_FIELD(ACrCharacterPlayerBase, ToxicityAttributes);
+	inline auto CrCharacterPlayerBase_RadiationAttributes     = BC_FIELD(ACrCharacterPlayerBase, RadiationAttributes);
+	inline auto CrCharacterPlayerBase_HeatAttributes          = BC_FIELD(ACrCharacterPlayerBase, HeatAttributes);
+	inline auto CrCharacterPlayerBase_DrainAttributes         = BC_FIELD(ACrCharacterPlayerBase, DrainAttributes);
+	inline auto CrCharacterPlayerBase_CorrosionAttributes     = BC_FIELD(ACrCharacterPlayerBase, CorrosionAttributes);
+	inline auto CrCharacterPlayerBase_InfectionAttributes     = BC_FIELD(ACrCharacterPlayerBase, InfectionAttributes);
+	inline auto CrCharacterPlayerBase_TemperatureAttributes   = BC_FIELD(ACrCharacterPlayerBase, TemperatureAttributes);
 
 	// UCrShieldAttributeSet
 	inline auto CrShieldAttributeSet_CurrentShield = BC_FIELD(UCrShieldAttributeSet, CurrentShield);
@@ -436,12 +435,12 @@ namespace BetterCheats::Fields
 				scanner, self, AuWeaponItemDataBase_bIsUsingDamageFalloff, MassEnemyCharacterBase_bIsInPool,
 				MassEnemyCharacterBase_AllowedAttackDistance, MassEnemyCharacterBase_AllowedAttackConeHalfAngle,
 				MassEnemyCharacterBase_AllowedBuildingAttackDistance, CrCharacterPlayerBase_InventoryComponent,
-				CrCharacterPlayerBase_HiddenInventoryComponent, CrCharacterPlayerBase_WeaponSystem, CrCharacterPlayerBase_WeaponAttributes,
-				CrCharacterPlayerBase_MiningBoostAttributes, CrCharacterPlayerBase_GrenadeChargeAttributes,
-				CrCharacterPlayerBase_HealthAttributes, CrCharacterPlayerBase_EnergyAttributes, CrCharacterPlayerBase_ShieldAttributes,
-				CrCharacterPlayerBase_HydrationAttributes, CrCharacterPlayerBase_CaloriesAttributes, CrCharacterPlayerBase_OxygenAttributes,
-				CrCharacterPlayerBase_ToxicityAttributes, CrCharacterPlayerBase_RadiationAttributes, CrCharacterPlayerBase_HeatAttributes,
-				CrCharacterPlayerBase_DrainAttributes, CrCharacterPlayerBase_CorrosionAttributes, CrCharacterPlayerBase_InfectionAttributes,
+				CrCharacterPlayerBase_WeaponSystem, CrCharacterPlayerBase_WeaponAttributes, CrCharacterPlayerBase_MiningBoostAttributes,
+				CrCharacterPlayerBase_GrenadeChargeAttributes, CrCharacterPlayerBase_HealthAttributes,
+				CrCharacterPlayerBase_EnergyAttributes, CrCharacterPlayerBase_ShieldAttributes, CrCharacterPlayerBase_HydrationAttributes,
+				CrCharacterPlayerBase_CaloriesAttributes, CrCharacterPlayerBase_OxygenAttributes, CrCharacterPlayerBase_ToxicityAttributes,
+				CrCharacterPlayerBase_RadiationAttributes, CrCharacterPlayerBase_HeatAttributes, CrCharacterPlayerBase_DrainAttributes,
+				CrCharacterPlayerBase_CorrosionAttributes, CrCharacterPlayerBase_InfectionAttributes,
 				CrCharacterPlayerBase_TemperatureAttributes, CrEnergyAttributeSet_CurrentEnergy, CrEnergyAttributeSet_MaxEnergy,
 				CrShieldAttributeSet_CurrentShield, CrShieldAttributeSet_MaxShield, CrHydrationAttributeSet_CurrentHydration,
 				CrHydrationAttributeSet_MaxHydration, CrCaloriesAttributeSet_CurrentCalories, CrCaloriesAttributeSet_MaxCalories,
@@ -552,7 +551,6 @@ namespace BetterCheats::Features
 		                                 Fields::CrWeaponAttributeSet_SpreadModMultiplier.key,
 		                                 Fields::CrWeaponAttributeSet_SwayModMultiplier.key,
 		                                 Fields::CrCharacterPlayerBase_InventoryComponent.key,
-		                                 Fields::CrCharacterPlayerBase_HiddenInventoryComponent.key,
 		                                 Fields::CrCharacterPlayerBase_WeaponSystem.key,
 		                                 Fields::CrCharacterPlayerBase_WeaponAttributes.key,
 		                                 Fields::CrCharacterPlayerBase_GrenadeChargeAttributes.key,
