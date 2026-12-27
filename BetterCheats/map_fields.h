@@ -440,8 +440,6 @@ namespace BetterCheats::Features
 		                               Fields::CrHealthAttributeSet_CurrentHealth.key,
 		                               Fields::CrHealthAttributeSet_MaxHealth.key } };
 
-	// Only the log-only grenade damage probe reads these, so a miss turns off that probe and nothing else.
-
 	inline PluginMap::Feature Mining{
 		"mining-tools",
 		"Mining tool tuning",
@@ -570,9 +568,9 @@ namespace BetterCheats::Features
 	template <class Fn>
 	inline auto WithAll(Fn fn)
 	{
-		return fn(Stats, Movement, Weapons, GrenadeProbe, Mining, Inventory, InventorySlotSize, Items, Skills, BuildFree, BuildUnlock,
-		          BuildAnywhere, BuildAnywhereSnapState, DeconstructWindows, Enemies, Power, Corporations, Wave, SessionName, WindMute,
-		          StackSize, CheatMenu, AmmoItem);
+		return fn(Stats, Movement, Weapons, Mining, Inventory, InventorySlotSize, Items, Skills, BuildFree, BuildUnlock, BuildAnywhere,
+		          BuildAnywhereSnapState, DeconstructWindows, Enemies, Power, Corporations, Wave, SessionName, WindMute, StackSize,
+		          CheatMenu, AmmoItem);
 	}
 
 	// Declares every feature. Call before the resolves, so a miss lands on the

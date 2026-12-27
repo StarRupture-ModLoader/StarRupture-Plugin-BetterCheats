@@ -96,15 +96,8 @@ namespace
 		ModuleLegacy      Legacy() override { return legacy; }
 		ModuleServerLink* ServerLink() override { return link; }
 
-		float     preparedFor = 0.0f;
-		uintptr_t addNewItem  = 0;
+		uintptr_t addNewItem = 0;
 
-		void PrepareEnemyHealthReads(float deltaSeconds) override { preparedFor = deltaSeconds; }
-		bool TryReadEnemyMassHealth(SDK::AActor* actor, float& health) override
-		{
-			health = 42.0f;
-			return actor == nullptr;
-		}
 		uintptr_t AddNewItem() override { return addNewItem; }
 	};
 
@@ -246,10 +239,6 @@ int RunModuleInterfaceTest()
 		seen->RequestWeapon(2.0f, 3.0f);
 		CHECK(link.weaponRequests == 1 && link.requestedDamage == 2.0f);
 
-		host.PrepareEnemyHealthReads(0.5f);
-		CHECK(host.preparedFor == 0.5f);
-		float health = 0.0f;
-		CHECK(host.TryReadEnemyMassHealth(nullptr, health) && health == 42.0f);
 		CHECK(host.AddNewItem() == 0x1234);
 	}
 
