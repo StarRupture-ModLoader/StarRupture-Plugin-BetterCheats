@@ -162,6 +162,45 @@ namespace
 		CHECK(fix.restore && fix.restoreTo == 2.0f);
 	}
 
+	// The order of the live update: the gait copy is read from the old file first (what the repair
+	// sees, and whether the row is dropped), then the live field is repaired with that multiplier.
+	struct GaitOutcome
+	{
+		bool  dropped;
+		bool  restored;
+		float restoreTo;
+	};
+
+	GaitOutcome GaitUpdate(std::optional<float> stored, float moveSpeed, float baseline, float live)
+	{
+		const OldGaitRow        row = ReadOldGaitRow(stored, moveSpeed, 0.0f, 2.0f);
+		const OldBaselineRepair fix = RepairFromOldBaseline(true, baseline, row.oldMultiplier, live, false);
+		return { row.dropCopy, fix.restore, fix.restoreTo };
+	}
+
+	void OldGaitRows()
+	{
+		// (a) Move Speed 1.5 and each gait row a copy of it: every field goes back to its stock
+		// value and no gait multiplier stays.
+		const float baselines[4] = { 350.0f, 700.0f, 270.0f, 250.0f };
+		const float lives[4]     = { 525.0f, 1050.0f, 405.0f, 375.0f };
+		for (int i = 0; i < 4; ++i)
+		{
+			const GaitOutcome o = GaitUpdate(1.5f, 1.5f, baselines[i], lives[i]);
+			CHECK(o.dropped && o.restored && o.restoreTo == baselines[i]);
+		}
+		// (b) Walk 2.0 with Move Speed 1.5: put back to 350 and kept as the player's own row.
+		const GaitOutcome own = GaitUpdate(2.0f, 1.5f, 350.0f, 700.0f);
+		CHECK(!own.dropped && own.restored && own.restoreTo == 350.0f);
+		// (c) A live value that matches nothing: left alone.
+		CHECK(!GaitUpdate(1.5f, 1.5f, 350.0f, 400.0f).restored);
+		// (d) No old file, or a multiplier at 1.0: nothing is written.
+		CHECK(!GaitUpdate(std::nullopt, 1.5f, 350.0f, 350.0f).restored);
+		CHECK(!GaitUpdate(std::nullopt, 1.5f, 350.0f, 525.0f).restored);
+		CHECK(!GaitUpdate(1.0f, 1.5f, 350.0f, 350.0f).restored);
+		CHECK(ReadOldGaitRow(std::nullopt, 1.5f, 0.0f, 2.0f).oldMultiplier == 1.0f);
+	}
+
 	void SharedBlock()
 	{
 		// Each copy opens, writes, closes in turn; the block lives until the process ends.
@@ -189,6 +228,7 @@ int RunOldValuesTest()
 	DropOldRecords();
 	OldCurve();
 	OldBaseline();
+	OldGaitRows();
 	SharedBlock();
 
 	if (g_failed)

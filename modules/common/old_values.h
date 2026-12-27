@@ -27,6 +27,24 @@ namespace BetterCheats::Handover
 		float restoreTo = 0.0f;
 	};
 
+	// What the old file held for one gait row. `dropCopy`: the row is a copy of Move Speed an
+	// earlier build wrote, so the new settings no longer keep it. `oldMultiplier`: what that
+	// build had applied for the row, which the repair of the live value needs even when the row
+	// is dropped (1.0 when the file held nothing).
+	struct OldGaitRow
+	{
+		bool  dropCopy      = false;
+		float oldMultiplier = 1.0f;
+	};
+
+	inline OldGaitRow ReadOldGaitRow(std::optional<float> stored, float moveSpeed, float savedSchema, float fixedIn)
+	{
+		OldGaitRow row;
+		if (stored && std::isfinite(*stored)) row.oldMultiplier = *stored;
+		row.dropCopy = OwesCascadedCopyDrop(stored, moveSpeed, savedSchema, fixedIn);
+		return row;
+	}
+
 	inline OldBaselineRepair RepairFromOldBaseline(bool captured, float baseline, float multiplier, float live, bool wholeNumber)
 	{
 		OldBaselineRepair r;

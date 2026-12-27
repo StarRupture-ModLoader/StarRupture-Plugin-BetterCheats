@@ -800,6 +800,12 @@ namespace BetterCheats::Panels::Movement
 		std::atomic<float> g_rawValues[kRawCount]; // the multiplier the player edits
 		std::atomic<bool>  g_rawValuesInit{ false };
 
+		// The multiplier an earlier build had applied to a gait row whose saved copy of Move Speed
+		// ApplySaved dropped. The repair of the live value reads it here, then ImportOldBaselines
+		// clears it.
+		std::atomic<float> g_oldGaitMultiplier[kRawCount];
+		std::atomic<bool>  g_oldGaitHeld[kRawCount];
+
 		// For the panel and the dev log, filled each tick: the field's stock value (the undo
 		// entry's while this mod changes it, else the live value). The flag says a character
 		// was read this session, so the rows have stock values to show.
@@ -959,9 +965,10 @@ namespace BetterCheats::Panels::Movement
 		void RepairOldBaseline(int raw, bool captured, T* slot)
 		{
 			if (!slot) return;
-			const float                                     baseline = Session().Get(RawBaselineKey(kRaws[raw].key), 0.0f);
-			const float                                     saved    = Session().Get(RawConfigKey(kRaws[raw].key), 1.0f);
-			const BetterCheats::Handover::OldBaselineRepair fix      = BetterCheats::Handover::RepairFromOldBaseline(
+			const float baseline = Session().Get(RawBaselineKey(kRaws[raw].key), 0.0f);
+			float       saved    = Session().Get(RawConfigKey(kRaws[raw].key), 1.0f);
+			if (g_oldGaitHeld[raw].load()) saved = g_oldGaitMultiplier[raw].load();
+			const BetterCheats::Handover::OldBaselineRepair fix = BetterCheats::Handover::RepairFromOldBaseline(
 				captured, baseline, BetterCheats::SafeValue(saved, 1.0f, kRaws[raw].minValue, kRaws[raw].maxValue),
 				static_cast<float>(*slot), std::is_integral_v<T>);
 			if (!fix.restore) return;
@@ -992,6 +999,8 @@ namespace BetterCheats::Panels::Movement
 			}
 			Session().Remove("playerMovement.baseline");
 			Session().Remove("playerMovement.baselineCaptured");
+			for (std::atomic<bool>& held : g_oldGaitHeld)
+				held.store(false);
 		}
 
 		// A respawn or world change replaces the pawn. Everything the old one was given goes back
@@ -2131,11 +2140,16 @@ namespace BetterCheats::Panels::Movement
 		{
 			for (const CascadedRow& row : kCascadedRows)
 			{
-				const std::string    key    = RawConfigKey(kRaws[row.raw].key);
-				const nlohmann::json stored = Session().Get(key, nullptr);
-				if (BetterCheats::OwesCascadedCopyDrop(stored.is_number() ? std::optional<float>(stored.get<float>()) : std::nullopt,
-				                                       g_attrValues[kAttrMoveSpeed].load(), savedSchema, row.fixedIn))
+				const std::string                        key    = RawConfigKey(kRaws[row.raw].key);
+				const nlohmann::json                     stored = Session().Get(key, nullptr);
+				const BetterCheats::Handover::OldGaitRow old =
+					BetterCheats::Handover::ReadOldGaitRow(stored.is_number() ? std::optional<float>(stored.get<float>()) : std::nullopt,
+					                                       g_attrValues[kAttrMoveSpeed].load(), savedSchema, row.fixedIn);
+				if (old.dropCopy)
 				{
+					// The repair of the live field still needs what the old build applied.
+					g_oldGaitMultiplier[row.raw].store(old.oldMultiplier);
+					g_oldGaitHeld[row.raw].store(true);
 					Session().Remove(key);
 					LOG_INFO("Movement: dropped the saved %s copy of Move Speed.", kRaws[row.raw].label);
 				}
