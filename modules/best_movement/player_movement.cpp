@@ -2,6 +2,8 @@
 #include "Chimera_classes.hpp"
 #include "movement_fields.h"
 #include "game_undo.h"
+#include "shared_record.h"
+#include "stock_pair.h"
 #include "map_field_macros.h"
 #include "player_fields.h"
 #include "plugin_log.h"
@@ -498,6 +500,12 @@ namespace BetterCheats::Panels::Movement
 		BetterCheats::ComposedAttribute g_composedAttrs[kAttrCount];
 		BetterCheats::ComposedAttribute g_composedMaxEnergy;
 
+		// What this module changed in the game and the stock value of each: found again through
+		// the object that holds it, undone by row. Game thread only. The shared record is the
+		// state every copy of this module in the game can read.
+		BetterCheats::GameUndo     g_undo;
+		BetterCheats::SharedRecord g_record;
+
 		// Detects a respawn/world change and drops every composed slot before
 		// anything below tries to Apply/Release against an attribute set that may
 		// already be gone.
@@ -556,18 +564,6 @@ namespace BetterCheats::Panels::Movement
 		}
 #endif
 
-		void ForgetComposedIfCharacterChanged(SDK::ACrCharacterPlayerBase* character)
-		{
-			if (character == g_composedCharacter) return;
-#ifdef BETTERCHEATS_DEV_LOGS
-			if (character) LogNewCharacterValues(character);
-#endif
-			for (int a = 0; a < kAttrCount; ++a)
-				g_composedAttrs[a].Forget();
-			g_composedMaxEnergy.Forget();
-			g_composedCharacter = character;
-		}
-
 		// One-shot confirmation logging: records in ModLoader.log that both the
 		// Tick-side fill and the RenderImGui-side draw have run this session,
 		// so a silently-broken live-values pipeline (one side running, the
@@ -599,14 +595,136 @@ namespace BetterCheats::Panels::Movement
 		std::atomic<float> g_dbgStaminaCurrent{ -1.0f };
 		std::atomic<float> g_dbgStaminaMax{ -1.0f };
 
-		// Built once: Tick asks for the compose keys every frame.
-		const std::string kMaxEnergyKey = "playerMovement.compose.maxEnergy";
+		// Built once: Tick asks for the row names every frame.
+		const std::string kMaxEnergyRow = "attr.maxEnergy";
 
-		const std::string& AttrComposeKey(int a)
+		const std::string& AttrRowName(int a)
 		{
-			static std::string keys[kAttrCount];
-			if (keys[a].empty()) keys[a] = std::string("playerMovement.compose.") + kAttrs[a].key;
-			return keys[a];
+			static std::string names[kAttrCount];
+			if (names[a].empty()) names[a] = std::string("attr.") + kAttrs[a].key;
+			return names[a];
+		}
+
+		// The four values the game writes into its own save file: Move Speed, its minimum and
+		// maximum, and Max Energy. Each keeps a stock-plus-list pair in the session file next to
+		// its undo entry (see stock_pair.h), written before the game value is.
+		constexpr const char* kMaxEnergyPairName = "maxEnergy";
+
+		bool IsPairAttr(int a)
+		{
+			return a == kAttrMoveSpeed || a == kAttrMoveSpeedMin || a == kAttrMoveSpeedMax;
+		}
+
+		std::string PairKey(const char* name)
+		{
+			return std::string("playerMovement.pair.") + name;
+		}
+
+		BetterCheats::Handover::StockPair LoadPair(const char* name)
+		{
+			return BetterCheats::Handover::PairFromJson(Session().Get(PairKey(name), nlohmann::json()));
+		}
+
+		void SavePair(const char* name, const BetterCheats::Handover::StockPair& pair)
+		{
+			Session().Set(PairKey(name), BetterCheats::Handover::PairToJson(pair));
+			Session().Commit(true);
+		}
+
+		// Run ahead of each game write of a row (GameUndo::Write). A pair row stores its pair
+		// first, and only when this value is new to it, so a slider drag does not write the file
+		// for a value it has already written. Any other row (name null) has nothing to store.
+		struct PairBefore
+		{
+			const char* name;
+
+			void operator()(float stock, float value) const
+			{
+				if (!name) return;
+				BetterCheats::Handover::StockPair pair = LoadPair(name);
+				if (pair.valid && pair.stock == stock && pair.Has(value)) return;
+				BetterCheats::Handover::NoteWrite(pair, stock, value);
+				SavePair(name, pair);
+			}
+		};
+
+		// Earlier versions kept a record per row under playerMovement.compose. The four pair rows
+		// become a pair with one written value; every other row has no use for its record, since
+		// its stock value now lives only in the undo list. Cheap when there is nothing to import.
+		void ImportOldRecords()
+		{
+			auto importPair = [](const char* name)
+			{
+				if (LoadPair(name).valid) return;
+				const std::string                       prefix = std::string("playerMovement.compose.") + name;
+				const BetterCheats::Handover::StockPair old    = BetterCheats::Handover::PairFromOldRecord(
+					Session().Get(prefix + ".stored", false), Session().Get(prefix + ".game", 0.0f),
+					Session().Get(prefix + ".written", 0.0f));
+				if (old.valid) SavePair(name, old);
+			};
+			for (int a = 0; a < kAttrCount; ++a)
+				if (IsPairAttr(a)) importPair(kAttrs[a].key);
+			importPair(kMaxEnergyPairName);
+			Session().Remove("playerMovement.compose");
+		}
+
+		// A game save made while a value was changed holds the changed value as if it were the
+		// game's own. When the live value is one this mod wrote in an earlier run, the stock value
+		// goes back; any other value is the game's, and the first write records it as stock.
+		void CheckPairRow(SDK::UObject* obj, SDK::FGameplayAttributeData* attr, const std::string& row, const char* name)
+		{
+			if (!attr) return;
+			BetterCheats::Handover::StockPair        pair = LoadPair(name);
+			const BetterCheats::Handover::PairResult result =
+				BetterCheats::Handover::CheckPair(g_undo.HasEntry(obj, row), pair, attr->CurrentValue);
+			if (result.outcome != BetterCheats::Handover::PairOutcome::Restored) return;
+
+			LOG_INFO("Movement: %s held a value left from an earlier run; put it back to %.4f.", row.c_str(),
+			         static_cast<double>(result.restoreTo));
+			attr->CurrentValue = result.restoreTo;
+			BetterCheats::Handover::ClearPair(pair);
+			SavePair(name, pair);
+		}
+
+		void CheckPairs(SDK::ACrCharacterPlayerBase* character)
+		{
+			SDK::UCrMovementSpeedMultiplierAttributeSet* speed =
+				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_MovementSpeedMultiplierAttributes, character);
+			CheckPairRow(speed, BetterCheats::Fields::CrMovementSpeedMultiplierAttributeSet_CurrentMovementSpeedMultiplier.In(speed),
+			             AttrRowName(kAttrMoveSpeed), kAttrs[kAttrMoveSpeed].key);
+			CheckPairRow(speed, BetterCheats::Fields::CrMovementSpeedMultiplierAttributeSet_MinMovementSpeedMultiplier.In(speed),
+			             AttrRowName(kAttrMoveSpeedMin), kAttrs[kAttrMoveSpeedMin].key);
+			CheckPairRow(speed, BetterCheats::Fields::CrMovementSpeedMultiplierAttributeSet_MaxMovementSpeedMultiplier.In(speed),
+			             AttrRowName(kAttrMoveSpeedMax), kAttrs[kAttrMoveSpeedMax].key);
+
+			SDK::UCrEnergyAttributeSet* energy =
+				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_EnergyAttributes, character);
+			CheckPairRow(energy, BetterCheats::Fields::CrEnergyAttributeSet_MaxEnergy.In(energy), kMaxEnergyRow, kMaxEnergyPairName);
+		}
+
+		// A respawn or world change replaces the pawn. Everything the old one was given goes back
+		// (its objects fail the identity check and drop), before anything below tries to apply or
+		// release against an attribute set that no longer belongs to the current pawn. Then the
+		// new pawn's four saved values are checked. False: the session is not there yet, so its
+		// pairs cannot be read; try again next tick and leave the pawn alone until then.
+		bool BeginCharacter(SDK::ACrCharacterPlayerBase* character)
+		{
+			if (character == g_composedCharacter) return true;
+			if (character && Session().Generation() == 0) return false;
+#ifdef BETTERCHEATS_DEV_LOGS
+			if (character) LogNewCharacterValues(character);
+#endif
+			g_undo.UndoAll();
+			for (int a = 0; a < kAttrCount; ++a)
+				g_composedAttrs[a].Forget();
+			g_composedMaxEnergy.Forget();
+			g_composedCharacter = character;
+			if (character)
+			{
+				ImportOldRecords();
+				CheckPairs(character);
+			}
+			return true;
 		}
 
 		// Applies one row and records its expected/game live readout. Captures game
@@ -617,9 +735,10 @@ namespace BetterCheats::Panels::Movement
 		void ApplyAttrRow(Set* set, SDK::FGameplayAttributeData& attr, int attrIndex)
 		{
 			const bool                      active = IsAttrActive(attrIndex);
-			const BetterCheats::ComposeStep step   = BetterCheats::ApplyComposedRow(
-				g_composedAttrs[attrIndex], set, attr.CurrentValue, AttrComposeKey(attrIndex), active, SafeAttrValue(attrIndex),
-				kAttrModes[attrIndex], kAttrs[attrIndex].minValue, kAttrs[attrIndex].maxValue, &attr.BaseValue, &Session());
+			const BetterCheats::ComposeStep step   = BetterCheats::ApplyUndoRow(
+				g_undo, g_composedAttrs[attrIndex], set, set, attr.CurrentValue, AttrRowName(attrIndex), active, SafeAttrValue(attrIndex),
+				kAttrModes[attrIndex], kAttrs[attrIndex].minValue, kAttrs[attrIndex].maxValue, &attr.BaseValue,
+				PairBefore{ IsPairAttr(attrIndex) ? kAttrs[attrIndex].key : nullptr });
 			const float gameBefore = step.game;
 			const float expected   = step.expected;
 			// "Buffed" (base + LEMs/buffs, ours excluded): GetGame() reflects what
@@ -993,9 +1112,10 @@ namespace BetterCheats::Panels::Movement
 			if (maxEnergy && currentEnergy)
 			{
 				const bool                      active = IsRawActive(kRawMaxEnergy);
-				const BetterCheats::ComposeStep step   = BetterCheats::ApplyComposedRow(
-					g_composedMaxEnergy, energy, maxEnergy->CurrentValue, kMaxEnergyKey, active, SafeMultiplier(kRawMaxEnergy),
-					BetterCheats::ComposedAttribute::Mode::Multiply, kMaxEnergyFloor, kMaxEnergyCeiling, &maxEnergy->BaseValue, &Session());
+				const BetterCheats::ComposeStep step =
+					BetterCheats::ApplyUndoRow(g_undo, g_composedMaxEnergy, energy, energy, maxEnergy->CurrentValue, kMaxEnergyRow, active,
+					                           SafeMultiplier(kRawMaxEnergy), BetterCheats::ComposedAttribute::Mode::Multiply,
+					                           kMaxEnergyFloor, kMaxEnergyCeiling, &maxEnergy->BaseValue, PairBefore{ kMaxEnergyPairName });
 				const float gameBefore = step.game;
 				const float expected   = step.expected;
 				const float buffed     = active ? g_composedMaxEnergy.GetGame() : gameBefore;
@@ -1057,15 +1177,12 @@ namespace BetterCheats::Panels::Movement
 			}
 			else if (raw == kRawMaxEnergy)
 			{
-				// No baseline to write back -- hand CurrentValue to whatever the game
-				// currently has (see g_composedMaxEnergy).
+				// No baseline to write back -- the undo entry holds the stock value.
 				SDK::UCrEnergyAttributeSet* energy =
 					BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_EnergyAttributes, character);
-				if (SDK::FGameplayAttributeData* maxEnergy = BetterCheats::Fields::CrEnergyAttributeSet_MaxEnergy.In(energy))
-				{
-					g_composedMaxEnergy.Release(energy, maxEnergy->CurrentValue);
-					BetterCheats::ClearComposeState(kMaxEnergyKey, &Session());
-				}
+				g_undo.UndoRow(energy, kMaxEnergyRow);
+				float unused = 0.0f;
+				g_composedMaxEnergy.Release(energy, unused);
 			}
 			else if (raw == kRawRegenDelay)
 			{
@@ -1825,6 +1942,12 @@ namespace BetterCheats::Panels::Movement
 	{
 		g_host.store(&host);
 
+		if (g_record.Open("Movement"))
+		{
+			Handover::InitBuiltIn(*g_record.Get());
+			g_record.Get()->owner = Handover::Owner::BuiltIn;
+		}
+
 		ModuleSetup::InitStore<MovementImport::GlobalPaths>(host, g_store, g_presets, "BestMovement-Presets.ini",
 		                                                    [](const MovementImport::GlobalPaths& paths, const MovementImport::LogFn& log)
 		                                                    { return MovementImport::ImportPresets(paths, log); });
@@ -1863,30 +1986,42 @@ namespace BetterCheats::Panels::Movement
 		// The loader's own RELOAD button runs PluginShutdown from its D3D Present
 		// hook, not the game thread Tick() recorded -- GetLocalCharacter() and
 		// every UObject touch below intermittently crash there (see player_lookup.h).
-		// Forget instead of Release: the session store still has whatever RestoreIfStale
-		// needs to undo a leftover write on the next activation, off-thread or not.
+		// Forget instead of Release: the four saved pairs are already in the session file, so
+		// the next start can put a leftover value back, off-thread or not.
 		if (!BetterCheats::IsGameThread())
 		{
+			g_undo.Drop();
 			for (int a = 0; a < kAttrCount; ++a)
 				g_composedAttrs[a].Forget();
 			g_composedMaxEnergy.Forget();
 			ForgetAltered();
 			g_noClipWanted.store(false);
 			g_store.Shutdown();
+			g_record.Close();
 			return;
 		}
 
+		if (Handover::Record* record = g_record.Get()) record->ownerShutdownBegan = true;
 		ReleaseValues();
+		if (Handover::Record* record = g_record.Get())
+		{
+			record->owner                = Handover::Owner::None;
+			record->ownerShutdownBegan   = false;
+			record->builtInKnowsHandover = false;
+		}
 		ForgetWish();
 		g_store.Shutdown();
+		g_record.Close();
 	}
 
 	void MovementModule::ForgetWorld()
 	{
 		g_store.StartUnsaved();
+		g_undo.Drop();
 		for (int a = 0; a < kAttrCount; ++a)
 			g_composedAttrs[a].Forget();
 		g_composedMaxEnergy.Forget();
+		g_composedCharacter = nullptr; // the next pawn gets its saved pairs checked, even at the same address
 		ForgetAltered();
 		g_noClipWanted.store(false);
 	}
@@ -1902,54 +2037,18 @@ namespace BetterCheats::Panels::Movement
 			SDK::ACrCharacterPlayerBase* altered = AlteredCharacter();
 			if (g_active && altered && (!character || character == altered)) Disable(altered);
 
-			// Same rule for the composed overrides: hand CurrentValue back only if
-			// it's still the same character/attribute-set combination they were
-			// captured against, otherwise just drop the state.
-			if (character && character == g_composedCharacter)
-			{
-				if (SDK::UCrMovementAttributeSet* set =
-				        BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_MovementAttributes, character))
-					for (const MoveBinding& b : kMoveBindings)
-					{
-						if (SDK::FGameplayAttributeData* attr = b.member->In(set)) g_composedAttrs[b.attr].Release(set, attr->CurrentValue);
-						BetterCheats::ClearComposeState(AttrComposeKey(b.attr), &Session());
-					}
-
-				if (SDK::UCrMovementSpeedMultiplierAttributeSet* set = BetterCheats::Fields::ValueOr(
-						BetterCheats::Fields::CrCharacterPlayerBase_MovementSpeedMultiplierAttributes, character))
-					for (const SpeedBinding& b : kSpeedBindings)
-					{
-						if (SDK::FGameplayAttributeData* attr = b.member->In(set)) g_composedAttrs[b.attr].Release(set, attr->CurrentValue);
-						BetterCheats::ClearComposeState(AttrComposeKey(b.attr), &Session());
-					}
-
-				if (SDK::UCrGemAttributeSet* set =
-				        BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_GemAttributes, character))
-					for (const GemBinding& b : kGemBindings)
-					{
-						if (SDK::FGameplayAttributeData* attr = b.member->In(set)) g_composedAttrs[b.attr].Release(set, attr->CurrentValue);
-						BetterCheats::ClearComposeState(AttrComposeKey(b.attr), &Session());
-					}
-
-				SDK::UCrEnergyAttributeSet* energy =
-					BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_EnergyAttributes, character);
-				if (SDK::FGameplayAttributeData* maxEnergy = BetterCheats::Fields::CrEnergyAttributeSet_MaxEnergy.In(energy))
-				{
-					g_composedMaxEnergy.Release(energy, maxEnergy->CurrentValue);
-					BetterCheats::ClearComposeState(kMaxEnergyKey, &Session());
-				}
-			}
-			else
-			{
-				for (int a = 0; a < kAttrCount; ++a)
-					g_composedAttrs[a].Forget();
-				g_composedMaxEnergy.Forget();
-			}
+			// Everything the attribute rows changed goes back through the undo list. It finds
+			// each value through the object that holds it, so a pawn that was replaced since is
+			// simply dropped.
+			g_undo.UndoAll();
+			for (int a = 0; a < kAttrCount; ++a)
+				g_composedAttrs[a].Forget();
+			g_composedMaxEnergy.Forget();
 
 			// The raw component and actor fields are written straight into the game's
 			// objects, so a section switched off at runtime and a RELOAD have to put
 			// them back themselves; the saved values are applied again on init.
-			// MaxEnergy was handed back with the composed overrides above.
+			// MaxEnergy was handed back with the undo list above.
 			if (character)
 				for (int r = 0; r < kRawCount; ++r)
 				{
@@ -2000,10 +2099,12 @@ namespace BetterCheats::Panels::Movement
 				if (!altered || (character && character != altered)) ForgetAltered();
 			}
 
-			// Same idea for the composed GAS/Max Energy overrides -- drop them before
-			// anything below tries to Apply/Release against an attribute set that no
-			// longer belongs to the current pawn.
-			ForgetComposedIfCharacterChanged(character);
+			// Same idea for the composed GAS/Max Energy overrides and the undo list.
+			if (!BeginCharacter(character))
+			{
+				RefreshSnapshot(nullptr);
+				return;
+			}
 
 			if (!character)
 			{

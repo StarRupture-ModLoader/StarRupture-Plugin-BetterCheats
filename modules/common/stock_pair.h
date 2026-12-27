@@ -1,5 +1,7 @@
 #pragma once
 
+#include "json.hpp"
+
 #include <cstdint>
 
 // The saved pair for the four values the game writes into its own save file (Move Speed, its
@@ -80,6 +82,56 @@ namespace BetterCheats::Handover
 		}
 		r.outcome = PairOutcome::Found;
 		return r;
+	}
+
+	// The pair as the session file keeps it: {"stock": 1.0, "written": [1.5, 2.0]}. A pair with
+	// an empty list is cleared; it reads back as not valid.
+	inline nlohmann::json PairToJson(const StockPair& pair)
+	{
+		nlohmann::json list = nlohmann::json::array();
+		for (int i = 0; i < pair.count; ++i)
+			list.push_back(pair.written[i]);
+		return { { "stock", pair.stock }, { "written", list } };
+	}
+
+	// Anything that is not that shape, or has no written value, is a pair that is not valid.
+	inline StockPair PairFromJson(const nlohmann::json& j)
+	{
+		StockPair pair;
+		if (!j.is_object()) return pair;
+		const auto stock   = j.find("stock");
+		const auto written = j.find("written");
+		if (stock == j.end() || !stock->is_number() || written == j.end() || !written->is_array()) return pair;
+		pair.stock = stock->get<float>();
+		for (const nlohmann::json& v : *written)
+		{
+			if (!v.is_number()) continue;
+			const float f = v.get<float>();
+			if (pair.Has(f)) continue;
+			if (pair.count == kStockPairMax) break;
+			pair.written[pair.count++] = f;
+		}
+		pair.valid = pair.count > 0;
+		return pair;
+	}
+
+	// The old per-row file record (stored flag, the game's value before our write, the value we
+	// wrote) as a pair with one written value. Not valid when the record was not stored.
+	inline StockPair PairFromOldRecord(bool stored, float game, float written)
+	{
+		StockPair pair;
+		if (!stored) return pair;
+		pair.valid      = true;
+		pair.stock      = game;
+		pair.written[0] = written;
+		pair.count      = 1;
+		return pair;
+	}
+
+	inline void ClearPair(StockPair& pair)
+	{
+		pair.valid = false;
+		pair.count = 0;
 	}
 
 	// Releasing or resetting a row does not clear the pair: the game's save may still hold the

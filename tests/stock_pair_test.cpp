@@ -116,6 +116,51 @@ namespace
 		CHECK(list.UndoRow(rig, id, "a") == UndoList::RowUndo::Gone && list.Empty());
 	}
 
+	void PairFile()
+	{
+		// The pair as the session file keeps it, and back.
+		StockPair pair;
+		NoteWrite(pair, 1.0f, 1.5f);
+		NoteWrite(pair, 1.0f, 0.1f);
+		const nlohmann::json j = PairToJson(pair);
+		CHECK(j.at("stock") == 1.0f && j.at("written").size() == 2);
+		const StockPair back = PairFromJson(nlohmann::json::parse(j.dump()));
+		CHECK(back.valid && back.stock == 1.0f && back.count == 2 && back.Has(1.5f) && back.Has(0.1f));
+
+		// Not valid: missing, wrong shape, no written value, a cleared pair.
+		CHECK(!PairFromJson(nlohmann::json()).valid);
+		CHECK(!PairFromJson(nlohmann::json::parse("{\"stock\":1.0}")).valid);
+		CHECK(!PairFromJson(nlohmann::json::parse("{\"stock\":\"x\",\"written\":[2.0]}")).valid);
+		CHECK(!PairFromJson(nlohmann::json::parse("{\"stock\":1.0,\"written\":[]}")).valid);
+		ClearPair(pair);
+		CHECK(!PairFromJson(PairToJson(pair)).valid);
+
+		// A longer or repeated list in the file keeps what fits, once each.
+		const StockPair dup = PairFromJson(nlohmann::json::parse("{\"stock\":1.0,\"written\":[2.0,2.0,3.0,\"x\"]}"));
+		CHECK(dup.valid && dup.count == 2 && dup.Has(2.0f) && dup.Has(3.0f));
+		nlohmann::json many = { { "stock", 1.0f }, { "written", nlohmann::json::array() } };
+		for (int i = 0; i < kStockPairMax + 4; ++i)
+			many["written"].push_back(static_cast<float>(i + 2));
+		CHECK(PairFromJson(many).count == kStockPairMax);
+
+		// A pair read back behaves like the one that was saved: restart restore.
+		StockPair saved;
+		NoteWrite(saved, 1.0f, 2.0f);
+		const PairResult r = CheckPair(false, PairFromJson(PairToJson(saved)), 2.0f);
+		CHECK(r.outcome == PairOutcome::Restored && r.restoreTo == 1.0f);
+	}
+
+	void OldRecord()
+	{
+		// The old per-row record becomes a pair with one written value; a record that was
+		// not stored is no pair.
+		const StockPair old = PairFromOldRecord(true, 1.0f, 2.5f);
+		CHECK(old.valid && old.stock == 1.0f && old.count == 1 && old.Has(2.5f));
+		CHECK(CheckPair(false, old, 2.5f).outcome == PairOutcome::Restored);
+		CHECK(CheckPair(false, old, 1.7f).outcome == PairOutcome::Found);
+		CHECK(!PairFromOldRecord(false, 1.0f, 2.5f).valid);
+	}
+
 	void SharedBlock()
 	{
 		// Each copy opens, writes, closes in turn; the block lives until the process ends.
@@ -143,6 +188,8 @@ int RunStockPairTest()
 	PairCrashSteps();
 	PairListLimit();
 	RowUndo();
+	PairFile();
+	OldRecord();
 	SharedBlock();
 
 	if (g_failed)

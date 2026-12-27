@@ -120,6 +120,21 @@ namespace BetterCheats
 			return m_list.Write(m_store, IdOf(obj), row, value);
 		}
 
+		// The same, with `before(stock, value)` run after the entry is prepared and before the game
+		// value is written: the entry's stock is known by then. Not run when the object fails the
+		// identity check (nothing is written then).
+		template <class T, class Before>
+		Handover::Prepared Write(SDK::UObject* obj, T* slot, const std::string& row, float value, SlotKind kind, Before&& before)
+		{
+			Bind(obj, slot, row, kind);
+			const Id                 id = IdOf(obj);
+			const Handover::Prepared p  = m_list.Prepare(m_store, id, row, value);
+			if (p == Handover::Prepared::Gone) return p;
+			before(m_list.Find(id, row)->stock, value);
+			m_store.Write(id, row, value);
+			return p;
+		}
+
 		// The stock value for a row on an object: the entry's if there is one, else the live value.
 		float StockOr(SDK::UObject* obj, const std::string& row, float live) const
 		{
@@ -150,12 +165,20 @@ namespace BetterCheats
 		Store              m_store;
 	};
 
+	// The default `before` of ApplyUndoRow: nothing to do ahead of the game write.
+	struct NoBefore
+	{
+		void operator()(float /*stock*/, float /*value*/) const {}
+	};
+
 	// ApplyComposedRow for a row that keeps its stock in an undo list instead of the settings
 	// file: the composed value is worked out on a copy, and a change goes to the game only
 	// through the list (entry first, then the value). Switching the row off undoes its entry.
-	inline ComposeStep ApplyUndoRow(GameUndo& undo, ComposedAttribute& composed, SDK::UObject* obj, const void* owner, float& value,
-	                                const std::string& row, bool active, float amount, ComposedAttribute::Mode mode, float minValue,
-	                                float maxValue, const float* baseValue = nullptr)
+	// `before(stock, value)` runs ahead of each game write (see GameUndo::Write).
+	template <class Before = NoBefore>
+	ComposeStep ApplyUndoRow(GameUndo& undo, ComposedAttribute& composed, SDK::UObject* obj, const void* owner, float& value,
+	                         const std::string& row, bool active, float amount, ComposedAttribute::Mode mode, float minValue,
+	                         float maxValue, const float* baseValue = nullptr, Before&& before = Before{})
 	{
 		const bool  wasActive     = composed.IsActive();
 		const float previousWrite = composed.GetWritten();
@@ -165,7 +188,7 @@ namespace BetterCheats
 		{
 			float next = value;
 			composed.Apply(owner, next, baseValue, amount, mode, minValue, maxValue);
-			if (next != value) undo.Write(obj, &value, row, next);
+			if (next != value) undo.Write(obj, &value, row, next, SlotKind::Float, before);
 		}
 		else
 		{
