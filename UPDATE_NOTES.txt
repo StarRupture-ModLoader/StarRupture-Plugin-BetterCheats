@@ -16,4 +16,6 @@
 - Fixes: Keep ammo stocked now stocks up again when you change "Clips to keep in reserve", and "[restocking]" shows only while rounds are being added.
 - Fixes: Max Health and attribute locks no longer carry over from the previous world when you go through the main menu.
 - Removed the "Keep it out of my inventory" option; it never worked. Ammo is always added to the visible inventory.
+- Fixes: Move Speed Cap and Floor now read as plain numbers and show "off" until you change them, with the stock values (10.00 and 0.00) in their tooltips. The Cap can only lower the game's cap, and the Floor sets the game's minimum value directly.
+- Sonic Mode no longer lowers the speed cap. Presets you saved yourself are unchanged.
 - Needs Mod Loader 1.24.0 or newer
