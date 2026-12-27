@@ -120,6 +120,37 @@ int RunCheatMathTest()
 	// Hot reload into a running world resolves its own name in the gameplay world.
 	CHECK(ShouldApplySessionConfig(true, "Rel128"));
 
+	// The speed log's settle window keeps the peak horizontal speed and is due one
+	// second after the gait changed; a new gait drops the window and starts again.
+	{
+		SpeedSettleWindow w;
+		CHECK(!w.Due(0));
+		w.Observe(0, 1000);
+		w.AddSample(3.0f, 4.0f);
+		w.AddSample(1.0f, 0.0f);
+		CHECK(!w.Due(1999));
+		CHECK(w.Due(2000));
+		CHECK(std::fabs(w.Peak() - 5.0f) < 0.0001f);
+		w.Observe(0, 2500); // same gait: the window stays
+		CHECK(w.Due(2500));
+		w.Close();
+		CHECK(!w.Due(9000)); // one line per change
+		w.Observe(0, 9000);
+		CHECK(!w.Due(9000));
+		w.Observe(2, 9100); // new gait
+		CHECK(!w.Due(9200));
+		CHECK(w.Peak() == 0.0f);
+		w.Observe(1, 9500); // changed again before it was due: dropped, new start
+		w.AddSample(0.0f, 2.0f);
+		CHECK(!w.Due(10499));
+		CHECK(w.Due(10500));
+		CHECK(w.Peak() == 2.0f);
+		SpeedSettleWindow still;
+		still.Observe(2, 100); // did not move
+		CHECK(still.Due(1100));
+		CHECK(still.Peak() == 0.0f);
+	}
+
 	if (g_failed)
 	{
 		std::printf("%d check(s) failed\n", g_failed);
