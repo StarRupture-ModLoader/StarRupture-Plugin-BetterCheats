@@ -1,6 +1,7 @@
 #include "session_config.h"
 #include "plugin_helpers.h"
 #include "aob_patterns.h"
+#include "cheat_math.h"
 
 #include "Chimera_classes.hpp"
 #include "Engine_classes.hpp"
@@ -192,16 +193,28 @@ namespace BetterCheats::SessionConfig
 		++g_generation;
 	}
 
-	void Reload()
+	bool Reload(bool isMainWorld)
 	{
+		// The menu world keeps the old session as it is: no name read, no flush, no switch.
+		if (!isMainWorld)
+		{
+#ifdef BETTERCHEATS_DEV_LOGS
+			LOG_INFO("[dev] session apply skipped: reason=main-menu name=''");
+#endif
+			return false;
+		}
+
 		// Flush whatever the OUTGOING session left dirty before switching --
 		// otherwise the g_data reset below silently drops an edit that was
 		// still waiting out the debounce window.
 		Commit(true);
 
 		std::string sessionName = ResolveSessionName();
-		if (sessionName.empty())
+		if (!ShouldApplySessionConfig(isMainWorld, sessionName))
 		{
+#ifdef BETTERCHEATS_DEV_LOGS
+			LOG_INFO("[dev] session apply skipped: reason=empty-name name=''");
+#endif
 			LOG_INFO("SessionConfig: no session name — settings are not saved until a named session loads.");
 			// An unsaved config that is already running keeps what was staged in it.
 			bool unsaved = false;
@@ -210,7 +223,7 @@ namespace BetterCheats::SessionConfig
 				unsaved = g_loaded && g_sessionName.empty();
 			}
 			if (!unsaved) StartUnsaved();
-			return;
+			return false;
 		}
 
 		std::lock_guard<std::mutex> lock(g_mutex);
@@ -253,6 +266,7 @@ namespace BetterCheats::SessionConfig
 		g_loaded = true;
 		++g_generation;
 		LOG_INFO("SessionConfig: loaded session '%s' (%s).", g_sessionName.c_str(), configPath.c_str());
+		return true;
 	}
 
 	bool IsLoaded()

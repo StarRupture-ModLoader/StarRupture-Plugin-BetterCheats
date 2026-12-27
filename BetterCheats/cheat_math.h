@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <string>
 
 // Small numeric helpers shared by every feature module that checks whether a
 // slider/attribute has been touched, or clamps a value pulled out of an
@@ -94,5 +95,29 @@ namespace BetterCheats
 	inline bool IsRestockingNow(unsigned long long lastAddMs, unsigned long long nowMs)
 	{
 		return lastAddMs != 0 && nowMs >= lastAddMs && nowMs - lastAddMs < kRestockTagMs;
+	}
+
+	// Why a session's saved config is not applied, or None when it is.
+	enum class SessionSkip
+	{
+		None,
+		MainMenu,  // not the gameplay world: the menu world has no session of its own
+		EmptyName, // the gameplay world has no save name yet, so there is no file to read
+	};
+
+	// Whether a session's saved config may be loaded and applied now. The main
+	// menu world fires the same load-complete event as a save, but the name the
+	// game instance holds there is still the previous world's, so it is never read.
+	// `name` is the session name resolved in a gameplay world (empty at the menu).
+	inline SessionSkip SessionApplySkipReason(bool isMainWorld, const std::string& name)
+	{
+		if (!isMainWorld) return SessionSkip::MainMenu;
+		if (name.empty()) return SessionSkip::EmptyName;
+		return SessionSkip::None;
+	}
+
+	inline bool ShouldApplySessionConfig(bool isMainWorld, const std::string& name)
+	{
+		return SessionApplySkipReason(isMainWorld, name) == SessionSkip::None;
 	}
 }

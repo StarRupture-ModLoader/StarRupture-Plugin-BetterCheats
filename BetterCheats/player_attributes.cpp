@@ -655,9 +655,35 @@ namespace BetterCheats::Panels::Attributes
 			LOG_WARN("UCrUW_HealthHud::SetupProgressBar unresolved — HUD will not refresh immediately.");
 	}
 
+	static void DropQueuedEdits();
+
+#ifdef BETTERCHEATS_DEV_LOGS
+	// Names what a session apply is about to throw away; silent when nothing is queued.
+	static void LogQueuedEditsDropped()
+	{
+		std::lock_guard<std::mutex> lock(g_pendingMutex);
+		int                         locks = 0;
+		for (const PendingEdit& edit : g_pendingValue)
+			if (edit.pending) ++locks;
+		if (!locks && !g_pendingMaxHealth.pending) return;
+
+		char health[32]   = "none";
+		char lockText[16] = "none";
+		if (g_pendingMaxHealth.pending) std::snprintf(health, sizeof(health), "%.0f", g_pendingMaxHealth.value);
+		if (locks) std::snprintf(lockText, sizeof(lockText), "%d", locks);
+		LOG_INFO("[dev] session apply dropped queued edits: maxHealth=%s lock=%s", health, lockText);
+	}
+#endif
+
 	void ApplySavedConfig()
 	{
 		if (!SessionConfig::IsLoaded()) return;
+
+		// What the previous session left queued must not reach this session's pawn.
+#ifdef BETTERCHEATS_DEV_LOGS
+		LogQueuedEditsDropped();
+#endif
+		DropQueuedEdits();
 
 		for (int i = 0; i < kAttrCount; ++i)
 		{

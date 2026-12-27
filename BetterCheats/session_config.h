@@ -24,7 +24,11 @@ namespace BetterCheats::SessionConfig
 	// whatever the PREVIOUS session left dirty before switching, so a session
 	// change never silently drops an edit that hadn't been written yet.
 	// With no session name, it runs unsaved (see StartUnsaved).
-	void Reload();
+	// `isMainWorld` is whether the gameplay world is the one running. The main
+	// menu world fires the same event, and the game instance still holds the
+	// previous world's name there, so nothing is read or loaded for it.
+	// Returns whether the saved config may now be applied (see ShouldApplySessionConfig).
+	bool Reload(bool isMainWorld);
 
 	// True once Reload() has resolved a session and loaded (or created) its config.
 	bool IsLoaded();
