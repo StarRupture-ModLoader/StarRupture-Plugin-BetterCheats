@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 // Small numeric helpers shared by every feature module that checks whether a
 // slider/attribute has been touched, or clamps a value pulled out of an
@@ -26,6 +27,17 @@ namespace BetterCheats
 	inline bool OwesStockRestore(float multiplier)
 	{
 		return !DiffersFromDefault(multiplier, 1.0f);
+	}
+
+	// Older builds copied Move Speed into the Walk row as well, and the game
+	// already applies Move Speed to walking. A Walk value saved without a schema
+	// marker that equals the saved Move Speed is that copy; one that differs is the
+	// player's own setting. An absent row, or a value that is not a number, is
+	// never a copy.
+	inline bool IsCascadedCopy(std::optional<float> raw, float attr)
+	{
+		if (!raw || !std::isfinite(*raw) || !std::isfinite(attr)) return false;
+		return !DiffersFromDefault(*raw, attr);
 	}
 
 	// Seconds a held value must stay unchanged by the game before the repair

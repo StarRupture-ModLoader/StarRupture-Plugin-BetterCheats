@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 #include <initializer_list>
+#include <optional>
 
 using namespace BetterCheats;
 
@@ -29,6 +30,28 @@ int RunCheatMathTest()
 	// The restore check and the "row is active" check never agree on one value.
 	for (const float v : { 0.0f, 0.5f, 0.9999f, 1.0f, 1.00005f, 1.0002f, 2.0f })
 		CHECK(OwesStockRestore(v) != DiffersFromDefault(v, 1.0f));
+
+	// A Walk value saved by an older build that equals Move Speed is the copy the
+	// cascade wrote; one the player set apart from it is kept.
+	CHECK(IsCascadedCopy(1.15f, 1.15f));
+	CHECK(IsCascadedCopy(1.15f, 1.15005f));
+	CHECK(IsCascadedCopy(5.0f, 5.0f));
+	CHECK(!IsCascadedCopy(1.25f, 1.15f));
+	CHECK(!IsCascadedCopy(1.0f, 1.15f));
+	CHECK(!IsCascadedCopy(1.15f, 1.0f));
+	CHECK(!IsCascadedCopy(1.1501f, 1.15f));
+	// No stored Walk row: nothing to drop.
+	CHECK(!IsCascadedCopy(std::nullopt, 1.15f));
+	CHECK(!IsCascadedCopy(std::nullopt, 1.0f));
+	// Both at 1.0: a copy, and dropping it changes nothing.
+	CHECK(IsCascadedCopy(1.0f, 1.0f));
+	// Not numbers are never a copy, so the load's own clamp deals with them.
+	const float nan = std::nanf("");
+	const float inf = HUGE_VALF;
+	CHECK(!IsCascadedCopy(nan, 1.15f));
+	CHECK(!IsCascadedCopy(1.15f, nan));
+	CHECK(!IsCascadedCopy(nan, nan));
+	CHECK(!IsCascadedCopy(inf, inf));
 
 	// A held value the game changed is written again; one it left alone is not.
 	CHECK(!ShouldReapplyHeld(9999.0f, 9999.0f, 5.0f, 0));

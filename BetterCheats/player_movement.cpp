@@ -21,6 +21,7 @@
 #include <cstdio>
 #include <cstring>
 #include <mutex>
+#include <optional>
 #include <string>
 
 // No-clip is the classic UE ghost cheat, done entirely through the generated
@@ -626,7 +627,7 @@ namespace BetterCheats::Panels::Movement
 
 		const RawDef kRaws[kRawCount] = {
 			{ "Walk", "normalSpeed", 0.10f, 10.0f,
-			  "Base ground speed. The sprint state machine feeds this into the\nmovement component every frame, so this is the value worth changing\nrather than fighting MaxWalkSpeed directly." },
+			  "Base ground speed, a second multiplier on top of Move Speed (1.10x on\neach walks 1.21x). The sprint state machine feeds it into the movement\ncomponent every frame." },
 			{ "Sprint", "sprintSpeed", 0.10f, 10.0f, "Speed while sprinting." },
 			{ "Crouch", "crouchSpeed", 0.10f, 10.0f, "Speed while crouched." },
 			{ "Aiming", "adsSpeed", 0.10f, 10.0f, "Speed while aiming down sights." },
@@ -1017,8 +1018,7 @@ namespace BetterCheats::Panels::Movement
 			    { kAttrDodgeCost, 0.50f },
 			    { kAttrStaminaRegen, 1.75f },
 			    { kAttrSlideStaminaRegen, 1.75f } },
-			  { { kRawNormalSpeed, 1.25f },
-			    { kRawSprintSpeed, 1.25f },
+			  { { kRawSprintSpeed, 1.25f },
 			    { kRawJumpZ, 1.35f },
 			    { kRawDashCooldown, 0.60f },
 			    { kRawSlideMaxSpeed, 1.25f },
@@ -1034,8 +1034,7 @@ namespace BetterCheats::Panels::Movement
 			    { kAttrSprintSpeed, 5.00f },
 			    { kAttrZiplineSpeed, 3.00f },
 			    { -1, 0.0f } },
-			  { { kRawNormalSpeed, 5.00f },
-			    { kRawSprintSpeed, 5.00f },
+			  { { kRawSprintSpeed, 5.00f },
 			    { kRawCrouchSpeed, 3.00f },
 			    { kRawAccel, 3.00f },
 			    { kRawMaxAccel, 3.00f },
@@ -1099,12 +1098,14 @@ namespace BetterCheats::Panels::Movement
 		}
 
 		// A headline attribute whose game-side effect actually comes from raw fields
-		// carries those fields with it. Move Speed drives the gait speeds; Zipline
-		// Speed drives the rider's zipline speed, which the game takes from the
-		// movement component rather than from ZiplineSpeedMultiplier. A master
-		// multiplier that left them behind would look applied and do nothing. Each
-		// one stays editable afterwards.
-		const int     kCascadeMoveSpeed[]       = { kRawNormalSpeed, kRawSprintSpeed, kRawCrouchSpeed, kRawADSSpeed };
+		// carries those fields with it. Move Speed carries the sprint, crouch and
+		// aiming speeds; Zipline Speed drives the rider's zipline speed, which the
+		// game takes from the movement component rather than from
+		// ZiplineSpeedMultiplier. A master multiplier that left them behind would
+		// look applied and do nothing. Each one stays editable afterwards. Walk is
+		// left out of Move Speed: the game already applies Move Speed to walking, so
+		// a copy in the Walk row would apply it twice.
+		const int     kCascadeMoveSpeed[]       = { kRawSprintSpeed, kRawCrouchSpeed, kRawADSSpeed };
 		const int     kCascadeZiplineSpeed[]    = { kRawZipSpeed };
 		constexpr int kCascadeMoveSpeedCount    = static_cast<int>(sizeof(kCascadeMoveSpeed) / sizeof(kCascadeMoveSpeed[0]));
 		constexpr int kCascadeZiplineSpeedCount = static_cast<int>(sizeof(kCascadeZiplineSpeed) / sizeof(kCascadeZiplineSpeed[0]));
@@ -1155,7 +1156,30 @@ namespace BetterCheats::Panels::Movement
 		// ---------------------------------------------------------------------
 
 		constexpr const char* kMovementPresetGroup = "Movement";
-		constexpr int         kMovementFieldCount  = static_cast<int>(kAttrCount) + static_cast<int>(kRawCount);
+		// The last field of a saved preset is the schema marker, so the count is one
+		// past the rows.
+		constexpr int kMovementFieldCount = static_cast<int>(kAttrCount) + static_cast<int>(kRawCount) + 1;
+
+		// Which build wrote the saved values. Builds before 1 wrote no marker and
+		// copied Move Speed into the Walk row as well (see IsCascadedCopy). The
+		// session file holds it under kSchemaConfigKey, a saved preset as a field.
+		constexpr float       kMovementSchema  = 1.0f;
+		constexpr const char* kSchemaConfigKey = "playerMovement.schema";
+		constexpr const char* kSchemaPresetKey = "schema";
+
+		PluginPresets::RowState s_movementPresetRow;
+
+		// What the selected saved preset itself stores under key, or nothing when it
+		// has no such line: Get leaves a missing key at the seeded live value, so the
+		// fields handed to ApplyMovementFields cannot tell. Only the saved presets
+		// row applies a saved preset, with its selection already set.
+		std::optional<float> StoredPresetValue(const char* key)
+		{
+			PluginPresets::Field probe{ key, std::nanf("") };
+			BetterCheats::g_presets.Get(kMovementPresetGroup, s_movementPresetRow.selected, &probe, 1);
+			if (std::isnan(probe.value)) return std::nullopt;
+			return probe.value;
+		}
 
 		// kAttrs[kAttrSprintSpeed].key and kRaws[kRawSprintSpeed].key are both
 		// the bare string "sprintSpeed" (the GAS multiplier and the raw
@@ -1176,6 +1200,7 @@ namespace BetterCheats::Panels::Movement
 				out[a] = { kAttrs[a].key, g_attrValues[a].load() };
 			for (int r = 0; r < kRawCount; ++r)
 				out[kAttrCount + r] = { MovementRawPresetKey(r), g_rawValues[r].load() };
+			out[kMovementFieldCount - 1] = { kSchemaPresetKey, kMovementSchema };
 		}
 
 		void ApplyMovementFields(const PluginPresets::Field* fields, int count)
@@ -1185,9 +1210,15 @@ namespace BetterCheats::Panels::Movement
 				g_attrValues[a].store(fields[a].value);
 				SessionConfig::Set(AttrConfigKey(kAttrs[a].key), fields[a].value);
 			}
+			// A preset saved before the marker holds the Walk copy of Move Speed too.
+			const bool legacy = !StoredPresetValue(kSchemaPresetKey);
 			for (int r = 0; r < kRawCount && (kAttrCount + r) < count; ++r)
 			{
-				StoreRaw(r, fields[kAttrCount + r].value);
+				float value = fields[kAttrCount + r].value;
+				if (legacy && r == kRawNormalSpeed &&
+				    BetterCheats::IsCascadedCopy(StoredPresetValue(MovementRawPresetKey(r)), fields[kAttrMoveSpeed].value))
+					value = 1.0f;
+				StoreRaw(r, value);
 			}
 			LOG_INFO("Movement: applied a saved preset.");
 		}
@@ -1238,8 +1269,6 @@ namespace BetterCheats::Panels::Movement
 			}
 			snprintf(out, cap, "Custom");
 		}
-
-		PluginPresets::RowState s_movementPresetRow;
 
 		// One row: label (dimmed at default, + optional disclosure arrow/indent) +
 		// live-values readout + joined slider/box + drawn reset button -- see
@@ -1778,6 +1807,22 @@ namespace BetterCheats::Panels::Movement
 			if (value < kAttrs[a].minValue) value = kAttrs[a].minValue;
 			if (value > kAttrs[a].maxValue) value = kAttrs[a].maxValue;
 			g_attrValues[a].store(value);
+		}
+
+		// Values saved before the schema marker hold the Walk copy of Move Speed that
+		// the game applies a second time. Drop it from the file, once, then mark the
+		// session as current.
+		if (SessionConfig::Get(kSchemaConfigKey, 0.0f).get<float>() < kMovementSchema)
+		{
+			const std::string    walkKey = RawConfigKey(kRaws[kRawNormalSpeed].key);
+			const nlohmann::json stored  = SessionConfig::Get(walkKey, nullptr);
+			if (BetterCheats::IsCascadedCopy(stored.is_number() ? std::optional<float>(stored.get<float>()) : std::nullopt,
+			                                 g_attrValues[kAttrMoveSpeed].load()))
+			{
+				SessionConfig::Remove(walkKey);
+				LOG_INFO("Movement: dropped the saved Walk copy of Move Speed.");
+			}
+			SessionConfig::Set(kSchemaConfigKey, kMovementSchema);
 		}
 
 		// Raw multipliers, plus the stock baseline they multiply. Restoring a persisted
