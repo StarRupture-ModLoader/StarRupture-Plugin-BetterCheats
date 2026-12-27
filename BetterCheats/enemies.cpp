@@ -604,43 +604,6 @@ namespace BetterCheats::Panels::Enemies
 		g_snapshot.count = static_cast<int>(g_enemies.size());
 	}
 
-	void PrepareHealthReads(float deltaSeconds)
-	{
-		// Called by the weapon hit tracker, which runs whether or not this feature is on.
-		if (!Features::Usable(Features::Enemies)) return;
-		static float cooldown = 0.0f;
-		cooldown -= deltaSeconds;
-		if (g_entitySubsystem.Get() && g_actorSubsystem.Get()) return;
-		if (cooldown > 0.0f) return;
-		cooldown = 1.0f;
-		try
-		{
-			RescanMassSubsystems();
-		}
-		catch (...)
-		{
-			LOG_WARN("Enemies: exception resolving Mass subsystems.");
-		}
-	}
-
-	bool TryReadMassHealth(SDK::AActor* actor, float& hp)
-	{
-		if (!Features::Usable(Features::Enemies)) return false;
-		if (!actor || !actor->IsA(SDK::AMassEnemyCharacterBase::StaticClass())) return false;
-		try
-		{
-			const void*  fragment = ResolveHealthFragment(static_cast<SDK::AMassEnemyCharacterBase*>(actor));
-			const float* value    = BetterCheats::Fields::MassEnemyHealthFragment_HP.In(fragment);
-			if (!value) return false;
-			hp = *value;
-			return true;
-		}
-		catch (...)
-		{
-			return false;
-		}
-	}
-
 	void ApplySavedConfig()
 	{
 		if (!SessionConfig::IsLoaded()) return;
