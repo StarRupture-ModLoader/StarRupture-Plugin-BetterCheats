@@ -50,10 +50,11 @@ namespace
 	public:
 		FakeOps(int section, Log& log) : m_section(section), m_log(log) {}
 
-		bool                  enabled   = true;
-		bool                  supported = true;
-		int                   failKind  = -1; // a StepKind that fails every time
-		std::function<void()> onUnmap;
+		bool                          enabled   = true;
+		bool                          supported = true;
+		int                           failKind  = -1; // a StepKind that fails every time
+		std::function<void()>         onUnmap;
+		std::function<void(StepKind)> onStep; // after each game step that succeeded
 
 		bool Enabled() override { return enabled; }
 		bool Supported() override { return supported; }
@@ -86,6 +87,7 @@ namespace
 			m_log.entries.push_back(e);
 			const bool fails = m_log.calls++ == m_log.failCall || failKind == static_cast<int>(kind);
 			if (fails && m_log.throws) throw 1;
+			if (!fails && onStep) onStep(kind);
 			return !fails;
 		}
 
@@ -303,6 +305,43 @@ namespace
 		off.movement.Tick();
 		CHECK(Seen(off.log) == Expected(ReleasePlan(0), 1) && off.rec[0].owner == Owner::None);
 		CHECK(off.Ui(0).owner == Who::Nobody && off.Ui(0).msg == Msg::None);
+	}
+
+	// A section switched off while it is handed over: the undo list puts the game's own value back,
+	// the reason is the section being off, and nothing takes the section again.
+	void SectionOffWhileHandedOver()
+	{
+		Rig   rig;
+		float game        = 1.0f; // one value of the fake game
+		float stock       = 0.0f;
+		rig.ops[1].onStep = [&](StepKind kind)
+		{
+			if (kind == StepKind::RecordStock) stock = game;
+			if (kind == StepKind::ApplyValues) game = stock * 2.0f;
+			if (kind == StepKind::UndoList) game = stock;
+		};
+
+		rig.weapons.Tick();
+		CHECK(rig.rec[1].owner == Owner::BuiltIn && rig.weapons.LastRelease() == ReleaseReason::None);
+		CHECK(game == 2.0f);
+
+		rig.ClearLog();
+		rig.ops[1].enabled = false;
+		rig.weapons.Tick();
+		CHECK(Seen(rig.log) == Expected(ReleasePlan(1), 2));
+		CHECK(game == 1.0f);
+		CHECK(rig.weapons.LastRelease() == ReleaseReason::SectionOff);
+		CHECK(rig.rec[1].owner == Owner::None);
+		CHECK(rig.Ui(1).owner == Who::Nobody && rig.Ui(1).msg == Msg::None);
+
+		rig.ClearLog();
+		for (int i = 0; i < 3; ++i)
+			rig.weapons.Tick();
+		rig.weapons.OnNewSave();
+		rig.weapons.OnNewCharacter();
+		CHECK(rig.log.entries.empty());
+		CHECK(rig.rec[1].owner == Owner::None && rig.weapons.LastRelease() == ReleaseReason::None);
+		CHECK(game == 1.0f);
 	}
 
 	void NewSaveAndCharacter()
@@ -881,6 +920,7 @@ int RunHandoverRuntimeTest()
 	MsgTable();
 	TakeOrder();
 	ReleaseOrder();
+	SectionOffWhileHandedOver();
 	NewSaveAndCharacter();
 	OwnsFollowsTheRecord();
 	ShutdownOrder();
