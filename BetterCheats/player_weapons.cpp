@@ -1525,8 +1525,66 @@ namespace BetterCheats::Panels::Weapons
 			ownerRef.Set(current);
 		}
 
-		void ReleaseMagazineIfOwnerChanged(SDK::UCrWeaponItemDataBase* current)
+#ifdef BETTERCHEATS_DEV_LOGS
+		// What the magazine release is about to see, read before it acts: the
+		// release only writes the stock value back while our last write is still
+		// sitting on the asset the compose state was captured against.
+		struct MagazineTrace
 		{
+			std::string weapon;
+			const char* owner   = "none";
+			const char* skipped = "no-owner"; // null when the release will write
+			float       value   = 0.0f;
+			float       written = 0.0f;
+			float       game    = 0.0f;
+		};
+
+		MagazineTrace TraceMagazineRelease()
+		{
+			MagazineTrace trace;
+			trace.written                     = g_composedMagazine.GetWritten();
+			trace.game                        = g_composedMagazine.GetGame();
+			SDK::UCrWeaponItemDataBase* owner = g_magazineOwner.Get();
+			if (!owner) return trace;
+
+			try
+			{
+				trace.weapon = owner->GetName();
+				trace.value  = BetterCheats::Fields::Ref(
+					BetterCheats::Fields::ScalableValue(BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, owner));
+			}
+			catch (...)
+			{
+				trace.weapon = "?";
+			}
+			trace.owner   = g_composedMagazine.GetOwner() == owner ? "match" : "changed";
+			trace.skipped = !g_composedMagazine.IsActive()           ? "inactive"
+			                : g_composedMagazine.GetOwner() != owner ? "owner-changed"
+			                : trace.value != trace.written           ? "value-differs"
+			                                                         : nullptr;
+			return trace;
+		}
+
+		void LogMagazineRelease(const char* path, const MagazineTrace& trace)
+		{
+			char restored[48];
+			if (trace.skipped)
+				snprintf(restored, sizeof(restored), "skipped:%s", trace.skipped);
+			else
+				snprintf(restored, sizeof(restored), "%.2f", static_cast<double>(trace.game));
+			LOG_INFO("[dev] magazine release: path=%s owner=%s weapon='%s' value=%.2f written=%.2f game=%.2f -> restored=%s", path,
+			         trace.owner, trace.weapon.c_str(), static_cast<double>(trace.value), static_cast<double>(trace.written),
+			         static_cast<double>(trace.game), restored);
+		}
+#endif
+
+		// `path` names the caller for the dev log (world-end, forget-world,
+		// pawn-change); the per-tick owner check passes none and logs nothing.
+		void ReleaseMagazineIfOwnerChanged(SDK::UCrWeaponItemDataBase* current, [[maybe_unused]] const char* path = nullptr)
+		{
+#ifdef BETTERCHEATS_DEV_LOGS
+			const MagazineTrace trace = path ? TraceMagazineRelease() : MagazineTrace{};
+#endif
 			ReleaseComposedIfOwnerChanged(
 				g_composedMagazine, g_magazineOwner, current,
 				[](SDK::UCrWeaponItemDataBase* owner) -> float&
@@ -1535,6 +1593,9 @@ namespace BetterCheats::Panels::Weapons
 						BetterCheats::Fields::ScalableValue(BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, owner));
 				},
 				kMagazineKey);
+#ifdef BETTERCHEATS_DEV_LOGS
+			if (path) LogMagazineRelease(path, trace);
+#endif
 		}
 
 		// Same reasoning as ReleaseMagazineIfOwnerChanged: Charge Cost lives on the
@@ -1578,7 +1639,7 @@ namespace BetterCheats::Panels::Weapons
 				g_composed[a].Forget();
 			g_composedOwner = current;
 
-			ReleaseMagazineIfOwnerChanged(nullptr);
+			ReleaseMagazineIfOwnerChanged(nullptr, "pawn-change");
 			ReleaseGrenadeCostIfOwnerChanged(nullptr);
 			ReleaseGrenadeBaseDamageIfOwnerChanged(nullptr);
 		}
@@ -1869,7 +1930,7 @@ namespace BetterCheats::Panels::Weapons
 			}
 			try
 			{
-				ReleaseMagazineIfOwnerChanged(nullptr);
+				ReleaseMagazineIfOwnerChanged(nullptr, "world-end");
 				ReleaseGrenadeCostIfOwnerChanged(nullptr);
 			}
 			catch (...)
@@ -2615,6 +2676,11 @@ namespace BetterCheats::Panels::Weapons
 		// needs to undo a leftover write on the next activation, off-thread or not.
 		if (!BetterCheats::IsGameThread())
 		{
+#ifdef BETTERCHEATS_DEV_LOGS
+			LOG_INFO(
+				"[dev] magazine release: path=shutdown owner=none weapon='' value=n/a written=%.2f game=%.2f -> restored=skipped:off-thread",
+				static_cast<double>(g_composedMagazine.GetWritten()), static_cast<double>(g_composedMagazine.GetGame()));
+#endif
 			for (int a = 0; a < kAttrCount; ++a)
 				g_composed[a].Forget();
 			g_composedMagazine.Forget();
@@ -2626,7 +2692,33 @@ namespace BetterCheats::Panels::Weapons
 			return;
 		}
 
+		// The magazine lives on a weapon data asset every world shares, so a value
+		// left there survives this DLL and the next instance would capture it as
+		// stock. Handed back first and on its own, so nothing the rows below throw
+		// on can skip it.
+		try
+		{
+			ReleaseMagazineIfOwnerChanged(nullptr, "shutdown");
+		}
+		catch (...)
+		{
+		}
+
 		ReleaseValues();
+	}
+
+	void ForgetWorld()
+	{
+		// The world-end hook has already handed the magazine back; this covers a
+		// world that ended without it. Off the game thread there is nothing safe to write.
+		if (!BetterCheats::IsGameThread()) return;
+		try
+		{
+			ReleaseMagazineIfOwnerChanged(nullptr, "forget-world");
+		}
+		catch (...)
+		{
+		}
 	}
 
 	void ReleaseValues()

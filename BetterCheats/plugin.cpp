@@ -266,6 +266,8 @@ static void OnExperienceLoadComplete()
 static void ForgetWorldSettings()
 {
 	using namespace BetterCheats;
+	// Before the session is dropped, so the cleared compose state lands in the world's own file.
+	if (g_initRan.Weapons) Panels::Weapons::ForgetWorld();
 	SessionConfig::StartUnsaved();
 	DropQueuedClicks();
 	Panels::Building::ForgetWorld();

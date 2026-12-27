@@ -73,6 +73,9 @@ namespace BetterCheats
 		float GetWritten() const { return m_written; }
 		bool  IsActive() const { return m_active; }
 
+		// The instance the last Apply captured against; only ever compared, never read through.
+		const void* GetOwner() const { return m_owner; }
+
 		// ApplyComposedRow's RestoreIfStale bookkeeping: a leftover can only
 		// predate this plugin instance, so one look per owner per loaded session
 		// is enough -- an idle row otherwise re-reads the config every tick.
