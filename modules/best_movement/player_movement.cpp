@@ -1184,6 +1184,81 @@ namespace BetterCheats::Panels::Movement
 			}
 		}
 
+#ifdef BETTERCHEATS_DEV_LOGS
+		// Dev only, read-only: one line per gait change, so the log shows which speed
+		// rows the game applies on top of Move Speed. The game exposes no aiming flag,
+		// so aiming reads as the gait underneath it.
+		struct SpeedStateRow
+		{
+			const char* name;
+			int         raw;
+		};
+
+		void FormatOptional(char* out, size_t size, const float* value)
+		{
+			if (value)
+				snprintf(out, size, "%.4f", *value);
+			else
+				snprintf(out, size, "n/a");
+		}
+
+		void LogSpeedState(SDK::ACrCharacterPlayerBase* character)
+		{
+			static int       s_state   = -1;
+			static ULONGLONG s_lastLog = 0;
+
+			static const SpeedStateRow kRows[] = { { "walk", kRawNormalSpeed },
+			                                       { "sprint", kRawSprintSpeed },
+			                                       { "crouch", kRawCrouchSpeed } };
+
+			const int stateIndex = character->IsSprinting() ? 1 : (character->bIsCrouched ? 2 : 0);
+			if (stateIndex == s_state) return;
+			const ULONGLONG now = GetTickCount64();
+			if (now - s_lastLog < 250) return; // flicker: try again on a later tick
+			s_state   = stateIndex;
+			s_lastLog = now;
+
+			const SpeedStateRow& row = kRows[stateIndex];
+
+			float maxSpeed = 0.0f, attr = 0.0f, raw = 0.0f, stock = 0.0f;
+			bool  haveMax = false, haveAttr = false, haveRaw = false, haveStock = false;
+
+			if (SDK::UCrCharacterMovementComponent* move =
+			        BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_CrCharacterMovementComponent, character))
+			{
+				maxSpeed = move->MaxWalkSpeed;
+				haveMax  = true;
+			}
+			if (SDK::UCrMovementSpeedMultiplierAttributeSet* set =
+			        BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_MovementSpeedMultiplierAttributes, character))
+				if (SDK::FGameplayAttributeData* data =
+				        BetterCheats::Fields::CrMovementSpeedMultiplierAttributeSet_CurrentMovementSpeedMultiplier.In(set))
+				{
+					attr     = data->CurrentValue;
+					haveAttr = true;
+				}
+			for (const CharBind& bind : kCharBinds)
+				if (bind.raw == row.raw)
+					if (const float* slot = bind.field->In(character))
+					{
+						raw     = *slot;
+						haveRaw = true;
+					}
+			if (g_rawBaselineReady.load())
+			{
+				stock     = g_rawBaseline[row.raw].load();
+				haveStock = true;
+			}
+
+			char maxText[24], attrText[24], rawText[24], stockText[24];
+			FormatOptional(maxText, sizeof(maxText), haveMax ? &maxSpeed : nullptr);
+			FormatOptional(attrText, sizeof(attrText), haveAttr ? &attr : nullptr);
+			FormatOptional(rawText, sizeof(rawText), haveRaw ? &raw : nullptr);
+			FormatOptional(stockText, sizeof(stockText), haveStock ? &stock : nullptr);
+			LOG_INFO("[dev] speed state: state=%s maxSpeed=%s attr=%s raw=%s stock=%s", row.name, maxText, attrText, rawText, stockText);
+		}
+#endif
+
 		// A headline attribute whose game-side effect actually comes from raw fields
 		// carries those fields with it. Move Speed carries the sprint, crouch and
 		// aiming speeds; Zipline Speed drives the rider's zipline speed, which the
@@ -1917,6 +1992,9 @@ namespace BetterCheats::Panels::Movement
 				}
 
 			ApplyRawOverrides(character);
+#ifdef BETTERCHEATS_DEV_LOGS
+			LogSpeedState(character);
+#endif
 
 			RefreshSnapshot(character);
 		}
