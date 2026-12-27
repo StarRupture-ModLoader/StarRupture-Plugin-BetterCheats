@@ -5,6 +5,7 @@
 #include "player_lookup.h"
 #include "ui_widgets.h"
 #include "attribute_compose.h"
+#include "cheat_math.h"
 
 #include "Chimera_classes.hpp"
 #include "ChimeraUI_classes.hpp"
@@ -18,6 +19,7 @@
 #include "plugin_map.h"
 #include "map_fields.h"
 #include "server_link.h"
+#include "game_context.h"
 
 namespace BetterCheats::Panels::Attributes
 {
@@ -350,6 +352,24 @@ namespace BetterCheats::Panels::Attributes
 		ComposedAttribute g_maxHealthBase;
 		ComposedAttribute g_maxHealthCurrent;
 
+		// The Max Health the player set, held against the game changing it later
+		// (a save recalculates it). Game thread only.
+		bool  g_maxHealthHold              = false; // an override is active
+		float g_maxHealthWanted            = 0.0f;  // what the repair writes again
+		float g_maxHealthSecondsSinceWrite = 0.0f;  // since our last write, edit or repair
+		int   g_maxHealthFastRepairs       = 0;     // repairs that came soon after the last write
+		bool  g_maxHealthRepairLogged      = false; // the plain log line, once per session
+#ifdef BETTERCHEATS_DEV_LOGS
+		int g_maxHealthRepairCount = 0;
+#endif
+
+		void ClearMaxHealthHold()
+		{
+			g_maxHealthHold              = false;
+			g_maxHealthSecondsSinceWrite = 0.0f;
+			g_maxHealthFastRepairs       = 0;
+		}
+
 		// Which attributes were written, and whether a release still waits for
 		// a character to hand them back on. Game thread only.
 		bool g_written[kAttrCount] = {};
@@ -443,6 +463,10 @@ namespace BetterCheats::Panels::Attributes
 						                         ComposedAttribute::Mode::Absolute, -FLT_MAX, FLT_MAX);
 						SetAttributeValue(*currentHealth, g_pendingMaxHealth.value);
 						g_written[static_cast<int>(AttrId::Health)] = true;
+						g_maxHealthHold                             = true;
+						g_maxHealthWanted                           = g_pendingMaxHealth.value;
+						g_maxHealthSecondsSinceWrite                = 0.0f;
+						g_maxHealthFastRepairs                      = 0;
 						refreshHud                                  = true;
 					}
 					g_pendingMaxHealth.pending = false;
@@ -452,6 +476,63 @@ namespace BetterCheats::Panels::Attributes
 			// Already on the game thread here (called from Tick) — refresh directly
 			// rather than hopping through PostToGameThread again.
 			if (refreshHud) RefreshHealthHudOnGameThread(nullptr);
+		}
+
+		// A save makes the game work Max Health out again and drop the value the player
+		// set. While the override is held, a Max Health that differs from what was
+		// written is set again through the same calls as the edit, at most once per
+		// growing gap. Current Health is not touched. Single player and host only: a
+		// joined client's stats belong to the server.
+		void RepairMaxHealth(SDK::ACrCharacterPlayerBase* character, float deltaSeconds)
+		{
+			if (!g_maxHealthHold) return;
+			// Local also covers a joined client whose server has no Better Cheats support.
+			if (GameContext::IsJoinedClient() || ServerLink::RouteOf(ServerLink::Op::Stat) != ServerLink::Route::Local) return;
+
+			g_maxHealthSecondsSinceWrite += deltaSeconds;
+
+			SDK::FGameplayAttributeData* maxHealth =
+				AttrOf(Fields::CrCharacterPlayerBase_HealthAttributes, Fields::CrHealthAttributeSet_MaxHealth, character);
+			if (!maxHealth) return;
+
+			const float seenCurrent  = maxHealth->CurrentValue;
+			const float seenBase     = maxHealth->BaseValue;
+			const float wroteCurrent = g_maxHealthCurrent.GetWritten();
+			const float wroteBase    = g_maxHealthBase.GetWritten();
+			const bool  diverged     = DiffersFromDefault(seenCurrent, wroteCurrent) || DiffersFromDefault(seenBase, wroteBase);
+			if (!diverged) return;
+
+			// Judge by whichever of the two moved.
+			const bool  currentMoved = DiffersFromDefault(seenCurrent, wroteCurrent);
+			const float seen         = currentMoved ? seenCurrent : seenBase;
+			const float wrote        = currentMoved ? wroteCurrent : wroteBase;
+			if (!ShouldReapplyHeld(seen, wrote, g_maxHealthSecondsSinceWrite, g_maxHealthFastRepairs)) return;
+
+#ifdef BETTERCHEATS_DEV_LOGS
+			++g_maxHealthRepairCount;
+			SDK::FGameplayAttributeData* currentHealth =
+				AttrOf(Fields::CrCharacterPlayerBase_HealthAttributes, Fields::CrHealthAttributeSet_CurrentHealth, character);
+			LOG_INFO("[dev] Max Health diverged: seen cur=%.1f base=%.1f, wrote cur=%.1f base=%.1f, wanted=%.1f, %.2fs since last write, "
+			         "fastRepairs=%d, repair #%d, health=%.1f/%.1f",
+			         static_cast<double>(seenCurrent), static_cast<double>(seenBase), static_cast<double>(wroteCurrent),
+			         static_cast<double>(wroteBase), static_cast<double>(g_maxHealthWanted),
+			         static_cast<double>(g_maxHealthSecondsSinceWrite), g_maxHealthFastRepairs, g_maxHealthRepairCount,
+			         static_cast<double>(currentHealth ? currentHealth->CurrentValue : -1.0f), static_cast<double>(seenCurrent));
+#endif
+			if (!g_maxHealthRepairLogged)
+			{
+				g_maxHealthRepairLogged = true;
+				LOG_INFO("Attributes: Max Health was changed by the game (%.0f -> %.0f); set again to %.0f.", static_cast<double>(wrote),
+				         static_cast<double>(seen), static_cast<double>(g_maxHealthWanted));
+			}
+
+			g_maxHealthFastRepairs = NextFastRepairs(g_maxHealthFastRepairs, g_maxHealthSecondsSinceWrite);
+			g_maxHealthBase.Apply(character, maxHealth->BaseValue, nullptr, g_maxHealthWanted, ComposedAttribute::Mode::Absolute, -FLT_MAX,
+			                      FLT_MAX);
+			g_maxHealthCurrent.Apply(character, maxHealth->CurrentValue, nullptr, g_maxHealthWanted, ComposedAttribute::Mode::Absolute,
+			                         -FLT_MAX, FLT_MAX);
+			g_maxHealthSecondsSinceWrite = 0.0f;
+			RefreshHealthHudOnGameThread(nullptr);
 		}
 
 		// The locks the server holds for this player, read once a frame by
@@ -605,6 +686,8 @@ namespace BetterCheats::Panels::Attributes
 	void ForgetWorld()
 	{
 		DropQueuedEdits();
+		ClearMaxHealthHold();
+		g_maxHealthRepairLogged = false;
 		g_maxHealthBase.Forget();
 		g_maxHealthCurrent.Forget();
 		std::fill(std::begin(g_written), std::end(g_written), false);
@@ -614,6 +697,7 @@ namespace BetterCheats::Panels::Attributes
 	void ReleaseValues()
 	{
 		DropQueuedEdits();
+		ClearMaxHealthHold(); // or the repair would undo the release
 		g_releasePending = true;
 		RetryRelease();
 	}
@@ -661,11 +745,12 @@ namespace BetterCheats::Panels::Attributes
 
 		g_maxHealthBase.Forget();
 		g_maxHealthCurrent.Forget();
+		ClearMaxHealthHold();
 		std::fill(std::begin(g_written), std::end(g_written), false);
 		g_releasePending = false;
 	}
 
-	void Tick(float /*deltaSeconds*/)
+	void Tick(float deltaSeconds)
 	{
 		g_releasePending                       = false;
 		SDK::ACrCharacterPlayerBase* character = GetLocalCharacter();
@@ -677,6 +762,8 @@ namespace BetterCheats::Panels::Attributes
 
 		// While the server holds the locks, this plugin's own pin nothing.
 		if (!character || ServerLink::StatLocks()) return;
+
+		RepairMaxHealth(character, deltaSeconds);
 
 		for (int i = 0; i < kAttrCount; ++i)
 		{

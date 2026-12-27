@@ -572,7 +572,7 @@ namespace BetterCheats::Features
 	{
 		return fn(Stats, Movement, Weapons, GrenadeProbe, Mining, Inventory, InventorySlotSize, Items, Skills, BuildFree, BuildUnlock,
 		          BuildAnywhere, BuildAnywhereSnapState, DeconstructWindows, Enemies, Power, Corporations, Wave, SessionName, WindMute,
-		          StackSize, CheatMenu);
+		          StackSize, CheatMenu, AmmoItem);
 	}
 
 	// Declares every feature. Call before the resolves, so a miss lands on the

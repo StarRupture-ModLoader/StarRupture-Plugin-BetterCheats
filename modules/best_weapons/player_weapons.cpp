@@ -1286,18 +1286,73 @@ namespace BetterCheats::Panels::Weapons
 			return fn;
 		}
 
-		// The ammo item is the CDO of the class the weapon declares it needs.
-		SDK::UAuItemDataBase* ResolveAmmoItem(SDK::UCrWeaponItemDataBase* weaponData)
+		// What ResolveAmmoItem read from a weapon's data, for the log lines. The class pointers
+		// live only for the call that filled this in.
+		struct AmmoLookup
 		{
-			if (!weaponData) return nullptr;
+			SDK::UClass* required     = nullptr; // RequiredItem
+			SDK::UClass* ammoItem     = nullptr; // AmmoItem
+			bool         ammoResolved = false;   // AmmoItem's offset is known on this build
+			SDK::UClass* chosen       = nullptr;
+			const char*  failure      = ""; // why no item came back
+		};
 
-			SDK::UClass* itemClass = BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuWeaponItemDataBase_RequiredItem, weaponData);
-			if (!itemClass || !itemClass->ClassDefaultObject) return nullptr;
+		std::string ClassNameOrNone(const SDK::UClass* itemClass)
+		{
+			return itemClass ? const_cast<SDK::UClass*>(itemClass)->GetName() : std::string("none");
+		}
+
+		// The ammo item is the CDO of the class the weapon names as its ammo (AmmoItem),
+		// or, on a build where that member is not known, of the class it declares it
+		// needs (RequiredItem).
+		SDK::UAuItemDataBase* ResolveAmmoItem(SDK::UCrWeaponItemDataBase* weaponData, AmmoLookup& lookup)
+		{
+			lookup = AmmoLookup{};
+			if (!weaponData)
+			{
+				lookup.failure = "no weapon data";
+				return nullptr;
+			}
+
+			lookup.required     = BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuWeaponItemDataBase_RequiredItem, weaponData);
+			lookup.ammoResolved = PluginMap::IsResolved(BetterCheats::Fields::CrWeaponItemDataBase_AmmoItem);
+			lookup.ammoItem     = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrWeaponItemDataBase_AmmoItem, weaponData);
+
+			SDK::UClass* itemClass = lookup.ammoItem ? lookup.ammoItem : lookup.required;
+			lookup.chosen          = itemClass;
+			if (!itemClass)
+			{
+				lookup.failure = "the weapon names no ammo class";
+				return nullptr;
+			}
+			if (!itemClass->ClassDefaultObject)
+			{
+				lookup.failure = "the ammo class has no default object";
+				return nullptr;
+			}
 
 			SDK::UClass* base = SDK::UAuItemDataBase::StaticClass();
-			if (!base || !itemClass->ClassDefaultObject->IsA(base)) return nullptr;
+			if (!base || !itemClass->ClassDefaultObject->IsA(base))
+			{
+				lookup.failure = "the ammo class is not an item";
+				return nullptr;
+			}
 
 			return static_cast<SDK::UAuItemDataBase*>(itemClass->ClassDefaultObject);
+		}
+
+		// Identity only, never dereferenced: the weapon the skipped line was last logged for.
+		const void* g_ammoSkipLoggedFor = nullptr;
+
+		// One line per weapon change, not per tick.
+		void LogAmmoSkippedOnce(SDK::UCrWeaponItemDataBase* weaponData, const AmmoLookup& lookup)
+		{
+			if (!weaponData || weaponData == g_ammoSkipLoggedFor) return;
+			g_ammoSkipLoggedFor = weaponData;
+
+			LOG_INFO("Weapons: keep ammo stocked skipped for '%s': no ammo item (RequiredItem=%s, AmmoItem=%s): %s",
+			         weaponData->GetName().c_str(), ClassNameOrNone(lookup.required).c_str(),
+			         lookup.ammoResolved ? ClassNameOrNone(lookup.ammoItem).c_str() : "unresolved", lookup.failure);
 		}
 
 		void RestockEquippedAmmo(SDK::ACrCharacterPlayerBase* character, SDK::UCrWeaponComponent* ws, float maxMag)
@@ -1305,9 +1360,16 @@ namespace BetterCheats::Panels::Weapons
 			if (g_restockFailures.load() >= kRestockMaxFailures) return;
 			if (g_restockTotal.load() >= kRestockSessionCap) return;
 
-			SDK::UAuItemDataBase* ammo =
-				ResolveAmmoItem(BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrWeaponComponent_LastEquippedWeaponData, ws));
-			if (!ammo) return; // tools and anything with no declared ammo type
+			SDK::UCrWeaponItemDataBase* weaponData =
+				BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrWeaponComponent_LastEquippedWeaponData, ws);
+			AmmoLookup            lookup;
+			SDK::UAuItemDataBase* ammo = ResolveAmmoItem(weaponData, lookup);
+			if (!ammo)
+			{
+				LogAmmoSkippedOnce(weaponData, lookup); // tools and anything with no declared ammo type
+				return;
+			}
+			g_ammoSkipLoggedFor = nullptr; // the next ammo-less weapon logs again
 
 			AddNewItemFn addNewItem = ResolveAddNewItem();
 			if (!addNewItem) return;
@@ -1345,6 +1407,16 @@ namespace BetterCheats::Panels::Weapons
 				// something to reload from. After this, only consumption drives it.
 				const int want = static_cast<int>(maxMag * g_restockMags.load() + 0.5f);
 				amount         = (have < want) ? (want - have) : 0;
+#ifdef BETTERCHEATS_DEV_LOGS
+				LOG_INFO(
+					"[dev] keep-ammo seed: weapon='%s' RequiredItem='%s' AmmoItem='%s' chosen='%s' have=%d want=%d target=%s",
+					weaponData->GetName().c_str(), ClassNameOrNone(lookup.required).c_str(),
+					lookup.ammoResolved ? ClassNameOrNone(lookup.ammoItem).c_str() : "unresolved", ClassNameOrNone(lookup.chosen).c_str(),
+					have, want,
+					target == BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_HiddenInventoryComponent, character)
+						? "hidden"
+						: "visible");
+#endif
 				g_restockSeeded.store(true);
 			}
 			else if (have < last)
@@ -1503,8 +1575,66 @@ namespace BetterCheats::Panels::Weapons
 			ownerRef.Set(current);
 		}
 
-		void ReleaseMagazineIfOwnerChanged(SDK::UCrWeaponItemDataBase* current)
+#ifdef BETTERCHEATS_DEV_LOGS
+		// What the magazine release is about to see, read before it acts: the
+		// release only writes the stock value back while our last write is still
+		// sitting on the asset the compose state was captured against.
+		struct MagazineTrace
 		{
+			std::string weapon;
+			const char* owner   = "none";
+			const char* skipped = "no-owner"; // null when the release will write
+			float       value   = 0.0f;
+			float       written = 0.0f;
+			float       game    = 0.0f;
+		};
+
+		MagazineTrace TraceMagazineRelease()
+		{
+			MagazineTrace trace;
+			trace.written                     = g_composedMagazine.GetWritten();
+			trace.game                        = g_composedMagazine.GetGame();
+			SDK::UCrWeaponItemDataBase* owner = g_magazineOwner.Get();
+			if (!owner) return trace;
+
+			try
+			{
+				trace.weapon = owner->GetName();
+				trace.value  = BetterCheats::Fields::Ref(
+					BetterCheats::Fields::ScalableValue(BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, owner));
+			}
+			catch (...)
+			{
+				trace.weapon = "?";
+			}
+			trace.owner   = g_composedMagazine.GetOwner() == owner ? "match" : "changed";
+			trace.skipped = !g_composedMagazine.IsActive()           ? "inactive"
+			                : g_composedMagazine.GetOwner() != owner ? "owner-changed"
+			                : trace.value != trace.written           ? "value-differs"
+			                                                         : nullptr;
+			return trace;
+		}
+
+		void LogMagazineRelease(const char* path, const MagazineTrace& trace)
+		{
+			char restored[48];
+			if (trace.skipped)
+				snprintf(restored, sizeof(restored), "skipped:%s", trace.skipped);
+			else
+				snprintf(restored, sizeof(restored), "%.2f", static_cast<double>(trace.game));
+			LOG_INFO("[dev] magazine release: path=%s owner=%s weapon='%s' value=%.2f written=%.2f game=%.2f -> restored=%s", path,
+			         trace.owner, trace.weapon.c_str(), static_cast<double>(trace.value), static_cast<double>(trace.written),
+			         static_cast<double>(trace.game), restored);
+		}
+#endif
+
+		// `path` names the caller for the dev log (world-end, forget-world,
+		// pawn-change); the per-tick owner check passes none and logs nothing.
+		void ReleaseMagazineIfOwnerChanged(SDK::UCrWeaponItemDataBase* current, [[maybe_unused]] const char* path = nullptr)
+		{
+#ifdef BETTERCHEATS_DEV_LOGS
+			const MagazineTrace trace = path ? TraceMagazineRelease() : MagazineTrace{};
+#endif
 			ReleaseComposedIfOwnerChanged(
 				g_composedMagazine, g_magazineOwner, current,
 				[](SDK::UCrWeaponItemDataBase* owner) -> float&
@@ -1513,6 +1643,9 @@ namespace BetterCheats::Panels::Weapons
 						BetterCheats::Fields::ScalableValue(BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, owner));
 				},
 				kMagazineKey);
+#ifdef BETTERCHEATS_DEV_LOGS
+			if (path) LogMagazineRelease(path, trace);
+#endif
 		}
 
 		// Same reasoning as ReleaseMagazineIfOwnerChanged: Charge Cost lives on the
@@ -1556,7 +1689,7 @@ namespace BetterCheats::Panels::Weapons
 				g_composed[a].Forget();
 			g_composedOwner = current;
 
-			ReleaseMagazineIfOwnerChanged(nullptr);
+			ReleaseMagazineIfOwnerChanged(nullptr, "pawn-change");
 			ReleaseGrenadeCostIfOwnerChanged(nullptr);
 			ReleaseGrenadeBaseDamageIfOwnerChanged(nullptr);
 		}
@@ -1847,7 +1980,7 @@ namespace BetterCheats::Panels::Weapons
 			}
 			try
 			{
-				ReleaseMagazineIfOwnerChanged(nullptr);
+				ReleaseMagazineIfOwnerChanged(nullptr, "world-end");
 				ReleaseGrenadeCostIfOwnerChanged(nullptr);
 			}
 			catch (...)
@@ -2111,8 +2244,11 @@ namespace BetterCheats::Panels::Weapons
 			profile.baseRetry.Reset();
 			profile.baseDamage          = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, cdo);
 			profile.baseRoundsPerMinute = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_RoundsPerMinute, cdo);
-			profile.baseMagazine        = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, cdo);
-			profile.baseRange           = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseRange, cdo);
+			// The asset may already carry our Magazine Size write; the stock is what was captured.
+			profile.baseMagazine = (g_composedMagazine.IsActive() && g_composedMagazine.GetOwner() == cdo)
+			                           ? g_composedMagazine.GetGame()
+			                           : BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, cdo);
+			profile.baseRange    = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseRange, cdo);
 			profile.basePierce = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrWeaponItemDataBase_PossibleEnemiesHitPerTrace, cdo);
 			profile.baseReloadTime = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_ReloadTime, cdo);
 			profile.baseSpread     = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_Spread, cdo);
@@ -2220,7 +2356,7 @@ namespace BetterCheats::Panels::Weapons
 			}
 			void Tick(float deltaSeconds) override;
 			void ApplySaved() override;
-			void ForgetWorld() override { g_store.StartUnsaved(); }
+			void ForgetWorld() override;
 			void Render(IModLoaderImGui* imgui, bool greyed) override;
 			void Shutdown() override;
 
@@ -2655,6 +2791,11 @@ namespace BetterCheats::Panels::Weapons
 		// needs to undo a leftover write on the next activation, off-thread or not.
 		if (!BetterCheats::IsGameThread())
 		{
+#ifdef BETTERCHEATS_DEV_LOGS
+			LOG_INFO(
+				"[dev] magazine release: path=shutdown owner=none weapon='' value=n/a written=%.2f game=%.2f -> restored=skipped:off-thread",
+				static_cast<double>(g_composedMagazine.GetWritten()), static_cast<double>(g_composedMagazine.GetGame()));
+#endif
 			for (int a = 0; a < kAttrCount; ++a)
 				g_composed[a].Forget();
 			g_composedMagazine.Forget();
@@ -2667,8 +2808,39 @@ namespace BetterCheats::Panels::Weapons
 			return;
 		}
 
+		// The magazine lives on a weapon data asset every world shares, so a value
+		// left there survives this DLL and the next instance would capture it as
+		// stock. Handed back first and on its own, so nothing the rows below throw
+		// on can skip it.
+		try
+		{
+			ReleaseMagazineIfOwnerChanged(nullptr, "shutdown");
+		}
+		catch (...)
+		{
+		}
+
 		ReleaseValues();
 		g_store.Shutdown();
+	}
+
+	void WeaponsModule::ForgetWorld()
+	{
+		// The world-end hook has already handed the magazine back; this covers a world
+		// that ended without it. It runs before the session is dropped, so the cleared
+		// compose state lands in the world's own file. Off the game thread there is
+		// nothing safe to write.
+		if (BetterCheats::IsGameThread())
+		{
+			try
+			{
+				ReleaseMagazineIfOwnerChanged(nullptr, "forget-world");
+			}
+			catch (...)
+			{
+			}
+		}
+		g_store.StartUnsaved();
 	}
 
 	void WeaponsModule::ReleaseValues()
