@@ -145,6 +145,15 @@
     <ClInclude Include="..\modules\common\handover_pure.h">
       <Filter>Plugin Core\Helpers</Filter>
     </ClInclude>
+    <ClInclude Include="..\modules\common\game_undo.h">
+      <Filter>Plugin Core\Helpers</Filter>
+    </ClInclude>
+    <ClInclude Include="..\modules\common\shared_record.h">
+      <Filter>Plugin Core\Helpers</Filter>
+    </ClInclude>
+    <ClInclude Include="..\modules\common\stock_pair.h">
+      <Filter>Plugin Core\Helpers</Filter>
+    </ClInclude>
     <ClInclude Include="..\modules\common\cheat_math.h">
       <Filter>Plugin Core\Helpers</Filter>
     </ClInclude>
@@ -313,6 +322,9 @@
       <Filter>Plugin Core\Helpers</Filter>
     </ClCompile>
     <ClCompile Include="..\modules\common\session_store.cpp">
+      <Filter>Plugin Core\Helpers</Filter>
+    </ClCompile>
+    <ClCompile Include="..\modules\common\shared_record.cpp">
       <Filter>Plugin Core\Helpers</Filter>
     </ClCompile>
     <ClCompile Include="..\modules\common\keybind_picker.cpp">

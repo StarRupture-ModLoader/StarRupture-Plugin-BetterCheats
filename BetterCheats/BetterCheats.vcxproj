@@ -139,6 +139,7 @@
     <ClCompile Include="..\modules\common\game_world.cpp" />
     <ClCompile Include="module_host_bc.cpp" />
     <ClCompile Include="..\modules\common\session_store.cpp" />
+    <ClCompile Include="..\modules\common\shared_record.cpp" />
     <ClCompile Include="dllmain.cpp" />
     <ClCompile Include="panel_enemies.cpp" />
     <ClCompile Include="enemies.cpp" />
@@ -188,6 +189,9 @@
     <ClInclude Include="..\modules\common\cheat_math.h" />
     <ClInclude Include="..\modules\common\game_thread.h" />
     <ClInclude Include="..\modules\common\handover_pure.h" />
+    <ClInclude Include="..\modules\common\game_undo.h" />
+    <ClInclude Include="..\modules\common\shared_record.h" />
+    <ClInclude Include="..\modules\common\stock_pair.h" />
     <ClInclude Include="..\modules\common\keybind_picker.h" />
     <ClInclude Include="..\modules\common\game_world.h" />
     <ClInclude Include="..\modules\common\module.h" />

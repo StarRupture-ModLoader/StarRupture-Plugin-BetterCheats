@@ -1,6 +1,7 @@
 #include "player_movement.h"
 #include "Chimera_classes.hpp"
 #include "movement_fields.h"
+#include "game_undo.h"
 #include "map_field_macros.h"
 #include "player_fields.h"
 #include "plugin_log.h"

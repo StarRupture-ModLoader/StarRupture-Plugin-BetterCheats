@@ -611,6 +611,40 @@ namespace BetterCheats::Handover
 			return report;
 		}
 
+		// Rule 2 for one entry (a row reset or switched off): same compare-and-restore, then the
+		// entry is gone. Returns what happened; nothing if the row has no entry.
+		enum class RowUndo : uint8_t
+		{
+			NoEntry,
+			Restored,
+			Left,
+			Gone,
+		};
+		template <class Store>
+		RowUndo UndoRow(Store& store, const ObjectId& object, const std::string& row)
+		{
+			for (size_t i = 0; i < m_entries.size(); ++i)
+			{
+				const UndoEntry& e = m_entries[i];
+				if (e.row != row || !(e.object == object)) continue;
+				RowUndo result = RowUndo::Gone;
+				float   live   = 0.0f;
+				if (store.Read(e.object, e.row, live))
+				{
+					if (e.IsWritten(live))
+					{
+						store.Write(e.object, e.row, e.stock);
+						result = RowUndo::Restored;
+					}
+					else
+						result = RowUndo::Left;
+				}
+				m_entries.erase(m_entries.begin() + static_cast<std::ptrdiff_t>(i));
+				return result;
+			}
+			return RowUndo::NoEntry;
+		}
+
 		// The mod's own memory of the values is dropped (rule 2) without touching the game.
 		void Drop() { m_entries.clear(); }
 

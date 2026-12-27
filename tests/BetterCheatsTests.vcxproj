@@ -59,9 +59,11 @@
     <ClCompile Include="movement_import_test.cpp" />
     <ClCompile Include="weapons_import_test.cpp" />
     <ClCompile Include="session_store_test.cpp" />
+    <ClCompile Include="stock_pair_test.cpp" />
     <ClCompile Include="..\modules\best_movement\movement_import.cpp" />
     <ClCompile Include="..\modules\best_weapons\weapons_import.cpp" />
     <ClCompile Include="..\modules\common\session_store.cpp" />
+    <ClCompile Include="..\modules\common\shared_record.cpp" />
     <ClCompile Include="..\BetterCheats\plugin_config.cpp" />
     <ClCompile Include="test_main.cpp" />
   </ItemGroup>
