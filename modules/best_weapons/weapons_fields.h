@@ -5,8 +5,6 @@
 
 #include "Chimera_classes.hpp"
 
-#include <iterator>
-
 // Every game-class member the weapons feature reads or writes and no other feature
 // uses, as loader map rows (see map_field_macros.h). The rows it shares with the
 // mining, inventory and stats features are in weapon_shared_fields.h.
@@ -34,13 +32,6 @@ namespace BetterCheats::Fields
 	inline auto CrWeaponItemDataBase_PossibleEnemiesHitPerTrace       = BC_FIELD(UCrWeaponItemDataBase, PossibleEnemiesHitPerTrace);
 	// The ammo item class the weapon fires (protected in the SDK).
 	inline auto CrWeaponItemDataBase_AmmoItem = BC_REFLECTED(SDK::UClass*, UCrWeaponItemDataBase, AmmoItem);
-#ifdef BETTERCHEATS_DEV_LOGS
-	// Dev builds only: the offset as read from the SDK for build 131596, checked against what
-	// the game reflects. The game wins, and the loader logs a difference.
-	inline const PluginFieldCandidate kCrWeaponItemDataBase_AmmoItemRows[] = {
-		BC_ROW(SDK::UClass*, 131596, 0x1128),
-	};
-#endif
 	inline auto CrGrenadeWeaponItemDataBase_GrenadeThrowCostOfGrenadeCharge =
 		BC_FIELD(UCrGrenadeWeaponItemDataBase, GrenadeThrowCostOfGrenadeCharge);
 	inline auto CrWeaponModDataAsset_BaseDamageFalloffCurveOverride = BC_FIELD(UCrWeaponModDataAsset, BaseDamageFalloffCurveOverride);
@@ -60,12 +51,7 @@ namespace BetterCheats::Fields
 			AuWeaponItemDataBase_RequiredItem, AuWeaponItemDataBase_bIsUsingDamageFalloff, CrWeaponItemDataBase_PossibleEnemiesHitPerTrace,
 			CrGrenadeWeaponItemDataBase_GrenadeThrowCostOfGrenadeCharge, CrWeaponModDataAsset_BaseDamageFalloffCurveOverride);
 		// A miss turns off Features::AmmoItem only, so not counted in `all`.
-#ifdef BETTERCHEATS_DEV_LOGS
-		PluginMap::ResolveField(scanner, self, CrWeaponItemDataBase_AmmoItem, kCrWeaponItemDataBase_AmmoItemRows,
-		                        static_cast<uint32_t>(std::size(kCrWeaponItemDataBase_AmmoItemRows)));
-#else
 		PluginMap::ResolveField(scanner, self, CrWeaponItemDataBase_AmmoItem);
-#endif
 		return all;
 	}
 }
