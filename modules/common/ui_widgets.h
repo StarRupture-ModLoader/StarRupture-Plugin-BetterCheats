@@ -141,7 +141,7 @@ namespace BetterCheats::UI
 		{
 			case ComposedAttribute::Mode::Multiply: snprintf(out, outSize, "x%.2f", amount); break;
 			case ComposedAttribute::Mode::Add: snprintf(out, outSize, "%+.0f", amount); break;
-			case ComposedAttribute::Mode::Absolute: snprintf(out, outSize, "set to %.0f", amount); break;
+			case ComposedAttribute::Mode::Absolute: snprintf(out, outSize, "set to %g", amount); break;
 		}
 	}
 

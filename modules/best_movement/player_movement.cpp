@@ -392,12 +392,15 @@ namespace BetterCheats::Panels::Movement
 			{ "Move Speed", "moveSpeed", 1.0f, 0.10f, 10.0f, 0.05f, "%.2fx",
 			  "CurrentMovementSpeedMultiplier -- this is what walking/running actually reads.\n"
 			  "Multiplies the base value. A movement LEM bonus still adds on top." },
-			{ "Move Speed Cap", "moveSpeedMax", 1.0f, 0.10f, 10.0f, 0.05f, "%.2fx",
-			  "Ceiling Move Speed is clamped to -- set directly, not multiplied. Raise this\n"
-			  "alongside Move Speed or a high override gets clamped back down." },
-			{ "Move Speed Floor", "moveSpeedMin", 1.0f, 0.00f, 5.0f, 0.05f, "%.2fx",
-			  "Floor Move Speed is clamped to -- set directly, not multiplied. Raise this so\n"
-			  "slows and debuffs can never drop you below it." },
+			{ "Move Speed Cap", "moveSpeedMax", 1.0f, 0.10f, 10.0f, 0.05f, "%.2f",
+			  "The highest Move Speed the game allows. Stock is 10.00. The row shows off until\n"
+			  "you change it (1.00 is the same as off); any other value sets the cap to exactly\n"
+			  "that number, not a multiplier. The slider tops out at 10.00, so this row can only\n"
+			  "lower the cap." },
+			{ "Move Speed Floor", "moveSpeedMin", 1.0f, 0.00f, 5.0f, 0.05f, "%.2f",
+			  "The game's minimum Move Speed value. Stock is 0.00. The row shows off until you\n"
+			  "change it (1.00 is the same as off); any other value sets it to exactly that\n"
+			  "number, not a multiplier." },
 			{ "Sprint Speed", "sprintSpeed", 1.0f, 0.10f, 5.0f, 0.05f, "%.2fx",
 			  "Multiplies the base value. Move Speed and any LEM bonus still add on top." },
 			{ "Jump Height", "jumpHeight", 1.0f, 0.10f, 8.0f, 0.05f, "%.2fx",
@@ -1076,14 +1079,9 @@ namespace BetterCheats::Panels::Movement
 			  { { kRawJumpZ, 1.35f }, { kRawDashCooldown, 0.60f }, { kRawSlideMaxSpeed, 1.25f }, { kRawRegenRate, 1.75f }, { -1, 0.0f } } },
 
 			{ "Sonic Mode",
-			  "Very high move, sprint and zipline speed. Raises the speed cap too, so\n"
-			  "the override actually sticks instead of getting clamped back down.",
+			  "Very high move, sprint and zipline speed.",
 			  nullptr,
-			  { { kAttrMoveSpeed, 5.00f },
-			    { kAttrMoveSpeedMax, 5.00f },
-			    { kAttrSprintSpeed, 5.00f },
-			    { kAttrZiplineSpeed, 3.00f },
-			    { -1, 0.0f } },
+			  { { kAttrMoveSpeed, 5.00f }, { kAttrSprintSpeed, 5.00f }, { kAttrZiplineSpeed, 3.00f }, { -1, 0.0f } },
 			  { { kRawCrouchSpeed, 3.00f },
 			    { kRawAccel, 3.00f },
 			    { kRawMaxAccel, 3.00f },
@@ -1465,6 +1463,10 @@ namespace BetterCheats::Panels::Movement
 			char changeDesc[24];
 			BetterCheats::UI::FormatChangeDesc(changeDesc, sizeof(changeDesc), kAttrModes[attr], value);
 
+			// An untouched Cap or Floor row reads "off": its 1.00 is the row being off, not the
+			// game's own limit (stock 10.00 and 0.00).
+			const char* format = (kAttrModes[attr] == BetterCheats::ComposedAttribute::Mode::Absolute && !active) ? "off" : def.format;
+
 			BetterCheats::UI::RowSpec spec;
 			spec.label       = def.label;
 			spec.tooltip     = def.tooltip;
@@ -1472,7 +1474,7 @@ namespace BetterCheats::Panels::Movement
 			spec.minValue    = def.minValue;
 			spec.maxValue    = def.maxValue;
 			spec.step        = def.step;
-			spec.format      = def.format;
+			spec.format      = format;
 			spec.resetValue  = def.defaultValue;
 			spec.active      = active;
 			spec.depth       = depth;
