@@ -6,6 +6,7 @@
 
 int RunBuildingIdsTest();
 int RunCdoRetryTest();
+int RunCheatMathTest();
 int RunModuleInterfaceTest();
 int RunModuleSetupTest();
 int RunHandoverPureTest();
@@ -22,10 +23,15 @@ int main()
 		int (*run)();
 	};
 	const Test tests[] = {
-		{ "building_ids_test", &RunBuildingIdsTest },       { "cdo_retry_test", &RunCdoRetryTest },
-		{ "handover_pure_test", &RunHandoverPureTest },     { "module_interface_test", &RunModuleInterfaceTest },
-		{ "module_setup_test", &RunModuleSetupTest },       { "movement_import_test", &RunMovementImportTest },
-		{ "server_protocol_test", &RunServerProtocolTest }, { "session_store_test", &RunSessionStoreTest },
+		{ "building_ids_test", &RunBuildingIdsTest },
+		{ "cdo_retry_test", &RunCdoRetryTest },
+		{ "cheat_math_test", &RunCheatMathTest },
+		{ "handover_pure_test", &RunHandoverPureTest },
+		{ "module_interface_test", &RunModuleInterfaceTest },
+		{ "module_setup_test", &RunModuleSetupTest },
+		{ "movement_import_test", &RunMovementImportTest },
+		{ "server_protocol_test", &RunServerProtocolTest },
+		{ "session_store_test", &RunSessionStoreTest },
 		{ "weapons_import_test", &RunWeaponsImportTest },
 	};
 
