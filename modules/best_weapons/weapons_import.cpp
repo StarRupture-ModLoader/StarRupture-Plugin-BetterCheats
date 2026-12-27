@@ -1,4 +1,6 @@
 #include "weapons_import.h"
+#include "handover_log.h"
+#include "import_record.h"
 
 #include <filesystem>
 #include <system_error>
@@ -13,6 +15,7 @@ namespace BetterCheats::WeaponsImport
 		constexpr const char* kSessionKey    = "playerWeapons";
 		constexpr const char* kSessionMarker = "playerWeapons.imported";
 		constexpr const char* kPresetsGroup  = "Weapon.";
+		constexpr const char* kSectionName   = "Best Weapons"; // the name in the dev log lines
 
 		using ImportFiles::MarkerState;
 		using ImportFiles::ReadFile;
@@ -56,13 +59,37 @@ namespace BetterCheats::WeaponsImport
 	Result ImportSession(const std::string& legacyDir, SessionStore& own, const LogFn& log)
 	{
 		const std::string session = own.GetSessionName();
-		if (legacyDir.empty() || session.empty() || !own.IsLoaded()) return Result::NothingToImport;
+		if (legacyDir.empty() || session.empty() || !own.IsLoaded() || own.GetDirectory().empty()) return Result::NothingToImport;
+
 		const nlohmann::json done = own.Get(kSessionMarker, false);
-		if (done.is_boolean() && done.get<bool>()) return Result::AlreadyDone;
+		const bool           flag = done.is_boolean() && done.get<bool>();
+		switch (ImportRecord::Decide(ImportRecord::Present(ImportRecord::PathFor(own.GetDirectory(), session)), flag))
+		{
+			case ImportRecord::Gate::SkipRecord:
+#ifdef BETTERCHEATS_DEV_LOGS
+				Say(log, Handover::ImportSkipLine(kSectionName, session, "record"));
+#endif
+				return Result::AlreadyDone;
+			case ImportRecord::Gate::SkipFlag:
+				// The module file says it ran but its record was never made (a crash between the two writes,
+				// or a file from before records).
+#ifdef BETTERCHEATS_DEV_LOGS
+				Say(log, Handover::ImportSkipLine(kSectionName, session, "flag"));
+#endif
+				ImportRecord::Seal(own, log);
+				return Result::AlreadyDone;
+			case ImportRecord::Gate::Run: break;
+		}
 
 		const fs::path  legacy = fs::path(legacyDir) / SessionStore::FileNameFor(session);
 		std::error_code ec;
-		if (!fs::exists(legacy, ec)) return Result::NothingToImport;
+		if (!fs::exists(legacy, ec))
+		{
+			// Nothing to copy, and none will be later: this session is the module's own from now on.
+			own.Set(kSessionMarker, true);
+			ImportRecord::Seal(own, log);
+			return Result::NothingToImport;
+		}
 
 		// A file that exists but cannot be opened (a lock, a sharing violation) is not damaged:
 		// no marker, so the next start tries again.
@@ -80,6 +107,7 @@ namespace BetterCheats::WeaponsImport
 			Say(log,
 			    "Weapons: the saved settings of session '" + session + "' in the older plugin's folder could not be read; starting empty.");
 			own.Set(kSessionMarker, true);
+			ImportRecord::Seal(own, log);
 			return Result::Damaged;
 		}
 
@@ -96,6 +124,11 @@ namespace BetterCheats::WeaponsImport
 
 		own.Set(kSessionMarker, true);
 		Say(log, "Weapons: copied the saved settings of session '" + session + "' from the older plugin's folder.");
+#ifdef BETTERCHEATS_DEV_LOGS
+		Say(log, Handover::ImportRunLine(kSectionName, session));
+#endif
+		// The record only after the module file holds the values; a failed write leaves it unmade.
+		ImportRecord::Seal(own, log);
 		return Result::Imported;
 	}
 

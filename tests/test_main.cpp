@@ -17,6 +17,7 @@ int RunWeaponsImportTest();
 int RunServerProtocolTest();
 int RunSessionStoreTest();
 int RunOldValuesTest();
+int RunImportRecordTest();
 
 int main()
 {
@@ -38,6 +39,7 @@ int main()
 		{ "server_protocol_test", &RunServerProtocolTest },
 		{ "session_store_test", &RunSessionStoreTest },
 		{ "old_values_test", &RunOldValuesTest },
+		{ "import_record_test", &RunImportRecordTest },
 		{ "weapons_import_test", &RunWeaponsImportTest },
 	};
 

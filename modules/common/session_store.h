@@ -100,8 +100,10 @@ namespace BetterCheats
 		// to about one write a second, so call it every tick; force=true writes
 		// at once (shutdown, session switch). Does nothing for an unnamed
 		// session or a file of a newer format. Plain file I/O only, safe from
-		// any thread.
-		void Commit(bool force = false);
+		// any thread. True when everything staged is on disk: written by this call, or
+		// nothing waiting on a loaded named session. False for a debounced call, a failed
+		// write, an unnamed session or a file of a newer format that has something staged.
+		bool Commit(bool force = false);
 
 	private:
 		void Reload(const std::string& sessionName, bool commitFirst);
@@ -110,7 +112,7 @@ namespace BetterCheats
 
 		std::string GetConfigPathLocked() const;
 		void        Log(LogLevel level, const char* format, ...) const;
-		void        CommitLocked(bool force);
+		bool        CommitLocked(bool force);
 		void        StartUnsavedLocked();
 
 		const std::string m_folderName;

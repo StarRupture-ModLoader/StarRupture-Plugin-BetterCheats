@@ -78,6 +78,18 @@ namespace BetterCheats::Handover
 		return std::string("[dev] undo ") + names[static_cast<int>(kind)] + ": row=" + row + values;
 	}
 
+	// The one-time import of the old plugin's file for a session: skipped because the record or the
+	// module file's own flag says it ran (`reason` = record or flag), or run.
+	inline std::string ImportSkipLine(const char* section, const std::string& session, const char* reason)
+	{
+		return std::string("[dev] old file import skipped: section=") + section + " session=" + session + " reason=" + reason;
+	}
+
+	inline std::string ImportRunLine(const char* section, const std::string& session)
+	{
+		return std::string("[dev] old file import: section=") + section + " session=" + session;
+	}
+
 	// A commit is news when the entry is new, the game changed under it, or the value is a new one.
 	// The same value written again over an entry that has it (a game that puts the value back each
 	// frame) is not printed again.

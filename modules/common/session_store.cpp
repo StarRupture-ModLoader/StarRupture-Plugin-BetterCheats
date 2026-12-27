@@ -303,21 +303,23 @@ namespace BetterCheats
 		m_dirty = true;
 	}
 
-	void SessionStore::Commit(bool force)
+	bool SessionStore::Commit(bool force)
 	{
 		std::lock_guard<std::mutex> lock(m_mutex);
-		CommitLocked(force);
+		return CommitLocked(force);
 	}
 
-	void SessionStore::CommitLocked(bool force)
+	bool SessionStore::CommitLocked(bool force)
 	{
-		if (!m_loaded || !m_dirty || m_sessionName.empty() || m_newerFmt) return;
+		if (!m_loaded || m_sessionName.empty()) return false;
+		if (!m_dirty) return true;
+		if (m_newerFmt) return false;
 
 		if (!force)
 		{
 			const Clock::time_point now = Clock::now();
 			if (m_lastCommit != Clock::time_point{} && now - m_lastCommit < kCommitDebounce)
-				return; // still dirty: the next tick (or a forced flush) will catch it
+				return false; // still dirty: the next tick (or a forced flush) will catch it
 		}
 
 		const std::string configPath = GetConfigPathLocked();
@@ -330,7 +332,7 @@ namespace BetterCheats
 		if (!file.is_open())
 		{
 			Log(LogLevel::Warn, "SessionStore: Commit failed to open temp file '%s'.", tempPath.c_str());
-			return; // stays dirty, tries again next time
+			return false; // stays dirty, tries again next time
 		}
 
 		file << out.dump(2);
@@ -338,7 +340,7 @@ namespace BetterCheats
 		if (file.fail())
 		{
 			Log(LogLevel::Warn, "SessionStore: Commit failed writing temp file '%s'.", tempPath.c_str());
-			return;
+			return false;
 		}
 
 		// Atomic on the same volume (tempPath and configPath share a
@@ -349,11 +351,12 @@ namespace BetterCheats
 		if (ec)
 		{
 			Log(LogLevel::Warn, "SessionStore: Commit replacing '%s' failed: %s", configPath.c_str(), ec.message().c_str());
-			return; // stays dirty, tries again next time
+			return false; // stays dirty, tries again next time
 		}
 
 		m_dirty      = false;
 		m_lastCommit = Clock::now();
 		Log(LogLevel::Debug, "SessionStore: committed '%s'.", configPath.c_str());
+		return true;
 	}
 }

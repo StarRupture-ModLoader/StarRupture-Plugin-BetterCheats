@@ -12,7 +12,7 @@ namespace BetterCheats::WeaponsImport
 
 	enum class Result
 	{
-		NothingToImport, // no file to read from, or it could not be opened (retried next start); nothing was written
+		NothingToImport, // no file to read from (marked done), or it could not be opened (retried next start)
 		Imported,        // the values were copied and the import is marked done
 		Damaged,         // the file or every preset in it was unusable; nothing was copied, the import is marked done
 		AlreadyDone,     // an earlier start finished this import; nothing was touched
@@ -27,8 +27,10 @@ namespace BetterCheats::WeaponsImport
 	// which must be loaded for the same named session. The values are nested (a
 	// profile's rows sit under "w", the compose state under "compose"), so they are
 	// merged leaf by leaf: a value `own` already has stays, the rest is added. The
-	// marker "playerWeapons.imported" in `own` ends the import for that session. A
-	// file with a newer format number is read like any other.
+	// import runs once per session: the marker "playerWeapons.imported" in `own` and a
+	// record file next to it (import_record.h) both end it, and the record still does
+	// when `own` was lost or broken. The record is made only after `own` is committed
+	// with the imported values. A file with a newer format number is read like any other.
 	Result ImportSession(const std::string& legacyDir, SessionStore& own, const LogFn& log);
 
 	// The three files the presets import works with.

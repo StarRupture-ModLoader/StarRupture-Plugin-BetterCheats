@@ -62,6 +62,7 @@
     <ClCompile Include="weapons_import_test.cpp" />
     <ClCompile Include="session_store_test.cpp" />
     <ClCompile Include="old_values_test.cpp" />
+    <ClCompile Include="import_record_test.cpp" />
     <ClCompile Include="..\modules\best_movement\movement_import.cpp" />
     <ClCompile Include="..\modules\best_weapons\weapons_import.cpp" />
     <ClCompile Include="..\modules\common\session_store.cpp" />

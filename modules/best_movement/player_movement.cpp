@@ -32,6 +32,7 @@
 #include <optional>
 #include <string>
 #include <type_traits>
+#include <vector>
 
 // No-clip is the classic UE ghost cheat, done entirely through the generated
 // SDK — no AOB patterns, no detours:
@@ -69,10 +70,13 @@ namespace BetterCheats::Panels::Movement
 			return g_store;
 		}
 
+		// Imports the old plugin's file for the loaded session (defined with the gait rows below).
+		void ImportOldSession(const std::string& legacyDir, SessionStore& store, const MovementImport::LogFn& log);
+
 		// Game thread. Follows the host to the session it has loaded.
 		void SyncSession(ModuleHost& host)
 		{
-			ModuleSetup::SyncSession(host, g_store, g_syncedGeneration, &MovementImport::ImportSession);
+			ModuleSetup::SyncSession(host, g_store, g_syncedGeneration, &ImportOldSession);
 		}
 
 		constexpr float kDefaultFlySpeedMultiplier = 3.0f;
@@ -1430,6 +1434,31 @@ namespace BetterCheats::Panels::Movement
 		const CascadedRow kCascadedRows[] = {
 			{ kRawNormalSpeed, 1.0f }, { kRawSprintSpeed, 2.0f }, { kRawCrouchSpeed, 2.0f }, { kRawADSSpeed, 2.0f }
 		};
+
+		// The gait copies are dropped by the old file's own Move Speed and schema before the merge, so a
+		// session imported into a fresh file (already at the current schema) does not keep them. The
+		// repair of the live value still needs what the old file applied for each dropped row.
+		void ImportOldSession(const std::string& legacyDir, SessionStore& store, const MovementImport::LogFn& log)
+		{
+			MovementImport::GaitCopies gait;
+			gait.moveSpeedKey = AttrConfigKey(kAttrs[kAttrMoveSpeed].key);
+			gait.schemaKey    = kSchemaConfigKey;
+			for (const CascadedRow& row : kCascadedRows)
+				gait.rows.push_back({ RawConfigKey(kRaws[row.raw].key), row.fixedIn });
+
+			std::vector<MovementImport::DroppedCopy> dropped;
+			MovementImport::ImportSession(legacyDir, store, log, &gait, &dropped);
+			for (const MovementImport::DroppedCopy& copy : dropped)
+			{
+				for (const CascadedRow& row : kCascadedRows)
+				{
+					if (RawConfigKey(kRaws[row.raw].key) != copy.key) continue;
+					g_oldGaitMultiplier[row.raw].store(copy.oldMultiplier);
+					g_oldGaitHeld[row.raw].store(true);
+					LOG_INFO("Movement: dropped the saved %s copy of Move Speed.", kRaws[row.raw].label);
+				}
+			}
+		}
 
 		// What the selected saved preset itself stores under key, or nothing when it
 		// has no such line: Get leaves a missing key at the seeded live value, so the

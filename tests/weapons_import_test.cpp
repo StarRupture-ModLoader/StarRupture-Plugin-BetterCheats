@@ -77,16 +77,18 @@ namespace
 		std::vector<std::string> log;
 		const LogFn              sink = [&](const std::string& line) { log.push_back(line); };
 
-		// No file of the older plugin: nothing happens, nothing is written, not even a marker.
+		// No file of the older plugin: nothing is logged, the session is marked as the module's own,
+		// and the module file and the record are made.
 		{
 			const fs::path legacyDir = root / "s_missing" / "Older";
 			Own            own(root / "s_missing", "BestWeapons", "Save1");
 			log.clear();
 			CHECK(ImportSession(legacyDir.string(), own.store, sink) == Result::NothingToImport);
-			CHECK(!Marked(own.store));
+			CHECK(Marked(own.store));
 			CHECK(log.empty());
-			own.store.Commit(true);
-			CHECK(!fs::exists(root / "s_missing" / "BestWeapons" / "Save1.json"));
+			CHECK(fs::exists(root / "s_missing" / "BestWeapons" / "Save1.json"));
+			CHECK(fs::exists(root / "s_missing" / "BestWeapons" / "import-records" / "Save1.done"));
+			CHECK(ImportSession(legacyDir.string(), own.store, sink) == Result::AlreadyDone);
 		}
 
 		// A file that cannot be used: one log line, the marker, nothing copied, the file untouched.
