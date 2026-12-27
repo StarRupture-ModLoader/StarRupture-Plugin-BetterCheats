@@ -18,6 +18,8 @@
 #include "game_thread.h"
 #include "object_ref.h"
 #include "cdo_lookup.h"
+#include "game_undo.h"
+#include "shared_record.h"
 
 #include <algorithm>
 #include <array>
@@ -718,6 +720,11 @@ namespace BetterCheats::Panels::Weapons
 		BetterCheats::ComposedAttribute g_composed[kAttrCount];
 		SDK::UCrWeaponAttributeSet*     g_composedOwner = nullptr;
 
+		// What the rows below changed in the game, with the stock value of each: the attribute rows,
+		// Magazine Size, Charge Cost and Damage. Game thread only.
+		BetterCheats::GameUndo     g_undo;
+		BetterCheats::SharedRecord g_record;
+
 		// Magazine Size composes separately from the other nine rows: the clip-size
 		// getter reads LastEquippedWeaponData->BaseMagazine.Value directly (a plain
 		// FScalableFloat.Value on the weapon TYPE's data asset CDO), not the GAS
@@ -747,16 +754,20 @@ namespace BetterCheats::Panels::Weapons
 		BetterCheats::ComposedAttribute              g_composedGrenadeBaseDamage;
 		ObjectRef<SDK::UCrGrenadeWeaponItemDataBase> g_grenadeBaseDamageOwner;
 		constexpr float                              kGrenadeBaseDamageFinalMax = 1000000.0f;
-		// Built once: Tick asks for the compose keys every frame.
-		const std::string kGrenadeBaseDamageKey = "playerWeapons.compose.grenadeBaseDamage";
-		const std::string kMagazineKey          = "playerWeapons.compose.magazine";
-		const std::string kGrenadeCostKey       = "playerWeapons.compose.grenadeCost";
+		// Row names in the undo list. The three data-asset rows are told apart by their object.
+		const std::string kGrenadeBaseDamageRow = "grenadeBaseDamage";
+		const std::string kMagazineRow          = "magazine";
+		const std::string kGrenadeCostRow       = "grenadeCost";
 
-		const std::string& AttrComposeKey(int a)
+		// An earlier version's saved record of the magazine write, read once for the stock readout.
+		const std::string kMagazineKey = "playerWeapons.compose.magazine";
+
+		// Built once: Tick asks for the row names every frame.
+		const std::string& AttrRowName(int a)
 		{
-			static std::string keys[kAttrCount];
-			if (keys[a].empty()) keys[a] = std::string("playerWeapons.compose.") + kAttrs[a].key;
-			return keys[a];
+			static std::string rows[kAttrCount];
+			if (rows[a].empty()) rows[a] = std::string("attr.") + kAttrs[a].key;
+			return rows[a];
 		}
 
 		const std::string& GlobalComposeKey(int g)
@@ -976,102 +987,27 @@ namespace BetterCheats::Panels::Weapons
 
 		// Unlike `weapons` (one shared instance regardless of what's equipped),
 		// LastEquippedWeaponData is a different CDO per weapon TYPE -- switching
-		// weapons must restore the PREVIOUS one's magazine before adopting the new
+		// weapons must undo the PREVIOUS one's row before adopting the new
 		// one's, or the old weapon stays offset forever (ComposedAttribute's own
 		// owner-change handling only ever recaptures on the new owner, it never
 		// writes back to an owner it's leaving).
 		//
 		// The previous owner is held across ticks and can be unloaded in the
 		// meantime, so it's an ObjectRef: gone means nothing to hand back.
-		template <class Owner, class ValueOf>
-		void ReleaseComposedIfOwnerChanged(BetterCheats::ComposedAttribute& composed, ObjectRef<Owner>& ownerRef, Owner* current,
-		                                   ValueOf valueOf, const std::string& key)
+		template <class Owner>
+		void UndoRowIfOwnerChanged(BetterCheats::ComposedAttribute& composed, ObjectRef<Owner>& ownerRef, Owner* current,
+		                           const std::string& row)
 		{
 			Owner* previous = ownerRef.Get();
 			if (current == previous) return;
-			if (previous)
-			{
-				composed.Release(previous, valueOf(previous));
-				BetterCheats::ClearComposeState(key, &Session());
-			}
-			else
-			{
-				composed.Forget();
-			}
+			if (previous) g_undo.UndoRow(previous, row);
+			composed.Forget();
 			ownerRef.Set(current);
 		}
 
-#ifdef BETTERCHEATS_DEV_LOGS
-		// What the magazine release is about to see, read before it acts: the
-		// release only writes the stock value back while our last write is still
-		// sitting on the asset the compose state was captured against.
-		struct MagazineTrace
+		void ReleaseMagazineIfOwnerChanged(SDK::UCrWeaponItemDataBase* current)
 		{
-			std::string weapon;
-			const char* owner   = "none";
-			const char* skipped = "no-owner"; // null when the release will write
-			float       value   = 0.0f;
-			float       written = 0.0f;
-			float       game    = 0.0f;
-		};
-
-		MagazineTrace TraceMagazineRelease()
-		{
-			MagazineTrace trace;
-			trace.written                     = g_composedMagazine.GetWritten();
-			trace.game                        = g_composedMagazine.GetGame();
-			SDK::UCrWeaponItemDataBase* owner = g_magazineOwner.Get();
-			if (!owner) return trace;
-
-			try
-			{
-				trace.weapon = owner->GetName();
-				trace.value  = BetterCheats::Fields::Ref(
-					BetterCheats::Fields::ScalableValue(BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, owner));
-			}
-			catch (...)
-			{
-				trace.weapon = "?";
-			}
-			trace.owner   = g_composedMagazine.GetOwner() == owner ? "match" : "changed";
-			trace.skipped = !g_composedMagazine.IsActive()           ? "inactive"
-			                : g_composedMagazine.GetOwner() != owner ? "owner-changed"
-			                : trace.value != trace.written           ? "value-differs"
-			                                                         : nullptr;
-			return trace;
-		}
-
-		void LogMagazineRelease(const char* path, const MagazineTrace& trace)
-		{
-			char restored[48];
-			if (trace.skipped)
-				snprintf(restored, sizeof(restored), "skipped:%s", trace.skipped);
-			else
-				snprintf(restored, sizeof(restored), "%.2f", static_cast<double>(trace.game));
-			LOG_INFO("[dev] magazine release: path=%s owner=%s weapon='%s' value=%.2f written=%.2f game=%.2f -> restored=%s", path,
-			         trace.owner, trace.weapon.c_str(), static_cast<double>(trace.value), static_cast<double>(trace.written),
-			         static_cast<double>(trace.game), restored);
-		}
-#endif
-
-		// `path` names the caller for the dev log (world-end, forget-world,
-		// pawn-change); the per-tick owner check passes none and logs nothing.
-		void ReleaseMagazineIfOwnerChanged(SDK::UCrWeaponItemDataBase* current, [[maybe_unused]] const char* path = nullptr)
-		{
-#ifdef BETTERCHEATS_DEV_LOGS
-			const MagazineTrace trace = path ? TraceMagazineRelease() : MagazineTrace{};
-#endif
-			ReleaseComposedIfOwnerChanged(
-				g_composedMagazine, g_magazineOwner, current,
-				[](SDK::UCrWeaponItemDataBase* owner) -> float&
-				{
-					return BetterCheats::Fields::Ref(
-						BetterCheats::Fields::ScalableValue(BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, owner));
-				},
-				kMagazineKey);
-#ifdef BETTERCHEATS_DEV_LOGS
-			if (path) LogMagazineRelease(path, trace);
-#endif
+			UndoRowIfOwnerChanged(g_composedMagazine, g_magazineOwner, current, kMagazineRow);
 		}
 
 		// Same reasoning as ReleaseMagazineIfOwnerChanged: Charge Cost lives on the
@@ -1080,42 +1016,30 @@ namespace BetterCheats::Panels::Weapons
 		// one being left before adopting the next.
 		void ReleaseGrenadeCostIfOwnerChanged(SDK::UCrGrenadeWeaponItemDataBase* current)
 		{
-			ReleaseComposedIfOwnerChanged(
-				g_composedGrenadeCost, g_grenadeCostOwner, current,
-				[](SDK::UCrGrenadeWeaponItemDataBase* owner) -> float&
-				{
-					return BetterCheats::Fields::Ref(
-						BetterCheats::Fields::CrGrenadeWeaponItemDataBase_GrenadeThrowCostOfGrenadeCharge.In(owner));
-				},
-				kGrenadeCostKey);
+			UndoRowIfOwnerChanged(g_composedGrenadeCost, g_grenadeCostOwner, current, kGrenadeCostRow);
 		}
 
 		// Same per-grenade-TYPE shape for the Damage row above.
 		void ReleaseGrenadeBaseDamageIfOwnerChanged(SDK::UCrGrenadeWeaponItemDataBase* current)
 		{
-			ReleaseComposedIfOwnerChanged(
-				g_composedGrenadeBaseDamage, g_grenadeBaseDamageOwner, current,
-				[](SDK::UCrGrenadeWeaponItemDataBase* owner) -> float&
-				{
-					return BetterCheats::Fields::Ref(
-						BetterCheats::Fields::ScalableValue(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, owner));
-				},
-				kGrenadeBaseDamageKey);
+			UndoRowIfOwnerChanged(g_composedGrenadeBaseDamage, g_grenadeBaseDamageOwner, current, kGrenadeBaseDamageRow);
 		}
 
-		// Forgets the attribute-set slots the moment the set instance changes
-		// (respawn, world change) -- before anything below tries to Apply/Release
-		// against what may already be gone. Magazine size, charge cost and grenade
-		// damage live on per-weapon-TYPE data assets that outlive the set, so they
-		// are handed back instead (ObjectRef skips an owner that is gone).
+		// A new character (respawn, world change): everything the rows changed goes back through
+		// the undo list first (a value on an object that is gone fails its identity check and is
+		// dropped), then the attribute-set slots are forgotten before anything below tries to
+		// Apply against what may already be gone. Magazine size, charge cost and grenade damage
+		// live on per-weapon-TYPE data assets that outlive the set, so the list hands them back
+		// and their owners are forgotten too (ObjectRef skips an owner that is gone).
 		void ForgetComposedIfOwnerChanged(SDK::UCrWeaponAttributeSet* current)
 		{
 			if (current == g_composedOwner) return;
+			g_undo.UndoAll();
 			for (int a = 0; a < kAttrCount; ++a)
 				g_composed[a].Forget();
 			g_composedOwner = current;
 
-			ReleaseMagazineIfOwnerChanged(nullptr, "pawn-change");
+			ReleaseMagazineIfOwnerChanged(nullptr);
 			ReleaseGrenadeCostIfOwnerChanged(nullptr);
 			ReleaseGrenadeBaseDamageIfOwnerChanged(nullptr);
 		}
@@ -1125,16 +1049,8 @@ namespace BetterCheats::Panels::Weapons
 		// in it would carry into the next session. Game thread only.
 		void ReleaseGrenadeBaseDamageNow()
 		{
-			if (SDK::UCrGrenadeWeaponItemDataBase* owner = g_grenadeBaseDamageOwner.Get())
-			{
-				g_composedGrenadeBaseDamage.Release(owner, BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(
-															   BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, owner)));
-				BetterCheats::ClearComposeState(kGrenadeBaseDamageKey, &Session());
-			}
-			else
-			{
-				g_composedGrenadeBaseDamage.Forget();
-			}
+			if (SDK::UCrGrenadeWeaponItemDataBase* owner = g_grenadeBaseDamageOwner.Get()) g_undo.UndoRow(owner, kGrenadeBaseDamageRow);
+			g_composedGrenadeBaseDamage.Forget();
 		}
 
 		// Grenade Damage row, falloff path. The explosion reads
@@ -1338,8 +1254,8 @@ namespace BetterCheats::Panels::Weapons
 		{
 			if (!worldName || _stricmp(worldName, kChimeraMainWorldName) != 0) return;
 
-			// Off the game thread there is nothing safe to write; the session store keeps
-			// the pair RestoreIfStale needs to undo the leftover on the next activation.
+			// Off the game thread there is nothing safe to write; the undo list keeps the entries
+			// and hands the values back at the next new character.
 			if (!BetterCheats::IsGameThread())
 			{
 				g_composedGrenadeBaseDamage.Forget();
@@ -1364,7 +1280,7 @@ namespace BetterCheats::Panels::Weapons
 			}
 			try
 			{
-				ReleaseMagazineIfOwnerChanged(nullptr, "world-end");
+				ReleaseMagazineIfOwnerChanged(nullptr);
 				ReleaseGrenadeCostIfOwnerChanged(nullptr);
 			}
 			catch (...)
@@ -1420,10 +1336,10 @@ namespace BetterCheats::Panels::Weapons
 			return BetterCheats::DiffersFromDefault(value, kAttrs[attr].defaultValue);
 		}
 
-		// ComposeStep/ApplyComposedRow: the capture/write/restore/persist dance
-		// every composed row in this file shares -- a BetterCheats:: helper in
-		// attribute_compose.h, found here via unqualified enclosing-namespace
-		// lookup, same as ComposedAttribute itself.
+		// ComposeStep, ApplyComposedRow and ApplyUndoRow: the capture/write/restore dance
+		// the composed rows in this file share -- BetterCheats:: helpers in
+		// attribute_compose.h and game_undo.h, found here via unqualified
+		// enclosing-namespace lookup, same as ComposedAttribute itself.
 
 		std::string ToLower(const std::string& in)
 		{
@@ -1628,13 +1544,12 @@ namespace BetterCheats::Panels::Weapons
 			profile.baseRetry.Reset();
 			profile.baseDamage          = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, cdo);
 			profile.baseRoundsPerMinute = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_RoundsPerMinute, cdo);
-			// The asset may already carry our Magazine Size write; the stock is what was captured.
-			// A write left behind by a world that ended without giving it back is undone first.
+			// The asset may already carry our Magazine Size write; the stock is what the undo list
+			// kept. A write left behind by an earlier version is undone first.
 			float liveMagazine = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, cdo);
 			BetterCheats::RestoreIfStale(kMagazineKey, liveMagazine, &Session());
-			profile.baseMagazine =
-				(g_composedMagazine.IsActive() && g_composedMagazine.GetOwner() == cdo) ? g_composedMagazine.GetGame() : liveMagazine;
-			profile.baseRange  = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseRange, cdo);
+			profile.baseMagazine = g_undo.StockOr(cdo, kMagazineRow, liveMagazine);
+			profile.baseRange    = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseRange, cdo);
 			profile.basePierce = BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrWeaponItemDataBase_PossibleEnemiesHitPerTrace, cdo);
 			profile.baseReloadTime = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_ReloadTime, cdo);
 			profile.baseSpread     = BetterCheats::Fields::ScalableOr(BetterCheats::Fields::AuWeaponItemDataBase_Spread, cdo);
@@ -1864,18 +1779,18 @@ namespace BetterCheats::Panels::Weapons
 					SDK::FGameplayAttributeData* attrField = kAttrs[a].member->In(weapons);
 					if (!attrField) continue;
 					SDK::FGameplayAttributeData& attr = *attrField;
-					const std::string&           key  = AttrComposeKey(a);
 
 					// One Hit Kill: Absolute wins outright (ignores baseValue); Release()
 					// hands Damage back to the game's own aggregate once this turns off.
 					const bool        oneHitKill = a == kAttrDamage && profile.oneHitKill;
 					const bool        active     = oneHitKill || (!ServerOwnsAttr(a) && IsActive(a, profile.values[a]));
 					const ComposeStep step =
-						oneHitKill ? ApplyComposedRow(g_composed[a], weapons, attr.CurrentValue, key, active, kOneHitKillDamage,
-						                              BetterCheats::ComposedAttribute::Mode::Absolute, kOneHitKillDamage, kOneHitKillDamage,
-						                              &attr.BaseValue, &Session())
-						           : ApplyComposedRow(g_composed[a], weapons, attr.CurrentValue, key, active, profile.values[a],
-						                              kAttrModes[a], kAttrs[a].minValue, kAttrs[a].maxValue, &attr.BaseValue, &Session());
+						oneHitKill ? BetterCheats::ApplyUndoRow(g_undo, g_composed[a], weapons, weapons, attr.CurrentValue, AttrRowName(a),
+						                                        active, kOneHitKillDamage, BetterCheats::ComposedAttribute::Mode::Absolute,
+						                                        kOneHitKillDamage, kOneHitKillDamage, &attr.BaseValue)
+						           : BetterCheats::ApplyUndoRow(g_undo, g_composed[a], weapons, weapons, attr.CurrentValue, AttrRowName(a),
+						                                        active, profile.values[a], kAttrModes[a], kAttrs[a].minValue,
+						                                        kAttrs[a].maxValue, &attr.BaseValue);
 					const float gameBefore = step.game;
 					// On the very first activation frame there is no previous write to
 					// compare against yet -- expected is trivially "game" until next tick.
@@ -1928,11 +1843,11 @@ namespace BetterCheats::Panels::Weapons
 			{
 				const bool        active = IsActive(kAttrMagazine, profile.values[kAttrMagazine]);
 				const ComposeStep step =
-					ApplyComposedRow(g_composedMagazine, equippedData,
-					                 BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(
-										 BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, equippedData)),
-					                 kMagazineKey, active, profile.values[kAttrMagazine], BetterCheats::ComposedAttribute::Mode::Add,
-					                 kMagazineFloor, kMagazineCeiling, nullptr, &Session());
+					BetterCheats::ApplyUndoRow(g_undo, g_composedMagazine, equippedData, equippedData,
+					                           BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(
+												   BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, equippedData)),
+					                           kMagazineRow, active, profile.values[kAttrMagazine],
+					                           BetterCheats::ComposedAttribute::Mode::Add, kMagazineFloor, kMagazineCeiling);
 
 				g_dbgAttrGame[kAttrMagazine].store(step.game);
 				g_dbgAttrExpected[kAttrMagazine].store(step.expected);
@@ -1994,11 +1909,11 @@ namespace BetterCheats::Panels::Weapons
 					BetterCheats::Fields::ValueOr(BetterCheats::Fields::AuWeaponItemDataBase_BaseDamageFalloff, grenadeData);
 				const GrenadeFalloffReadout falloff = ApplyGrenadeFalloff(grenadeData, damageActive, damageScale);
 				const ComposeStep           damageStep =
-					ApplyComposedRow(g_composedGrenadeBaseDamage, grenadeData,
-					                 BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(
-										 BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, grenadeData)),
-					                 kGrenadeBaseDamageKey, damageActive && !usesFalloff, damageScale, kGrenadeModes[kGrenadeDamage], 0.0f,
-					                 kGrenadeBaseDamageFinalMax, nullptr, &Session());
+					BetterCheats::ApplyUndoRow(g_undo, g_composedGrenadeBaseDamage, grenadeData, grenadeData,
+					                           BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(
+												   BetterCheats::Fields::AuWeaponItemDataBase_BaseDamage, grenadeData)),
+					                           kGrenadeBaseDamageRow, damageActive && !usesFalloff, damageScale,
+					                           kGrenadeModes[kGrenadeDamage], 0.0f, kGrenadeBaseDamageFinalMax);
 
 				// A falloff grenade shows the curve's live peak: BaseDamage is not
 				// what the explosion reads.
@@ -2018,12 +1933,12 @@ namespace BetterCheats::Panels::Weapons
 
 				const bool active =
 					BetterCheats::DiffersFromDefault(grenadeProfile.grenadeValues[kGrenadeCost], kGrenadeRows[kGrenadeCost].defaultValue);
-				const ComposeStep step =
-					ApplyComposedRow(g_composedGrenadeCost, grenadeData,
-					                 BetterCheats::Fields::Ref(
-										 BetterCheats::Fields::CrGrenadeWeaponItemDataBase_GrenadeThrowCostOfGrenadeCharge.In(grenadeData)),
-					                 kGrenadeCostKey, active, grenadeProfile.grenadeValues[kGrenadeCost], kGrenadeModes[kGrenadeCost],
-					                 kGrenadeRows[kGrenadeCost].minValue, kGrenadeRows[kGrenadeCost].maxValue, nullptr, &Session());
+				const ComposeStep step = BetterCheats::ApplyUndoRow(
+					g_undo, g_composedGrenadeCost, grenadeData, grenadeData,
+					BetterCheats::Fields::Ref(
+						BetterCheats::Fields::CrGrenadeWeaponItemDataBase_GrenadeThrowCostOfGrenadeCharge.In(grenadeData)),
+					kGrenadeCostRow, active, grenadeProfile.grenadeValues[kGrenadeCost], kGrenadeModes[kGrenadeCost],
+					kGrenadeRows[kGrenadeCost].minValue, kGrenadeRows[kGrenadeCost].maxValue);
 
 				g_dbgGrenadeGame[kGrenadeCost].store(step.game);
 				g_dbgGrenadeExpected[kGrenadeCost].store(step.expected);
@@ -2155,6 +2070,12 @@ namespace BetterCheats::Panels::Weapons
 	{
 		g_host.store(&host);
 
+		if (g_record.Open("Weapons"))
+		{
+			Handover::InitBuiltIn(*g_record.Get());
+			g_record.Get()->owner = Handover::Owner::BuiltIn;
+		}
+
 		ModuleSetup::InitStore<WeaponsImport::GlobalPaths>(host, g_store, g_presets, "BestWeapons-Presets.ini",
 		                                                   [](const WeaponsImport::GlobalPaths& paths, const WeaponsImport::LogFn& log)
 		                                                   { return WeaponsImport::ImportPresets(paths, log); });
@@ -2171,15 +2092,10 @@ namespace BetterCheats::Panels::Weapons
 		// The loader's own RELOAD button runs PluginShutdown from its D3D Present
 		// hook, not the game thread Tick() recorded -- GetLocalCharacter() and
 		// every UObject touch below intermittently crash there (see player_lookup.h).
-		// Forget instead of Release: the session store still has whatever RestoreIfStale
-		// needs to undo a leftover write on the next activation, off-thread or not.
+		// Forget instead of Release: nothing here touches an object.
 		if (!BetterCheats::IsGameThread())
 		{
-#ifdef BETTERCHEATS_DEV_LOGS
-			LOG_INFO(
-				"[dev] magazine release: path=shutdown owner=none weapon='' value=n/a written=%.2f game=%.2f -> restored=skipped:off-thread",
-				static_cast<double>(g_composedMagazine.GetWritten()), static_cast<double>(g_composedMagazine.GetGame()));
-#endif
+			g_undo.Drop();
 			for (int a = 0; a < kAttrCount; ++a)
 				g_composed[a].Forget();
 			g_composedMagazine.Forget();
@@ -2190,94 +2106,57 @@ namespace BetterCheats::Panels::Weapons
 				g_composedGrenadeGlobal[g].Forget();
 			ForgetThrowInstances();
 			g_store.Shutdown();
+			g_record.Close();
 			return;
 		}
 
 		// The magazine lives on a weapon data asset every world shares, so a value
 		// left there survives this DLL and the next instance would capture it as
-		// stock. Handed back first and on its own, so nothing the rows below throw
-		// on can skip it.
-		try
-		{
-			ReleaseMagazineIfOwnerChanged(nullptr, "shutdown");
-		}
-		catch (...)
-		{
-		}
-
+		// stock: ReleaseValues hands every row back through the undo list.
+		if (Handover::Record* record = g_record.Get()) record->ownerShutdownBegan = true;
 		ReleaseValues();
+		if (Handover::Record* record = g_record.Get())
+		{
+			record->owner                = Handover::Owner::None;
+			record->ownerShutdownBegan   = false;
+			record->builtInKnowsHandover = false;
+		}
 		g_store.Shutdown();
+		g_record.Close();
 	}
 
 	void WeaponsModule::ForgetWorld()
 	{
 		// The world-end hook has already handed the magazine back; this covers a world
-		// that ended without it. It runs before the session is dropped, so the cleared
-		// compose state lands in the world's own file. Off the game thread there is
-		// nothing safe to write.
+		// that ended without it. The rest of the list belongs to the character that is
+		// going away. Off the game thread there is nothing safe to write.
 		if (BetterCheats::IsGameThread())
 		{
 			try
 			{
-				ReleaseMagazineIfOwnerChanged(nullptr, "forget-world");
+				ReleaseMagazineIfOwnerChanged(nullptr);
 			}
 			catch (...)
 			{
 			}
+			g_undo.Drop();
+			g_composedOwner = nullptr;
 		}
 		g_store.StartUnsaved();
 	}
 
 	void WeaponsModule::ReleaseValues()
 	{
-		// Same character the composed state was captured against -- safe to hand
-		// CurrentValue back. A different or null character means the attribute set
-		// this state refers to is already gone; ForgetComposedIfOwnerChanged would
-		// just no-op the writes below anyway, but skip the SDK call entirely.
-		SDK::ACrCharacterPlayerBase* character = GetLocalCharacter();
-		SDK::UCrWeaponAttributeSet*  weapons =
-			character ? BetterCheats::Fields::ValueOr(BetterCheats::Fields::CrCharacterPlayerBase_WeaponAttributes, character) : nullptr;
-
+		// Everything the rows changed goes back through the undo list. It finds each value
+		// through the object that holds it, so a set or data asset that is gone since is
+		// simply dropped.
 		try
 		{
-			if (weapons && weapons == g_composedOwner)
-			{
-				for (int a = 0; a < kAttrCount; ++a)
-				{
-					if (a == kAttrMagazine) continue;
-					if (SDK::FGameplayAttributeData* attr = kAttrs[a].member->In(weapons))
-						g_composed[a].Release(weapons, attr->CurrentValue);
-					BetterCheats::ClearComposeState(AttrComposeKey(a), &Session());
-				}
-			}
-			else
-			{
-				for (int a = 0; a < kAttrCount; ++a)
-					g_composed[a].Forget();
-			}
-
-			if (SDK::UCrWeaponItemDataBase* owner = g_magazineOwner.Get())
-			{
-				g_composedMagazine.Release(owner, BetterCheats::Fields::Ref(BetterCheats::Fields::ScalableValue(
-													  BetterCheats::Fields::AuWeaponItemDataBase_BaseMagazine, owner)));
-				BetterCheats::ClearComposeState(kMagazineKey, &Session());
-			}
-			else
-			{
-				g_composedMagazine.Forget();
-			}
-
-			if (SDK::UCrGrenadeWeaponItemDataBase* owner = g_grenadeCostOwner.Get())
-			{
-				g_composedGrenadeCost.Release(
-					owner,
-					BetterCheats::Fields::Ref(BetterCheats::Fields::CrGrenadeWeaponItemDataBase_GrenadeThrowCostOfGrenadeCharge.In(owner)));
-				BetterCheats::ClearComposeState(kGrenadeCostKey, &Session());
-			}
-			else
-			{
-				g_composedGrenadeCost.Forget();
-			}
+			g_undo.UndoAll();
+			for (int a = 0; a < kAttrCount; ++a)
+				g_composed[a].Forget();
+			g_composedMagazine.Forget();
+			g_composedGrenadeCost.Forget();
 
 			ReleaseGrenadeBaseDamageNow();
 			ReleaseGrenadeFalloffNow();
