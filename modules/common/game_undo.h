@@ -1,7 +1,11 @@
 #pragma once
 
 #include "attribute_compose.h"
+#include "handover_log.h"
 #include "handover_pure.h"
+#ifdef BETTERCHEATS_DEV_LOGS
+#include "plugin_log.h"
+#endif
 
 #include <Basic.hpp>
 #include <CoreUObject_classes.hpp>
@@ -124,7 +128,19 @@ namespace BetterCheats
 		Handover::Prepared Write(SDK::UObject* obj, T* slot, const std::string& row, float value, SlotKind kind = SlotKind::Float)
 		{
 			Bind(obj, slot, row, kind);
+#ifdef BETTERCHEATS_DEV_LOGS
+			const Id                   id    = IdOf(obj);
+			const Handover::UndoEntry* known = m_list.Find(id, row);
+			const bool                 seen  = known && known->IsWritten(value);
+			float                      live  = 0.0f;
+			m_store.Read(id, row, live);
+			const Handover::Prepared prepared = m_list.Write(m_store, id, row, value);
+			if (Handover::CommitIsNews(prepared, seen))
+				LOG_INFO("%s", Handover::UndoLine(Handover::UndoLogKind::Commit, row, live, value).c_str());
+			return prepared;
+#else
 			return m_list.Write(m_store, IdOf(obj), row, value);
+#endif
 		}
 
 		// The stock value for a row on an object: the entry's if there is one, else the live value.
@@ -141,10 +157,17 @@ namespace BetterCheats
 		Handover::UndoList::RowUndo UndoRow(SDK::UObject* obj, const std::string& row)
 		{
 			if (m_list.Entries().empty()) return Handover::UndoList::RowUndo::NoEntry;
+#ifdef BETTERCHEATS_DEV_LOGS
+			if (const Handover::UndoEntry* e = m_list.Find(IdOf(obj), row)) LogRestore(*e);
+#endif
 			return m_list.UndoRow(m_store, IdOf(obj), row);
 		}
 		Handover::UndoReport UndoAll()
 		{
+#ifdef BETTERCHEATS_DEV_LOGS
+			for (const Handover::UndoEntry& e : m_list.Entries())
+				LogRestore(e);
+#endif
 			const Handover::UndoReport report = m_list.UndoAll(m_store);
 			m_store.bindings.clear();
 			return report;
@@ -161,6 +184,20 @@ namespace BetterCheats
 		bool ReadLive(const Id& object, const std::string& row, float& out) const { return m_store.Read(object, row, out); }
 
 	private:
+#ifdef BETTERCHEATS_DEV_LOGS
+		// What UndoRow / UndoAll are about to do with `e`, decided as the list decides it (a gone
+		// object prints nothing).
+		void LogRestore(const Handover::UndoEntry& e) const
+		{
+			float live = 0.0f;
+			if (!m_store.Read(e.object, e.row, live)) return;
+			const bool restore = e.IsWritten(live);
+			LOG_INFO("%s", Handover::UndoLine(restore ? Handover::UndoLogKind::Restore : Handover::UndoLogKind::Left, e.row, live,
+			                                  restore ? e.stock : live)
+			                   .c_str());
+		}
+#endif
+
 		Handover::UndoList m_list;
 		Store              m_store;
 	};

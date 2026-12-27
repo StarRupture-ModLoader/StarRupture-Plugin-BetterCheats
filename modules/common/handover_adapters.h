@@ -79,6 +79,8 @@ namespace BetterCheats::Handover
 
 		bool OldBuiltInRunning(int section) override { return !m_pretend.load() && m_real.OldBuiltInRunning(section); }
 
+		bool DevSwitch() override { return m_pretend.load(); }
+
 	private:
 		IModRegistry&            m_real;
 		const std::atomic<bool>& m_pretend;

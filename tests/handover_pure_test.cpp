@@ -113,6 +113,19 @@ namespace
 		d = DecideBuiltIn(MakeRecord(Owner::BuiltIn, StandaloneState::Absent), off);
 		CHECK(d.act == Act::Release && d.who == Who::Nobody);
 
+		// The reason for each release, and none when nothing is released.
+		CHECK(d.release == ReleaseReason::SectionOff);
+		d = DecideBuiltIn(MakeRecord(Owner::BuiltIn, StandaloneState::Wants), BuiltInFacts(true));
+		CHECK(d.release == ReleaseReason::StandaloneWants);
+		Facts pretend     = BuiltInFacts(true);
+		pretend.devSwitch = true;
+		d                 = DecideBuiltIn(MakeRecord(Owner::BuiltIn, StandaloneState::Wants), pretend);
+		CHECK(d.act == Act::Release && d.release == ReleaseReason::DevSwitch);
+		d = DecideBuiltIn(MakeRecord(Owner::BuiltIn, StandaloneState::Absent), BuiltInFacts(false));
+		CHECK(d.act == Act::Keep && d.release == ReleaseReason::None);
+		d = DecideBuiltIn(MakeRecord(Owner::None, StandaloneState::Absent), BuiltInFacts(false));
+		CHECK(d.act == Act::Take && d.release == ReleaseReason::None);
+
 		// The standalone owns it.
 		d = DecideBuiltIn(MakeRecord(Owner::Standalone, StandaloneState::Wants), BuiltInFacts(true));
 		CHECK(d.act == Act::Stay && d.who == Who::Standalone && d.msg == Msg::StandaloneRuns && d.reading == Reading::Normal);

@@ -112,6 +112,7 @@ namespace BetterCheats::Handover
 		bool    selfSupported     = true;  // this copy's rows resolved on this game build
 		NetMode netMode           = NetMode::Standalone;
 		bool    characterInWorld  = false; // the player's character exists (decides Unknown net mode)
+		bool    devSwitch         = false; // dev builds: the registry answer is the dev menu's pretend standalone
 	};
 
 	enum class Act : uint8_t
@@ -141,9 +142,35 @@ namespace BetterCheats::Handover
 		UpdateBuiltIn,  // "Update BetterCheats to use Best Movement next to it."
 	};
 
+	// Why BetterCheats gives a section back. The text is for the dev log; the plan does not depend on it.
+	// Flag off, host rules and a game build the section cannot run on are all one SectionOff: the
+	// section's Enabled() answer folds them together.
+	enum class ReleaseReason : uint8_t
+	{
+		None,
+		StandaloneWants, // the standalone runs and wants the section
+		DevSwitch,       // the same, with the dev menu's pretend standalone
+		SectionOff,      // this copy's section is switched off or unusable
+		Shutdown,        // the plugin is shutting down
+	};
+
+	inline const char* ReleaseReasonKey(ReleaseReason reason)
+	{
+		switch (reason)
+		{
+			case ReleaseReason::None: return "none";
+			case ReleaseReason::StandaloneWants: return "standalone-wants";
+			case ReleaseReason::DevSwitch: return "dev-switch";
+			case ReleaseReason::SectionOff: return "section-off";
+			case ReleaseReason::Shutdown: return "shutdown";
+		}
+		return "none";
+	}
+
 	struct Decision
 	{
 		Act             act               = Act::Stay;
+		ReleaseReason   release           = ReleaseReason::None; // set when act is Release
 		Who             who               = Who::Nobody;
 		Msg             msg               = Msg::None;
 		Side            subject           = Side::BuiltIn; // the mod a message names
@@ -212,8 +239,11 @@ namespace BetterCheats::Handover
 				// BetterCheats owns it. The standalone has priority; a switched-off section goes back.
 				if (standaloneWants || !f.selfEnabled)
 				{
-					d.act = Act::Release;
-					d.who = standaloneWants ? Who::Standalone : Who::Nobody;
+					d.act     = Act::Release;
+					d.release = !standaloneWants ? ReleaseReason::SectionOff
+					            : f.devSwitch    ? ReleaseReason::DevSwitch
+					                             : ReleaseReason::StandaloneWants;
+					d.who     = standaloneWants ? Who::Standalone : Who::Nobody;
 					if (standaloneWants) d.msg = Msg::StandaloneRuns;
 					d.subject = Side::Standalone;
 					return d;

@@ -151,6 +151,9 @@
     <ClInclude Include="..\modules\common\handover_runtime.h">
       <Filter>Plugin Core\Helpers</Filter>
     </ClInclude>
+    <ClInclude Include="..\modules\common\handover_log.h">
+      <Filter>Plugin Core\Helpers</Filter>
+    </ClInclude>
     <ClInclude Include="..\modules\common\handover_adapters.h">
       <Filter>Plugin Core\Helpers</Filter>
     </ClInclude>

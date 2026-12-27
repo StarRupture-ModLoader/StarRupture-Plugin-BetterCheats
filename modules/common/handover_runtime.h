@@ -1,6 +1,10 @@
 #pragma once
 
+#include "handover_log.h"
 #include "handover_pure.h"
+#ifdef BETTERCHEATS_DEV_LOGS
+#include "plugin_log.h"
+#endif
 
 #include <atomic>
 #include <cstddef>
@@ -60,6 +64,8 @@ namespace BetterCheats::Handover
 		virtual bool OtherRunning(int section, char* version, size_t cap) = 0;
 		// A BetterCheats that does not know the handover is running (builtInKnowsHandover is false).
 		virtual bool OldBuiltInRunning(int section) = 0;
+		// Dev builds: the answer comes from the dev menu's pretend standalone, not from the loader.
+		virtual bool DevSwitch() { return false; }
 	};
 
 	// What the module knows about the world. Game thread.
@@ -268,6 +274,7 @@ namespace BetterCheats::Handover
 				f.otherRunning      = m_registry.OtherRunning(m_config.index, version, sizeof(version));
 				f.oldBuiltInRunning = m_registry.OldBuiltInRunning(m_config.index);
 			}
+			f.devSwitch        = m_registry.DevSwitch();
 			f.selfEnabled      = m_ops.Enabled();
 			f.selfSupported    = m_ops.Supported();
 			f.netMode          = m_world.Mode();
@@ -275,6 +282,9 @@ namespace BetterCheats::Handover
 
 			m_decision = DecideBuiltIn(rec, f);
 			if (m_decision.setOldBuiltInSeen) NoteOldBuiltIn(rec);
+#ifdef BETTERCHEATS_DEV_LOGS
+			DevLogTick(f, version);
+#endif
 			if (!m_failed) Run(PlanFor(m_decision, m_config.index));
 			Publish(version);
 		}
@@ -305,6 +315,14 @@ namespace BetterCheats::Handover
 			for (int i = 0; i < count; ++i)
 				owned[static_cast<size_t>(i)] = sections[i]->Rec().owner == Owner::BuiltIn;
 
+#ifdef BETTERCHEATS_DEV_LOGS
+			for (int i = 0; i < count; ++i)
+				if (owned[static_cast<size_t>(i)])
+					LOG_INFO(
+						"%s",
+						ReleaseLine(sections[i]->m_config.standaloneName, ReleaseReason::Shutdown, sections[i]->m_devRegistry).c_str());
+#endif
+
 			bool ok = true;
 			for (const Step& step : ShutdownPlan(owned.get(), count, gameClosingOrOffThread))
 			{
@@ -334,6 +352,23 @@ namespace BetterCheats::Handover
 
 	private:
 		Record& Rec() { return m_record ? *m_record : m_local; }
+
+#ifdef BETTERCHEATS_DEV_LOGS
+		// Dev builds only. Prints when the registry's answer changes, and when this tick takes or
+		// releases the section; nothing on the ticks in between.
+		void DevLogTick(const Facts& f, const char* version)
+		{
+			const std::string registry = RegistryText(f.registryMissing, f.otherRunning, version);
+			if (registry != m_devRegistry)
+			{
+				m_devRegistry = registry;
+				LOG_INFO("%s", RegistryLine(m_config.standaloneName, registry).c_str());
+			}
+			if (m_failed) return;
+			if (m_decision.act == Act::Take) LOG_INFO("%s", TakeLine(m_config.standaloneName, registry).c_str());
+			if (m_decision.act == Act::Release) LOG_INFO("%s", ReleaseLine(m_config.standaloneName, m_decision.release, registry).c_str());
+		}
+#endif
 
 		bool RunStep(const Step& step)
 		{
@@ -422,5 +457,8 @@ namespace BetterCheats::Handover
 		bool       m_down       = false;
 		bool       m_failed     = false;
 		StepKind   m_failedStep = StepKind::SetOwner;
+#ifdef BETTERCHEATS_DEV_LOGS
+		std::string m_devRegistry; // the last registry text printed
+#endif
 	};
 }

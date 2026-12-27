@@ -2,6 +2,7 @@
 // handover plans of handover_pure.h with fake game steps, a fake registry and a fake world.
 //   Built and run by tools\Build.ps1 as part of BetterCheatsTests.vcxproj.
 
+#include "../modules/common/handover_log.h"
 #include "../modules/common/handover_runtime.h"
 #include "../modules/common/shared_record.h"
 
@@ -815,8 +816,43 @@ namespace
 	}
 }
 
+namespace
+{
+	// The dev log texts are built from values alone.
+	void DevLogLines()
+	{
+		CHECK(RegistryText(true, false, "") == "registry=missing");
+		CHECK(RegistryText(false, false, "1.0.0") == "registry=standalone-not-running");
+		CHECK(RegistryText(false, true, "1.0.0") == "registry=standalone-running version=1.0.0");
+		CHECK(RegistryText(false, true, "") == "registry=standalone-running version=?");
+
+		const std::string running = RegistryText(false, true, "1.2.3");
+		CHECK(TakeLine("Best Movement", RegistryText(false, false, "")) ==
+		      "[dev] handover take: section=Best Movement registry=standalone-not-running");
+		CHECK(ReleaseLine("Best Movement", ReleaseReason::StandaloneWants, running) ==
+		      "[dev] handover release: section=Best Movement reason=standalone-wants registry=standalone-running version=1.2.3");
+		CHECK(ReleaseLine("Best Weapons", ReleaseReason::DevSwitch, running).find("reason=dev-switch") != std::string::npos);
+		CHECK(ReleaseLine("Best Weapons", ReleaseReason::SectionOff, running).find("reason=section-off") != std::string::npos);
+		CHECK(ReleaseLine("Best Weapons", ReleaseReason::Shutdown, running).find("reason=shutdown") != std::string::npos);
+		CHECK(RegistryLine("Best Weapons", "registry=missing") == "[dev] handover registry: section=Best Weapons registry=missing");
+
+		CHECK(UndoLine(UndoLogKind::Commit, "MoveSpeed", 1.0f, 1.5f) == "[dev] undo commit: row=MoveSpeed before=1.0000 after=1.5000");
+		CHECK(UndoLine(UndoLogKind::Restore, "MaxEnergy", 460.0f, 230.0f) ==
+		      "[dev] undo restore: row=MaxEnergy before=460.0000 after=230.0000");
+		CHECK(UndoLine(UndoLogKind::Left, "MoveSpeed", 2.0f, 2.0f) == "[dev] undo left: row=MoveSpeed before=2.0000 after=2.0000");
+
+		// A commit is news unless the same value is written again over an entry that has it.
+		CHECK(CommitIsNews(Prepared::Created, false));
+		CHECK(CommitIsNews(Prepared::Rebased, true));
+		CHECK(CommitIsNews(Prepared::Updated, false));
+		CHECK(!CommitIsNews(Prepared::Updated, true));
+		CHECK(!CommitIsNews(Prepared::Gone, false));
+	}
+}
+
 int RunHandoverRuntimeTest()
 {
+	DevLogLines();
 	MsgTable();
 	TakeOrder();
 	ReleaseOrder();

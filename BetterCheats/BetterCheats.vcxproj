@@ -190,6 +190,7 @@
     <ClInclude Include="..\modules\common\game_thread.h" />
     <ClInclude Include="..\modules\common\handover_pure.h" />
     <ClInclude Include="..\modules\common\handover_runtime.h" />
+    <ClInclude Include="..\modules\common\handover_log.h" />
     <ClInclude Include="..\modules\common\handover_adapters.h" />
     <ClInclude Include="..\modules\common\handover_plugin.h" />
     <ClInclude Include="..\modules\common\game_undo.h" />
