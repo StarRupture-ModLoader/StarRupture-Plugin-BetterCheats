@@ -19,6 +19,7 @@
 #include "plugin_map.h"
 #include "map_fields.h"
 #include "server_link.h"
+#include "game_context.h"
 
 namespace BetterCheats::Panels::Attributes
 {
@@ -485,7 +486,8 @@ namespace BetterCheats::Panels::Attributes
 		void RepairMaxHealth(SDK::ACrCharacterPlayerBase* character, float deltaSeconds)
 		{
 			if (!g_maxHealthHold) return;
-			if (ServerLink::RouteOf(ServerLink::Op::Stat) != ServerLink::Route::Local) return;
+			// Local also covers a joined client whose server has no Better Cheats support.
+			if (GameContext::IsJoinedClient() || ServerLink::RouteOf(ServerLink::Op::Stat) != ServerLink::Route::Local) return;
 
 			g_maxHealthSecondsSinceWrite += deltaSeconds;
 
