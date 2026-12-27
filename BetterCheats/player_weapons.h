@@ -30,4 +30,8 @@ namespace BetterCheats::Panels::Weapons
 	// the callbacks. Shutdown ends with it; the plugin also calls it when the
 	// Weapons section is switched off while the game runs. Game thread only.
 	void ReleaseValues();
+
+	// For a world that has ended: hands the magazine back to the weapon data
+	// asset every world shares, if it is still ours to hand back. Game thread only.
+	void ForgetWorld();
 }

@@ -27,6 +27,13 @@
 	PluginField<Type>                                                                                                                      \
 	{ { #Class "::" #Member, #Class, #Member, PLUGIN_FIELD_NATIVE, sizeof(Type), -1 } }
 
+// A member the SDK declares protected or private: BC_FIELD's offsetof cannot name
+// it, but the game reflects it, so the loader finds it by name on any build, as for
+// BC_FIELD. Only the size is compiled in.
+#define BC_REFLECTED(Type, Class, Member)                                                                                                  \
+	PluginField<Type>                                                                                                                      \
+	{ { #Class "::" #Member, #Class, #Member, PLUGIN_FIELD_FLAG_NONE, sizeof(Type), -1 } }
+
 // One of those rows: the member's offset on one game build.
 #define BC_ROW(Type, Build, Offset) { (Build), (Offset), static_cast<uint32_t>(sizeof(Type)), 0, nullptr }
 

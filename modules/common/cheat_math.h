@@ -1,6 +1,8 @@
 #pragma once
 
+#include <algorithm>
 #include <cmath>
+#include <optional>
 
 // Small numeric helpers shared by every feature module that checks whether a
 // slider/attribute has been touched, or clamps a value pulled out of an
@@ -25,6 +27,44 @@ namespace BetterCheats
 	inline bool OwesStockRestore(float multiplier)
 	{
 		return !DiffersFromDefault(multiplier, 1.0f);
+	}
+
+	// Older builds copied Move Speed into the Walk row as well, and the game
+	// already applies Move Speed to walking. A Walk value saved without a schema
+	// marker that equals the saved Move Speed is that copy; one that differs is the
+	// player's own setting. An absent row, or a value that is not a number, is
+	// never a copy.
+	inline bool IsCascadedCopy(std::optional<float> raw, float attr)
+	{
+		if (!raw || !std::isfinite(*raw) || !std::isfinite(attr)) return false;
+		return !DiffersFromDefault(*raw, attr);
+	}
+
+	// Seconds a held value must stay unchanged by the game before the repair
+	// counter starts again from zero.
+	constexpr float kHoldCalmSeconds    = 30.0f;
+	constexpr float kHoldBaseGapSeconds = 0.5f;
+	constexpr int   kHoldMaxFastRepairs = 6; // the gap tops out at 0.5 * 2^5 = 16 s
+
+	// True when a value we pinned should be written again: the game's value
+	// differs from what we last wrote, and enough time has passed since our last
+	// write. The first repair after a calm spell is immediate; each repair that
+	// follows closely doubles the wait, so a game that recomputes every frame can
+	// make us write at most once per gap.
+	inline bool ShouldReapplyHeld(float seen, float lastWritten, float secondsSinceWrite, int fastRepairs)
+	{
+		if (!DiffersFromDefault(seen, lastWritten)) return false;
+		if (fastRepairs <= 0) return true;
+		const int shift = (std::min)(fastRepairs, kHoldMaxFastRepairs) - 1;
+		return secondsSinceWrite >= kHoldBaseGapSeconds * static_cast<float>(1 << shift);
+	}
+
+	// The repair counter after a repair: back to 1 when the value held for at
+	// least kHoldCalmSeconds since our last write (a fresh divergence), else one more.
+	inline int NextFastRepairs(int fastRepairs, float secondsSinceWrite)
+	{
+		if (secondsSinceWrite >= kHoldCalmSeconds) return 1;
+		return (std::min)(fastRepairs + 1, kHoldMaxFastRepairs);
 	}
 
 	// NaN-guards `raw` back to `fallback`, then clamps to [minValue, maxValue].
