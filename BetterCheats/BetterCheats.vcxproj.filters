@@ -148,6 +148,9 @@
     <ClInclude Include="..\modules\common\handover_runtime.h">
       <Filter>Plugin Core\Helpers</Filter>
     </ClInclude>
+    <ClInclude Include="..\modules\common\handover_adapters.h">
+      <Filter>Plugin Core\Helpers</Filter>
+    </ClInclude>
     <ClInclude Include="..\modules\common\game_undo.h">
       <Filter>Plugin Core\Helpers</Filter>
     </ClInclude>

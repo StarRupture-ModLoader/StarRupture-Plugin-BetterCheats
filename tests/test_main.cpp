@@ -11,6 +11,7 @@ int RunModuleInterfaceTest();
 int RunModuleSetupTest();
 int RunHandoverPureTest();
 int RunHandoverRuntimeTest();
+int RunHandoverAdaptersTest();
 int RunMovementImportTest();
 int RunWeaponsImportTest();
 int RunServerProtocolTest();
@@ -30,6 +31,7 @@ int main()
 		{ "cheat_math_test", &RunCheatMathTest },
 		{ "handover_pure_test", &RunHandoverPureTest },
 		{ "handover_runtime_test", &RunHandoverRuntimeTest },
+		{ "handover_adapters_test", &RunHandoverAdaptersTest },
 		{ "module_interface_test", &RunModuleInterfaceTest },
 		{ "module_setup_test", &RunModuleSetupTest },
 		{ "movement_import_test", &RunMovementImportTest },

@@ -48,6 +48,9 @@ namespace BetterCheats
 		// Game thread. The loader knows the net mode (it is not Unknown).
 		static bool IsNetModeKnown();
 
+		// Game thread. The loader's net mode now; Unknown when it cannot say, or off the game thread.
+		static EPluginNetMode NetMode();
+
 	private:
 		static void OnUIStateChanged(uint64_t oldState, uint64_t newState, void* userData);
 

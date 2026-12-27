@@ -51,9 +51,7 @@ namespace BetterCheats
 
 	void GameWorld::RefreshJoinedClient()
 	{
-		if (!s_self || !s_self->hooks->NetMode || !s_self->hooks->Engine->IsGameThread()) return;
-
-		const EPluginNetMode mode = s_self->hooks->NetMode->GetNetMode();
+		const EPluginNetMode mode = NetMode();
 		if (mode != EPluginNetMode::Unknown) s_joinedClient = mode == EPluginNetMode::Client;
 	}
 
@@ -89,8 +87,13 @@ namespace BetterCheats
 
 	bool GameWorld::IsNetModeKnown()
 	{
-		if (!s_self || !s_self->hooks->NetMode || !s_self->hooks->Engine->IsGameThread()) return false;
+		return NetMode() != EPluginNetMode::Unknown;
+	}
 
-		return s_self->hooks->NetMode->GetNetMode() != EPluginNetMode::Unknown;
+	EPluginNetMode GameWorld::NetMode()
+	{
+		if (!s_self || !s_self->hooks->NetMode || !s_self->hooks->Engine->IsGameThread()) return EPluginNetMode::Unknown;
+
+		return s_self->hooks->NetMode->GetNetMode();
 	}
 }
