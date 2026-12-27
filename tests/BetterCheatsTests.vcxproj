@@ -49,6 +49,7 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="active_profile_test.cpp" />
     <ClCompile Include="building_ids_test.cpp" />
     <ClCompile Include="cdo_retry_test.cpp" />
     <ClCompile Include="cheat_math_test.cpp" />
