@@ -309,14 +309,7 @@ namespace BetterCheats::Fields
 
 	// UCrWeaponItemDataBase
 	// The ammo item class the weapon fires (protected in the SDK).
-	inline auto CrWeaponItemDataBase_AmmoItem = BC_REFLECTED(SDK::UClass*, UCrWeaponItemDataBase, AmmoItem);
-#ifdef BETTERCHEATS_DEV_LOGS
-	// Dev builds only: the offset as read from the SDK for build 131596, checked against what
-	// the game reflects. The game wins, and the loader logs a difference.
-	inline const PluginFieldCandidate kCrWeaponItemDataBase_AmmoItemRows[] = {
-		BC_ROW(SDK::UClass*, 131596, 0x1128),
-	};
-#endif
+	inline auto CrWeaponItemDataBase_AmmoItem                   = BC_REFLECTED(SDK::UClass*, UCrWeaponItemDataBase, AmmoItem);
 	inline auto CrWeaponItemDataBase_MiningTypeDamage           = BC_FIELD(UCrWeaponItemDataBase, MiningTypeDamage);
 	inline auto CrWeaponItemDataBase_WeakpointDamageMultiplier  = BC_FIELD(UCrWeaponItemDataBase, WeakpointDamageMultiplier);
 	inline auto CrWeaponItemDataBase_ShotAggro                  = BC_FIELD(UCrWeaponItemDataBase, ShotAggro);
@@ -571,12 +564,7 @@ namespace BetterCheats::Fields
 		all = ResolveNative(scanner, self, CrUW_InventoryContainer_InventoryComponent, kCrUW_InventoryContainer_InventoryComponentRows) &&
 		      all;
 		// A miss turns off Features::AmmoItem only, so not counted in `all`.
-#ifdef BETTERCHEATS_DEV_LOGS
-		PluginMap::ResolveField(scanner, self, CrWeaponItemDataBase_AmmoItem, kCrWeaponItemDataBase_AmmoItemRows,
-		                        static_cast<uint32_t>(std::size(kCrWeaponItemDataBase_AmmoItemRows)));
-#else
 		PluginMap::ResolveField(scanner, self, CrWeaponItemDataBase_AmmoItem);
-#endif
 		// A miss turns off Features::BuildAnywhereSnapState only, so not counted in `all`.
 		PluginMap::ResolveFields(scanner, self, CrAPHelper_SnapState, CrHelperSnapState_SnappedActors);
 		all =
