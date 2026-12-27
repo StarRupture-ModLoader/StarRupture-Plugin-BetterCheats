@@ -7,6 +7,7 @@
 int RunBuildingIdsTest();
 int RunCdoRetryTest();
 int RunCheatMathTest();
+int RunLiveScanTest();
 int RunModuleInterfaceTest();
 int RunMovementImportTest();
 int RunWeaponsImportTest();
@@ -21,10 +22,15 @@ int main()
 		int (*run)();
 	};
 	const Test tests[] = {
-		{ "building_ids_test", &RunBuildingIdsTest },       { "cdo_retry_test", &RunCdoRetryTest },
-		{ "cheat_math_test", &RunCheatMathTest },           { "module_interface_test", &RunModuleInterfaceTest },
-		{ "movement_import_test", &RunMovementImportTest }, { "server_protocol_test", &RunServerProtocolTest },
-		{ "session_store_test", &RunSessionStoreTest },     { "weapons_import_test", &RunWeaponsImportTest },
+		{ "building_ids_test", &RunBuildingIdsTest },
+		{ "cdo_retry_test", &RunCdoRetryTest },
+		{ "cheat_math_test", &RunCheatMathTest },
+		{ "live_scan_test", &RunLiveScanTest },
+		{ "module_interface_test", &RunModuleInterfaceTest },
+		{ "movement_import_test", &RunMovementImportTest },
+		{ "server_protocol_test", &RunServerProtocolTest },
+		{ "session_store_test", &RunSessionStoreTest },
+		{ "weapons_import_test", &RunWeaponsImportTest },
 	};
 
 	int failedFiles = 0;

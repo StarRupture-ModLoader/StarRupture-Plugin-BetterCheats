@@ -79,6 +79,18 @@ int RunCdoRetryTest()
 		CHECK(Step(retry, gate, 1.0f));
 	}
 
+	// The world counter moves with a new world only, not with an equip.
+	{
+		CdoLookupGate  gate;
+		const uint32_t start = gate.world;
+		gate.Equipped(7);
+		CHECK(gate.world == start);
+		gate.NewWorld();
+		CHECK(gate.world == start + 1);
+		gate.Equipped(7);
+		CHECK(gate.world == start + 1);
+	}
+
 	if (g_failed)
 	{
 		std::printf("%d check(s) failed\n", g_failed);

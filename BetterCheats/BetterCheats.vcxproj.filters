@@ -145,6 +145,9 @@
     <ClInclude Include="..\modules\common\cheat_math.h">
       <Filter>Plugin Core\Helpers</Filter>
     </ClInclude>
+    <ClInclude Include="..\modules\common\live_scan.h">
+      <Filter>Plugin Core\Helpers</Filter>
+    </ClInclude>
     <ClInclude Include="..\modules\common\game_thread.h">
       <Filter>Plugin Core\Helpers</Filter>
     </ClInclude>

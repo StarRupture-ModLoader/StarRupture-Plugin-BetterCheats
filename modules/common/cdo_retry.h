@@ -19,6 +19,7 @@ namespace BetterCheats
 		uint64_t frame     = 1; // advanced once per engine tick
 		uint64_t usedFrame = 0; // the last frame a lookup ran in
 		uint32_t restart   = 0; // advanced to start every backoff over
+		uint32_t world     = 0; // advanced once per new world
 
 		// Object indices of what has been equipped since the world began.
 		std::vector<int32_t> equipped;
@@ -27,6 +28,7 @@ namespace BetterCheats
 		{
 			equipped.clear();
 			++restart;
+			++world;
 		}
 
 		// Something equipped for the first time has just had its classes loaded,
