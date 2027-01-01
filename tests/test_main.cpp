@@ -21,6 +21,7 @@ int RunSessionStoreTest();
 int RunOldValuesTest();
 int RunImportRecordTest();
 int RunWorstFrameTest();
+int RunSlicedScanTest();
 
 int main()
 {
@@ -47,6 +48,7 @@ int main()
 		{ "import_record_test", &RunImportRecordTest },
 		{ "weapons_import_test", &RunWeaponsImportTest },
 		{ "worst_frame_test", &RunWorstFrameTest },
+		{ "sliced_scan_test", &RunSlicedScanTest },
 	};
 
 	int failedFiles = 0;

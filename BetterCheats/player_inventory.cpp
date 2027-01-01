@@ -10,6 +10,8 @@
 #include "game_thread.h"
 #include "dev_probe.h"
 #include "object_ref.h"
+#include "sliced_scan.h"
+#include "cdo_retry.h"
 #include "aob_resolver.h"
 #include "map_fields.h"
 
@@ -2081,6 +2083,20 @@ namespace BetterCheats::Panels::Inventory
 		constexpr float kGatherRescanSeconds = 5.0f;
 		float           g_gatherRescanTimer  = 0.0f;
 
+		// The pass is split over frames: each tick walks GObjects for this long and
+		// carries on where it stopped. Half a millisecond plus one clock check leaves
+		// room under 1 ms for the bind step and the rest of the tick.
+		constexpr double kGatherScanBudgetMs = 0.5;
+
+		// A gatherable class found by a slice. Its CDO is read again when the pass ends.
+		struct GatherFound
+		{
+			std::string                            name;
+			ObjectRef<SDK::ACrGatherableBaseActor> cdo;
+		};
+
+		SlicedScan<GatherFound> g_gatherScan; // game thread only
+
 		std::atomic<float> g_gatherMultiplier{ kGatherMultDefault };
 
 		float ClampGatherMultiplier(float value)
@@ -2091,15 +2107,18 @@ namespace BetterCheats::Panels::Inventory
 		}
 
 		// Game thread only. Binds every loaded gatherable Blueprint class's
-		// CDO, new or reloaded since the last pass.
+		// CDO, new or reloaded since the last pass. One slice of the pass; the
+		// classes are bound only when the last slice is done.
 		void ScanGatherables()
 		{
 			SDK::TUObjectArray* arr            = SDK::UObject::GObjects.GetTypedPtr();
 			SDK::UClass*        generatedClass = SDK::UBlueprintGeneratedClass::StaticClass();
 			SDK::UClass*        gatherBase     = SDK::ACrGatherableBaseActor::StaticClass();
-			if (!arr || !generatedClass || !gatherBase) return;
-
-			int bound = 0;
+			if (!arr || !generatedClass || !gatherBase)
+			{
+				g_gatherScan.Cancel();
+				return;
+			}
 
 			// Still being loaded (its CDO may not hold the Blueprint's value
 			// yet), or on its way out.
@@ -2109,22 +2128,37 @@ namespace BetterCheats::Panels::Inventory
 				static_cast<uint32_t>(SDK::EObjectFlags::BeginDestroyed) | static_cast<uint32_t>(SDK::EObjectFlags::FinishDestroyed) |
 				static_cast<uint32_t>(SDK::EObjectFlags::MirroredGarbage);
 
-			for (int i = 0; i < arr->Num(); ++i)
+			auto visit = [&](int i, std::vector<GatherFound>& found)
 			{
 				// Pointer compare before any dereference: GObjects can hand back
 				// half-registered entries whose Class is garbage (world_wave.cpp).
 				SDK::UObject* obj = arr->GetByIndex(i);
-				if (!obj || obj->Class != generatedClass) continue;
+				if (!obj || obj->Class != generatedClass) return;
 
 				SDK::UClass* cls = static_cast<SDK::UClass*>(obj);
-				if (static_cast<uint32_t>(cls->Flags) & kSkipFlags) continue;
-				if (!cls->IsSubclassOf(gatherBase)) continue;
+				if (static_cast<uint32_t>(cls->Flags) & kSkipFlags) return;
+				if (!cls->IsSubclassOf(gatherBase)) return;
 
 				SDK::UObject* cdoObj = cls->ClassDefaultObject;
-				if (!cdoObj || (static_cast<uint32_t>(cdoObj->Flags) & kSkipFlags)) continue;
+				if (!cdoObj || (static_cast<uint32_t>(cdoObj->Flags) & kSkipFlags)) return;
 
-				SDK::ACrGatherableBaseActor* cdo  = static_cast<SDK::ACrGatherableBaseActor*>(cdoObj);
-				const std::string            name = cls->GetName();
+				GatherFound f;
+				f.name = cls->GetName();
+				f.cdo.Set(static_cast<SDK::ACrGatherableBaseActor*>(cdoObj));
+				found.push_back(std::move(f));
+			};
+
+			if (g_gatherScan.Run(arr->Num(), g_cdoLookupGate.world, kGatherScanBudgetMs, visit, &SteadyMs) != SliceState::Done) return;
+
+			BC_DEV_RECORD("scan total ms: inventory ScanGatherables", g_gatherScan.SweepMs());
+			BC_DEV_RECORD("scan objects: inventory ScanGatherables", g_gatherScan.SweepVisits());
+
+			int bound = 0;
+			for (GatherFound& f : g_gatherScan.Take())
+			{
+				SDK::ACrGatherableBaseActor* cdo = f.cdo.Get();
+				if (!cdo) continue;
+				const std::string& name = f.name;
 
 				auto it = g_gather.find(name);
 				if (it != g_gather.end())
@@ -2196,20 +2230,42 @@ namespace BetterCheats::Panels::Inventory
 			// to set, so anything written earlier is handed back.
 			const float multiplier = ServerLink::ServerOwns(ServerLink::Rows::PlantPickup) ? kGatherMultDefault : g_gatherMultiplier.load();
 
-			g_gatherRescanTimer += deltaSeconds;
-			const bool periodic =
-				g_gatherRescanTimer >= kGatherRescanSeconds && (multiplier != kGatherMultDefault || g_gatherPanelOpen.exchange(false));
-			if (g_gatherScanNow.exchange(false) || periodic)
+			// A start or a new session restarts the pass. Otherwise the timer runs only
+			// while a multiplier is set or the panel is open: with both off no timer
+			// runs and no pass starts, and a panel opened later scans at once.
+			if (g_gatherScanNow.exchange(false))
 			{
-				g_gatherRescanTimer = 0.0f;
+				g_gatherScan.Begin(BetterCheats::g_cdoLookupGate.world);
+			}
+			else if (!g_gatherScan.Active())
+			{
+				if (multiplier != kGatherMultDefault || g_gatherPanelOpen.load())
+				{
+					g_gatherRescanTimer += deltaSeconds;
+					if (g_gatherRescanTimer >= kGatherRescanSeconds)
+					{
+						g_gatherPanelOpen.store(false);
+						g_gatherScan.Begin(BetterCheats::g_cdoLookupGate.world);
+					}
+				}
+				else
+				{
+					g_gatherRescanTimer = kGatherRescanSeconds;
+				}
+			}
+
+			if (g_gatherScan.Active())
+			{
 				try
 				{
 					BC_DEV_TIMED("scan: inventory ScanGatherables", ScanGatherables());
 				}
 				catch (...)
 				{
+					g_gatherScan.Cancel();
 					LOG_WARN("Inventory: exception scanning for gatherable classes.");
 				}
+				if (!g_gatherScan.Active()) g_gatherRescanTimer = 0.0f;
 			}
 
 			try

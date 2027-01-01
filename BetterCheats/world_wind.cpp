@@ -5,6 +5,8 @@
 #include "map_fields.h"
 #include "object_ref.h"
 #include "dev_probe.h"
+#include "sliced_scan.h"
+#include "cdo_retry.h"
 
 #include "Chimera_classes.hpp"
 #include "Engine_classes.hpp"
@@ -31,6 +33,11 @@ namespace BetterCheats::Panels::Wind
 		// they are playing yet, so only one created and gone inside the interval slips by.
 		constexpr float kRescanSeconds = 1.0f;
 
+		// The pass is split over frames: each tick walks GObjects for this long and
+		// carries on where it stopped. Half a millisecond plus one clock check leaves
+		// room under 1 ms for the commit and the rest of the tick.
+		constexpr double kScanBudgetMs = 0.5;
+
 		// How long a closed answer must hold before the volumes go back. The pause
 		// flag lags a frame and may blink while the menu moves between screens.
 		constexpr float kReleaseDelaySeconds = 0.25f;
@@ -52,6 +59,7 @@ namespace BetterCheats::Panels::Wind
 
 		// Game thread only.
 		std::vector<Muted>                      g_muted;
+		SlicedScan<ObjectRef<SDK::UAudioComponent>> g_scan;
 		bool                                    g_active       = false;
 		float                                   g_rescanTimer  = 0.0f;
 		float                                   g_releaseTimer = 0.0f;
@@ -83,35 +91,53 @@ namespace BetterCheats::Panels::Wind
 
 		// Matches on the cached UClass* rather than the class name: GetName() on every
 		// object in GObjects is what made enemies.cpp's scan stall the frame.
+		// One slice of the pass; the muted list changes only when the last slice is done.
 		void RescanWind()
 		{
 			SDK::TUObjectArray* arr        = SDK::UObject::GObjects.GetTypedPtr();
 			SDK::UClass*        audioClass = SDK::UAudioComponent::StaticClass();
-			if (!arr || !audioClass) return;
+			if (!arr || !audioClass)
+			{
+				g_scan.Cancel();
+				return;
+			}
 
 			constexpr uint32_t kSkip =
 				static_cast<uint32_t>(SDK::EObjectFlags::ClassDefaultObject) | static_cast<uint32_t>(SDK::EObjectFlags::ArchetypeObject) |
 				static_cast<uint32_t>(SDK::EObjectFlags::BeginDestroyed) | static_cast<uint32_t>(SDK::EObjectFlags::FinishDestroyed) |
 				static_cast<uint32_t>(SDK::EObjectFlags::MirroredGarbage);
 
-			for (int i = 0; i < arr->Num(); ++i)
+			auto visit = [&](int i, std::vector<ObjectRef<SDK::UAudioComponent>>& found)
 			{
 				SDK::UObject* obj = arr->GetByIndex(i);
-				if (!obj || obj->Class != audioClass) continue;
-				if (static_cast<uint32_t>(obj->Flags) & kSkip) continue;
+				if (!obj || obj->Class != audioClass) return;
+				if (static_cast<uint32_t>(obj->Flags) & kSkip) return;
 
-				auto* comp = static_cast<SDK::UAudioComponent*>(obj);
-				if (Holds(comp)) continue;
+				auto*             comp  = static_cast<SDK::UAudioComponent*>(obj);
+				SDK::USoundBase** sound = Fields::AudioComponent_Sound.In(comp);
+				if (!sound || !IsWindSound(*sound)) return;
+				found.emplace_back(comp);
+			};
 
-				SDK::USoundBase** sound  = Fields::AudioComponent_Sound.In(comp);
-				float*            volume = Fields::AudioComponent_VolumeMultiplier.In(comp);
-				if (!sound || !volume || !IsWindSound(*sound)) continue;
+			if (g_scan.Run(arr->Num(), g_cdoLookupGate.world, kScanBudgetMs, visit, &SteadyMs) != SliceState::Done) return;
+
+			// The components are read again here: one the game freed since its slice is gone.
+			for (ObjectRef<SDK::UAudioComponent>& ref : g_scan.Take())
+			{
+				SDK::UAudioComponent* comp = ref.Get();
+				if (!comp || Holds(comp)) continue;
+
+				float* volume = Fields::AudioComponent_VolumeMultiplier.In(comp);
+				if (!volume) continue;
 
 				Muted entry;
 				entry.comp.Set(comp);
 				entry.gameVolume = *volume;
 				g_muted.push_back(entry);
 			}
+
+			BC_DEV_RECORD("scan total ms: wind RescanWind", g_scan.SweepMs());
+			BC_DEV_RECORD("scan objects: wind RescanWind", g_scan.SweepVisits());
 		}
 
 		// Keeps every wind component silent, and notes any volume the game wrote in
@@ -223,6 +249,7 @@ namespace BetterCheats::Panels::Wind
 				comp->SetVolumeMultiplier(entry.gameVolume);
 		}
 		g_muted.clear();
+		g_scan.Cancel();
 		g_active = false;
 	}
 
@@ -240,18 +267,20 @@ namespace BetterCheats::Panels::Wind
 				g_rescanTimer = 0.0f;
 			}
 
-			g_rescanTimer -= deltaSeconds;
-			if (g_rescanTimer <= 0.0f)
+			if (!g_scan.Active()) g_rescanTimer -= deltaSeconds;
+			if (g_scan.Active() || g_rescanTimer <= 0.0f)
 			{
-				g_rescanTimer = kRescanSeconds;
+				if (!g_scan.Active()) g_scan.Begin(g_cdoLookupGate.world);
 				try
 				{
 					BC_DEV_TIMED("scan: wind RescanWind", RescanWind());
 				}
 				catch (...)
 				{
+					g_scan.Cancel();
 					LOG_WARN("Wind: exception scanning GObjects.");
 				}
+				if (!g_scan.Active()) g_rescanTimer = kRescanSeconds;
 			}
 			HoldMuted();
 			return;

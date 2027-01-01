@@ -9,6 +9,7 @@
 //   BC_DEV_TICK(label)           the whole tick; also writes the 10 s summary.
 //   BC_DEV_TIMED(label, call...) one call, as a statement.
 //   BC_DEV_PROBE(label)          the rest of the enclosing block.
+//   BC_DEV_RECORD(label, value)  one value (a total or a count) as one run of a probe.
 // A release build expands all three to the bare call or to nothing.
 #ifdef BETTERCHEATS_DEV_LOGS
 
@@ -151,6 +152,12 @@ namespace BetterCheats::DevProbe
 	{                                                                                                                                      \
 		BC_DEV_PROBE_JOIN(s_devProbe, __LINE__), true                                                                                      \
 	}
+#define BC_DEV_RECORD(label, value)
+	do
+	{
+		static ::BetterCheats::DevProbe::Probe s_recordProbe{ label };
+		s_recordProbe.Record(::BetterCheats::DevProbe::NowSeconds(), (value));
+	} while (0)
 #define BC_DEV_TIMED(label, ...)                                                                                                           \
 	do                                                                                                                                     \
 	{                                                                                                                                      \
@@ -162,6 +169,7 @@ namespace BetterCheats::DevProbe
 
 #define BC_DEV_PROBE(label) ((void)0)
 #define BC_DEV_TICK(label) ((void)0)
+#define BC_DEV_RECORD(label, value) ((void)0)
 #define BC_DEV_TIMED(label, ...) __VA_ARGS__
 
 #endif

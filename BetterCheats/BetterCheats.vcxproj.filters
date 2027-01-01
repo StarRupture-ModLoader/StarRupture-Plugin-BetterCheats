@@ -178,6 +178,9 @@
     <ClInclude Include="..\modules\common\worst_frame.h">
       <Filter>Plugin Core\Helpers</Filter>
     </ClInclude>
+    <ClInclude Include="..\modules\common\sliced_scan.h">
+      <Filter>Plugin Core\Helpers</Filter>
+    </ClInclude>
     <ClInclude Include="..\modules\common\dev_probe.h">
       <Filter>Plugin Core\Helpers</Filter>
     </ClInclude>
