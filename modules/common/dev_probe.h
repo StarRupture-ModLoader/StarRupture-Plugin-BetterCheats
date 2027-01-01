@@ -152,11 +152,11 @@ namespace BetterCheats::DevProbe
 	{                                                                                                                                      \
 		BC_DEV_PROBE_JOIN(s_devProbe, __LINE__), true                                                                                      \
 	}
-#define BC_DEV_RECORD(label, value)
-	do
-	{
-		static ::BetterCheats::DevProbe::Probe s_recordProbe{ label };
-		s_recordProbe.Record(::BetterCheats::DevProbe::NowSeconds(), (value));
+#define BC_DEV_RECORD(label, value)                                                                                                    \
+	do                                                                                                                                    \
+	{                                                                                                                                     \
+		static ::BetterCheats::DevProbe::Probe s_recordProbe{ label };                                                                       \
+		s_recordProbe.Record(::BetterCheats::DevProbe::NowSeconds(), (value));                                                               \
 	} while (0)
 #define BC_DEV_TIMED(label, ...)                                                                                                           \
 	do                                                                                                                                     \
